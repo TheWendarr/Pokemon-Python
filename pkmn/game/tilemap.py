@@ -62,10 +62,46 @@ class SignSpawn:
     script: str = ""
 
 
+_MAP_INDEX: dict[str, dict[str, str]] = {}
+
+
+def resolve_map_path(root: str, map_id: str) -> str:
+    """Locate ``maps/{map_id}.tmx`` anywhere under ``maps/``.
+
+    Maps may live in subfolders (e.g. ``maps/Senkile/senkile.tmx``); ids
+    stay bare filename stems, so folders are purely organizational and
+    warps/saves are unaffected. A flat layout keeps working unchanged.
+    Duplicate stems across folders raise, keeping ids unambiguous.
+    """
+    flat = os.path.join(root, "maps", f"{map_id}.tmx")
+    if os.path.isfile(flat):
+        return flat
+    mdir = os.path.join(root, "maps")
+    cache = _MAP_INDEX.get(mdir)
+    if cache is None or map_id not in cache:
+        cache = {}
+        for dirpath, _dirs, files in os.walk(mdir):
+            for fn in sorted(files):
+                if not fn.endswith(".tmx"):
+                    continue
+                stem = fn[:-4]
+                other = cache.get(stem)
+                if other:
+                    raise ValueError(
+                        f"duplicate map id {stem!r}: {other} vs "
+                        f"{os.path.join(dirpath, fn)}")
+                cache[stem] = os.path.join(dirpath, fn)
+        _MAP_INDEX[mdir] = cache
+    path = cache.get(map_id)
+    if path is None:
+        raise FileNotFoundError(f"map {map_id!r} not found under {mdir}")
+    return path
+
+
 class TileMap:
     def __init__(self, map_id: str, root: str = ASSET_DIR):
         self.id = map_id
-        self.tmx = load_pygame(os.path.join(root, "maps", f"{map_id}.tmx"))
+        self.tmx = load_pygame(resolve_map_path(root, map_id))
         self.props = dict(getattr(self.tmx, "properties", {}) or {})
         self.width = self.tmx.width
         self.height = self.tmx.height

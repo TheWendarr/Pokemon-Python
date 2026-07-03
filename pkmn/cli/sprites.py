@@ -69,10 +69,13 @@ def species_for_game(game_dir: str) -> set[str]:
     try:
         import pytmx
         mdir = os.path.join(game_dir, "maps")
-        for fn in os.listdir(mdir) if os.path.isdir(mdir) else []:
-            if not fn.endswith(".tmx"):
-                continue
-            tm = pytmx.TiledMap(os.path.join(mdir, fn))
+        tmx_paths = []
+        if os.path.isdir(mdir):
+            for dirpath, _dirs, files in os.walk(mdir):
+                tmx_paths += [os.path.join(dirpath, fn)
+                              for fn in files if fn.endswith(".tmx")]
+        for path in tmx_paths:
+            tm = pytmx.TiledMap(path)
             for obj in tm.objects:
                 if obj.name == "trainer":
                     found.update(_species_in_party_spec(
