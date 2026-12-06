@@ -20,7 +20,6 @@ import pygame  # noqa
 
 from pkmn.battle.ai import GreedyAI
 from pkmn.battle.state import P1
-from pkmn.battle.engine import Phase
 from pkmn.game.battle_scene import BattleScene
 from pkmn.game.dialog import DialogScene
 from pkmn.game.menus.choice import ChoiceScene
@@ -50,14 +49,18 @@ def press_a():
 def battle_step(b):
     eng = b.eng
     if b.doubles:
-        if eng.phase == Phase.WAITING_REPLACEMENT or eng.over:
-            press_a()
-            return
-        if b.mode in ("menu", "d_move", "d_target"):
+        if b.mode in ("menu", "moves", "d_target"):
             b.pending_actions = GreedyAI(P1, random.Random(1)).choose_actions(
                 eng, n=len(eng.active_slots[P1]))
             b._submit_doubles()
             return
+        if b.mode == "party":
+            b._pick_doubles_replacement(
+                GreedyAI(P1, random.Random(1)).choose_replacement(eng))
+            return
+        if b.mode == "learn":
+            mon, _ = b.pending_learns[0]
+            b.cursor = len(mon.moves)
         press_a()
         return
     if b.mode == "menu":

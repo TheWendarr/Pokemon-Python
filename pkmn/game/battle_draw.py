@@ -8,6 +8,7 @@ import pygame
 
 from ..battle.state import P1, P2
 from . import battle_fx, daytime, ui
+from .battle_doubles import side_of
 from .battle_timing import (_BACKDROPS, _WEATHER_SKY, BALL_D, CATCH_ABSORB,
                             CATCH_DROP, CATCH_FLY, CRIT_SHAKE, FAINT_DUR,
                             FOE_BOX, GRID_TEXT, HIT_SHAKE, INTRO_CLOSE,
@@ -51,7 +52,8 @@ _FX_LOOP = {"burn", "confusion", "ice_glint", "para_sparks", "stat_up",
 
 
 class DrawMixin:
-    """Everything BattleScene draws for a single battle."""
+    """Everything BattleScene draws. Battler positions are keys: a side
+    in singles, a (side, slot) pair in doubles."""
 
     # ── render ───────────────────────────────────────────────────────
     def _draw_backdrop(self, surf) -> None:
@@ -110,20 +112,20 @@ class DrawMixin:
             surf.blit(veil, (0, 0))
 
     def _draw_battle(self, surf) -> None:
-        if self.doubles:
-            self._draw_doubles(surf)
-            return
         self._draw_backdrop(surf)
-        self._draw_battler(surf, P2, self._pos(P2))
-        self._draw_battler(surf, P1, self._pos(P1))      # just above the box
+        for key in self._draw_order():                # far battlers first
+            self._draw_battler(surf, key, self._pos(key))
         self._draw_move_fx(surf)
         self._draw_ball_overlay(surf)
         self._draw_faint_dust(surf)
         self._crit_shake(surf)
-        self._draw_info(surf, P2, pygame.Rect(6 * S, 6 * S, 110 * S, 30 * S))
-        self._draw_info(surf, P1,
-                        pygame.Rect(LOGICAL_W - 122 * S, 98 * S, 116 * S, 41 * S),
-                        numbers=True)
+        if self.doubles:
+            self._draw_doubles_info(surf)
+        else:
+            self._draw_info(surf, P2, pygame.Rect(6 * S, 6 * S, 110 * S, 30 * S))
+            self._draw_info(surf, P1,
+                            pygame.Rect(LOGICAL_W - 122 * S, 98 * S,
+                                        116 * S, 41 * S), numbers=True)
         rect = pygame.Rect(4 * S, LOGICAL_H - 52 * S, LOGICAL_W - 8 * S, 48 * S)
         draw_panel(surf, rect, PANEL_DARK, BOX_BORDER, radius=5 * S)
         if self.mode in ("anim", "done"):
@@ -132,6 +134,8 @@ class DrawMixin:
             self._draw_menu_buttons(surf, rect)
         elif self.mode == "moves":
             self._draw_move_slots(surf, rect)
+        elif self.mode == "d_target":
+            self._draw_target_pick(surf, rect)
         elif self.mode == "party":           # behind the forced-switch screen
             self._draw_msg(surf, rect)
         elif self.mode == "learn":
@@ -219,7 +223,7 @@ class DrawMixin:
         font = self.game.assets.font
         FH = font.get_height()
         acts = self._move_actions()
-        bp = self.eng.active(P1)
+        bp = self._cmd_mon()
 
         # Left: selected-move detail panel
         DETAIL_W = 76 * S
@@ -286,12 +290,16 @@ class DrawMixin:
     # ── pokeball helpers (send-out + catch animations) ───────────────
     def _anchor(self, side):
         """Screen point where a battler's feet rest (its platform)."""
+        if isinstance(side, tuple):
+            return self._doubles_anchor(*side)
         cx, cy, _w, _h = battle_fx.PLATFORM["player" if side == P1 else "foe"]
         return (cx * S, (cy + (4 if side == P1 else 2)) * S)
 
     def _sprite(self, side):
         """The battler image for `side`, fitted at native pixel scale."""
-        bp = self.display_mon[side] or self.eng.active(side)
+        bp = self.display_mon.get(side) or self._mon(side)
+        if isinstance(side, tuple):
+            return self._doubles_sprite(*side, bp=bp)
         dex = getattr(self.game.data.species(bp.state.species_id), "dex", None)
         box = PLAYER_BOX if side == P1 else FOE_BOX
         return self.game.assets.battler_fit(bp.state.species_id, bp.name, box,
@@ -310,12 +318,12 @@ class DrawMixin:
 
     def _throw_origin(self, side):
         """Where a thrown ball starts (the off-screen trainer's hand)."""
-        return ((LOGICAL_W * 0.16, LOGICAL_H - 40 * S) if side == P1
+        return ((LOGICAL_W * 0.16, LOGICAL_H - 40 * S) if side_of(side) == P1
                 else (LOGICAL_W * 0.9, 18 * S))
 
     def _ball_rest(self):
         """Where a ball settles after sucking the foe in."""
-        ax, ay = self._anchor(P2)
+        ax, ay = self._anchor(self._catch_key())
         return (ax - 6 * S, ay - BALL_D // 2)
 
     def _pokeball(self):
@@ -374,7 +382,7 @@ class DrawMixin:
                                      self._battler_center(a["side"]))
             return
         if a and a["type"] == "catch_throw":
-            t, c = a["t"], self._battler_center(P2)
+            t, c = a["t"], self._battler_center(self._catch_key())
             if t < CATCH_FLY:
                 x, y = self._arc(self._throw_origin(P1), c,
                                  t / CATCH_FLY, 34 * S)
@@ -414,7 +422,7 @@ class DrawMixin:
                 return
             scale = 0.4 + 0.6 * (a["t"] - THROW_ARC) / max(1, a["dur"] - THROW_ARC)
         # catch: the foe shrinks into the ball, or pops back out, or is gone
-        if side == P2:
+        if side == self._catch_key():
             if a and a.get("type") == "catch_throw":
                 t = a["t"]
                 if t >= CATCH_FLY + CATCH_ABSORB:
@@ -436,6 +444,7 @@ class DrawMixin:
             return
         if not self.revealed[side]:
             return
+        mine = side_of(side) == P1
         img = self._sprite(side)
         sw, sh = img.get_size()
         x, y = pos
@@ -444,12 +453,12 @@ class DrawMixin:
             if a.get("side") == side and a["t"] < LUNGE_DUR:
                 k = 0.35 if fx.get("category") in ("special", "status") else 1
                 amp = lunge_offset(a["t"]) * LUNGE_AMP * k
-                x += int(amp if side == P1 else -amp)    # toward the opponent
-                y += int(-amp * 0.5 if side == P1 else amp * 0.5)
-            elif a.get("side") != side and fx.get("hit"):
+                x += int(amp if mine else -amp)          # toward the opponent
+                y += int(-amp * 0.5 if mine else amp * 0.5)
+            elif side in fx.get("hits", ()):
                 since = a["t"] - LUNGE_HIT - battle_fx.fx_timing(fx)[1]
                 if 0 <= since < HIT_SHAKE:           # knocked back, shaking
-                    away = -1 if side == P2 else 1
+                    away = 1 if mine else -1
                     x += (away * 3 if since < 3 else
                           (2, -2, 1, -1, 1, 0, 0)[min(6, since - 3)]) * S
         if prog > 0:                                 # sink + fade out
@@ -459,6 +468,11 @@ class DrawMixin:
             y += int(prog * sh)
         elif self.flash[side] > 0 and (self.flash[side] // 3) % 2 == 1:
             return                                   # blink off this frame
+        elif side == self._aimed_key() and (self.t // 8) % 2 == 1:
+            return                                   # the foe being aimed at
+        if (mine and self.doubles and side == (P1, self.pick_slot)
+                and self.mode in ("menu", "moves", "d_target")):
+            y -= S if (self.t // 12) % 2 else 0      # whose command it is
         if scale != 1.0:                             # materialise / absorb
             w, h = max(1, int(sw * scale)), max(1, int(sh * scale))
             img = pygame.transform.scale(img, (w, h))
@@ -468,7 +482,7 @@ class DrawMixin:
             img = img.copy()
             img.fill((255, 255, 255, alpha), special_flags=pygame.BLEND_RGBA_MULT)
         # Level-up glow: blue radial rings that pulse in then out (player only).
-        if a and a.get("type") == "levelup" and side == P1:
+        if a and a.get("type") == "levelup" and a.get("key", P1) == side:
             progress = a["t"] / max(1, a["dur"])
             glow_alpha = int(200 * math.sin(math.pi * progress))
             if glow_alpha > 0:
@@ -499,11 +513,23 @@ class DrawMixin:
         if not 0 <= t <= battle_fx.fx_timing(a["fx"])[0]:
             return
         user = a["side"]
-        foe = P2 if user == P1 else P1
-        if not (self.revealed[user] and self.revealed[foe]):
-            return
-        battle_fx.draw_move_fx(surf, a["fx"], t, self._battler_center(user),
-                               self._battler_center(foe))
+        fx = a["fx"]
+        targets = fx.get("hits") or [fx.get("target") or self._default_foe(user)]
+        for foe in targets:
+            if foe is None or not (self.revealed.get(user)
+                                   and self.revealed.get(foe)):
+                continue
+            battle_fx.draw_move_fx(surf, fx, t, self._battler_center(user),
+                                   self._battler_center(foe))
+
+    def _default_foe(self, user):
+        """Who a move with no visible target (a miss) flies at."""
+        foe = P2 if side_of(user) == P1 else P1
+        if not self.doubles:
+            return foe
+        live = [k for k in self._keys()
+                if k[0] == foe and self.faint.get(k, 0) < 1.0]
+        return live[0] if live else None
 
     def _draw_fx_step(self, surf, a) -> None:
         side, name = a["side"], a["name"]

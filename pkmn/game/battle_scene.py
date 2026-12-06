@@ -124,23 +124,26 @@ class BattleScene(TimelineMixin, DrawMixin, DoublesMixin, Scene):
         self.reveal = TextReveal()       # letter-by-letter message text
         self.text_rate = text_speed(game)
         self.anim: dict | None = None    # active lunge / faint animation
-        self.flash = {P1: 0, P2: 0}      # hit-blink frames remaining
-        self.faint = {P1: 0.0, P2: 0.0}  # sink progress 0..1
-        self.disp_hp = {P1: float(self.eng.active(P1).current_hp),
-                        P2: float(self.eng.active(P2).current_hp)}
+        # Per-battler tables are keyed by side in singles and by a
+        # (side, slot) pair in doubles (see battle_doubles).
+        self._board: dict = {}           # doubles: battler key -> name
+        self._down: set = set()          # doubles: keys shown fainted
+        self._ev_keys: dict = {}         # id(event) -> battler key
+        keys = self._keys()
+        self.flash = {k: 0 for k in keys}      # hit-blink frames remaining
+        self.faint = {k: 0.0 for k in keys}    # sink progress 0..1
+        self.disp_hp = {k: float(self._mon(k).current_hp) for k in keys}
         self.hp_target = dict(self.disp_hp)
-        # display_mon tracks which BattlePokemon is *visually* on field for
-        # each side — it lags the engine's active pointer so that the faint
-        # animation always shows the fainted mon's sprite, not the replacement.
-        self.display_mon = {P1: self.eng.active(P1), P2: self.eng.active(P2)}
-        # revealed[side] gates drawing: info boxes and sprites are hidden until
-        # the send-in animation (throw/send step) starts for that side.
-        self.revealed = {P1: False, P2: False}
+        # display_mon tracks which BattlePokemon is *visually* on field at
+        # each position — it lags the engine's active pointer so that the
+        # faint animation always shows the fainted mon's sprite, not the
+        # replacement.
+        self.display_mon = {k: self._mon(k) for k in keys}
+        # revealed[key] gates drawing: info boxes and sprites are hidden
+        # until the send-in animation (throw/send step) starts there.
+        self.revealed = {k: False for k in keys}
         # EXP bar: animated display position (0.0–1.0 within the current level).
         self.disp_exp_frac = self._exp_frac(self.eng.active(P1).state)
-        if self.doubles:
-            self.mode = "menu"     # skip the singles send-in animation timeline
-            self.revealed = {P1: True, P2: True}
         self.foe_absorbed = False         # foe is currently inside a ball
         self.ball_pos = None              # resting ball position when absorbed
         self._ball_img = None             # cached pokeball surface
@@ -150,12 +153,7 @@ class BattleScene(TimelineMixin, DrawMixin, DoublesMixin, Scene):
             self.eng.set_weather(weather, -1, ev)
             self.eng.log.extend(ev)
             self.eng._start_events = list(self.eng._start_events) + ev
-        if self.doubles:
-            # Minimal doubles flow drives the engine synchronously; show a
-            # simple intro line in the message box and go straight to FIGHT.
-            self.message = ["A double battle began!"]
-        else:
-            self._enqueue_intro(trainer_name)
+        self._enqueue_intro(trainer_name)
 
     # ── input ────────────────────────────────────────────────────────
     def handle(self, inp) -> None:
@@ -164,8 +162,7 @@ class BattleScene(TimelineMixin, DrawMixin, DoublesMixin, Scene):
         held = getattr(inp, "held", ())
         self._ff = (A in held) or (B in held)    # hold A/B: fast-forward text
         m = self.mode
-        if self.doubles and m in ("menu", "moves", "d_move", "d_target",
-                                  "d_done"):
+        if self.doubles and m in ("menu", "moves", "d_target", "party"):
             self._handle_doubles(inp)
             return
         if m == "anim":
@@ -268,6 +265,8 @@ class BattleScene(TimelineMixin, DrawMixin, DoublesMixin, Scene):
             self._submit(RunAction())
 
     def _move_actions(self) -> list:
+        if self.doubles:
+            return self._doubles_move_actions(self.pick_slot)
         return [a for a in self.eng.legal_actions(P1)
                 if isinstance(a, MoveAction)]
 
@@ -305,6 +304,9 @@ class BattleScene(TimelineMixin, DrawMixin, DoublesMixin, Scene):
 
     def use_bag_item(self, item_id: str, target: int = -1) -> None:
         """BagScene callback: spend the item and use it this turn."""
+        if self.doubles:
+            self._doubles_bag_item(item_id, target)
+            return
         item = self.game.data.item(item_id)
         self.game.state.bag[item_id] -= 1
         if item is not None and item.is_ball:

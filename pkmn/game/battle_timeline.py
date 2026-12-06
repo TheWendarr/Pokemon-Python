@@ -8,6 +8,7 @@ from ..battle.state import P1, P2
 from ..cli.battle_demo import format_event
 from ..core.experience import battle_exp, exp_total
 from ..core.pokemon import gain_exp
+from .battle_doubles import side_of
 from .battle_fx import fx_timing
 from .battle_timing import (CATCH_BREAK_DUR, CATCH_CLICK_DUR,
                             CATCH_SHAKE_DUR, CATCH_THROW_DUR, EXP_FILL_DUR,
@@ -26,18 +27,31 @@ EVENT_FX = {E.ASLEEP: "sleep_z", E.FROZEN: "ice_glint",
             E.FULLY_PARALYZED: "para_sparks", E.CONFUSED: "confusion"}
 
 
-def _move_outcome(events, i, side) -> dict:
+_AIM_EVENTS = (E.DAMAGE, E.STATUS_APPLIED, E.STAT_CHANGE, E.MOVE_IMMUNE,
+               E.PROTECTED, E.CONFUSED, E.LEECH_SEED, E.TRAPPED)
+
+
+def _move_outcome(events, keys, i) -> dict:
     """Look ahead from the MOVE_USED at events[i] (up to the next move) to
-    see whether it missed, landed or crit, so the effect can show it."""
-    out = {"miss": False, "hit": False, "crit": False}
-    for ev in events[i + 1:]:
+    see whether it missed, landed or crit, which battlers it hit and who
+    it was aimed at, so the effect can show it. `keys` holds each
+    event's battler key (a side in singles, (side, slot) in doubles)."""
+    me = keys[i]
+    out = {"miss": False, "hit": False, "crit": False, "hits": [],
+           "target": None}
+    for ev, k in zip(events[i + 1:], keys[i + 1:]):
         if ev.type == E.MOVE_USED:
             break
         if ev.type == E.MOVE_MISSED:
             out["miss"] = True
-        elif ev.type == E.DAMAGE and ev.side != side:
+        elif ev.type == E.DAMAGE and k is not None and k != me:
             out["hit"] = True
             out["crit"] = out["crit"] or bool(ev.data.get("crit"))
+            if k not in out["hits"]:
+                out["hits"].append(k)
+        if (out["target"] is None and k is not None and k != me
+                and ev.type in _AIM_EVENTS):
+            out["target"] = k
     return out
 
 
@@ -59,12 +73,16 @@ class TimelineMixin:
         self.steps.append({"kind": "text", "lines": list(lines), "anim": anim})
 
     def _fx_step(self, side, name) -> None:
-        if side in (P1, P2) and name:
+        if side is not None and name:
             self.steps.append({"kind": "fx", "side": side, "name": name})
 
     def _enqueue(self, events) -> None:
+        keys = self._event_keys(events)
+        self._ev_keys.update({id(ev): k for ev, k in zip(events, keys)})
         for i, ev in enumerate(events):
-            t, d, side = ev.type, ev.data, ev.side
+            # `side` is the battler key the event is about: a side in
+            # singles, a (side, slot) pair in doubles.
+            t, d, side = ev.type, ev.data, keys[i]
             if t in (E.TURN_START, E.BATTLE_END):
                 continue
             if t == E.MOVE_USED:
@@ -72,12 +90,12 @@ class TimelineMixin:
                       "category": d.get("category", "physical"),
                       "self": bool(d.get("self")),
                       "seed": len(self.steps),
-                      **_move_outcome(events, i, side)}
+                      **_move_outcome(events, keys, i)}
                 self._say(format_event(ev), anim=("lunge", side, fx))
             elif t in (E.STATUS_APPLIED, E.STATUS_DAMAGE):
                 self._fx_step(side, STATUS_FX.get(d.get("status")))
                 self._say(format_event(ev))
-                if "remaining_hp" in d and side in (P1, P2):
+                if "remaining_hp" in d and side is not None:
                     self.steps.append({"kind": "hp", "side": side,
                                        "to": d["remaining_hp"]})
             elif t in EVENT_FX:
@@ -92,7 +110,7 @@ class TimelineMixin:
             elif t == E.HEAL:
                 self._fx_step(side, "heal")
                 self._say(format_event(ev))
-                if "remaining_hp" in d and side in (P1, P2):
+                if "remaining_hp" in d and side is not None:
                     self.steps.append({"kind": "hp", "side": side,
                                        "to": d["remaining_hp"]})
             elif t == E.DAMAGE:
@@ -113,18 +131,20 @@ class TimelineMixin:
                 self._say(format_event(ev))
             elif t == E.SEND_IN:
                 name = d.get("pokemon", "")
-                if side == P1:                       # player throws a ball
+                pi = d.get("party_index")
+                mon = (self.eng.parties[side_of(side)][pi]
+                       if pi is not None else self._mon(side))
+                step = {"side": side, "mon": mon, "hp": d.get("hp"),
+                        "cry": self._cry_for(mon)}
+                if side_of(side) == P1:              # player throws a ball
                     self._say(f"Go {name}!")
-                    self.steps.append({"kind": "throw", "side": P1,
-                                       "cry": self._cry_for(P1)})
+                    self.steps.append({"kind": "throw", **step})
                 elif self.wild:                      # wild foe just appears
-                    self.steps.append({"kind": "send", "side": P2,
-                                       "cry": self._cry_for(P2)})
+                    self.steps.append({"kind": "send", **step})
                     self._say(f"A wild {name} appeared!")
                 else:                                # trainer sends a ball
                     self._say(f"{name} was sent out!")
-                    self.steps.append({"kind": "throw", "side": P2,
-                                       "cry": self._cry_for(P2)})
+                    self.steps.append({"kind": "throw", **step})
             elif t == E.CATCH_ATTEMPT:
                 self._say(format_event(ev))          # "Threw a Ball at X!"
                 self.steps.append({"kind": "catch_throw", "sfx": "ball_throw"})
@@ -136,7 +156,7 @@ class TimelineMixin:
             elif t == E.CATCH_FAIL:
                 self.steps.append({"kind": "catch_break", "sfx": "ball_break"})
                 self._say(format_event(ev))          # "It broke free!"
-            elif "remaining_hp" in d and side in (P1, P2):
+            elif "remaining_hp" in d and side is not None:
                 self._say(format_event(ev))
                 self.steps.append({"kind": "hp", "side": side,
                                    "to": d["remaining_hp"]})
@@ -187,46 +207,59 @@ class TimelineMixin:
         for ev in events:
             if ev.type != E.FAINT or ev.side != P2:
                 continue
-            foe = self.eng.active(P2)
-            winner = self.eng.active(P1)
-            if winner.fainted:
+            key = self._ev_keys.get(id(ev), P2)
+            foe = self._mon(key)
+            if not self.doubles:
+                self._award_exp_to(self.eng.active(P1), foe, P1)
                 continue
-            amount = battle_exp(foe.state.species.base_experience,
-                                foe.level, trainer=not self.wild,
-                                winner_level=winner.level)
-            self._award_evs(winner.state, foe.state.species.ev_yield)
-            st = winner.state
-            pre_frac = self._exp_frac(st)           # bar position before gain
-            res = gain_exp(st, self.game.data, amount)
-            self._say_page([f"{winner.name} gained {amount} EXP!"])
-            if not res["levels"]:
-                # No level-up: bar drifts from old position to new position.
-                self.steps.append({"kind": "exp", "from": pre_frac,
-                                   "to": self._exp_frac(st)})
-            else:
-                # One or more level-ups: bar fills to 100%, then a blue glow
-                # plays (with the SFX), then the level-up text, then the bar
-                # refills from 0 for the next level (or to the final position).
-                self.steps.append({"kind": "exp", "from": pre_frac, "to": 1.0})
-                for i, lvl in enumerate(res["levels"]):
-                    self.steps.append({"kind": "levelup"})   # glow + SFX
-                    self._say_page([f"{winner.name} grew to Lv{lvl}!"])
-                    last = i == len(res["levels"]) - 1
-                    self.steps.append({"kind": "exp", "from": 0.0,
-                                       "to": self._exp_frac(st) if last else 1.0})
-            for mid in res["moves"]:
-                self._say_page([f"{winner.name} learned "
+            # doubles: every battler of yours still standing shares in it
+            for slot, bp in enumerate(self.eng.actives(P1)):
+                self._award_exp_to(bp, foe, (P1, slot))
+
+    def _award_exp_to(self, winner, foe, key) -> None:
+        if winner.fainted:
+            return
+        amount = battle_exp(foe.state.species.base_experience,
+                            foe.level, trainer=not self.wild,
+                            winner_level=winner.level)
+        self._award_evs(winner.state, foe.state.species.ev_yield)
+        st = winner.state
+        pre_frac = self._exp_frac(st)           # bar position before gain
+        res = gain_exp(st, self.game.data, amount)
+        self._say_page([f"{winner.name} gained {amount} EXP!"])
+        if self.doubles:
+            # no EXP bar in the compact doubles boxes: glow and text
+            for lvl in res["levels"]:
+                self.steps.append({"kind": "levelup", "key": key})
+                self._say_page([f"{winner.name} grew to Lv{lvl}!"])
+        elif not res["levels"]:
+            # No level-up: bar drifts from old position to new position.
+            self.steps.append({"kind": "exp", "from": pre_frac,
+                               "to": self._exp_frac(st)})
+        else:
+            # One or more level-ups: bar fills to 100%, then a blue glow
+            # plays (with the SFX), then the level-up text, then the bar
+            # refills from 0 for the next level (or to the final position).
+            self.steps.append({"kind": "exp", "from": pre_frac, "to": 1.0})
+            for i, lvl in enumerate(res["levels"]):
+                self.steps.append({"kind": "levelup", "key": key})
+                self._say_page([f"{winner.name} grew to Lv{lvl}!"])
+                last = i == len(res["levels"]) - 1
+                self.steps.append({"kind": "exp", "from": 0.0,
+                                   "to": self._exp_frac(st) if last else 1.0})
+        for mid in res["moves"]:
+            self._say_page([f"{winner.name} learned "
+                            f"{self.game.data.move(mid).name}!"])
+        for mid in res.get("full_moves", []):
+            if self.game.feature("move_replacement"):
+                self.pending_learns.append((winner.state, mid))
+                self._say_page([f"{winner.name} wants to learn "
                                 f"{self.game.data.move(mid).name}!"])
-            for mid in res.get("full_moves", []):
-                if self.game.feature("move_replacement"):
-                    self.pending_learns.append((winner.state, mid))
-                    self._say_page([f"{winner.name} wants to learn "
-                                    f"{self.game.data.move(mid).name}!"])
-                else:
-                    self._say_page([f"{winner.name} couldn't learn "
-                                    f"{self.game.data.move(mid).name}..."])
-            if res["evolution"] and self.game.feature("evolution"):
-                self._pending_evos.append((winner.state, res["evolution"]))
+            else:
+                self._say_page([f"{winner.name} couldn't learn "
+                                f"{self.game.data.move(mid).name}..."])
+        if res["evolution"] and self.game.feature("evolution"):
+            self._pending_evos.append((winner.state, res["evolution"]))
 
     @staticmethod
     def _award_evs(ps, ev_yield: dict) -> None:
@@ -245,6 +278,9 @@ class TimelineMixin:
                 total += gain
 
     def _auto_replace_foe(self) -> None:
+        if self.doubles:
+            self._auto_replace_foe_doubles()
+            return
         while (self.eng.phase == Phase.WAITING_REPLACEMENT
                and P2 in self.eng.pending_replacements):
             idx = self.ai.choose_replacement(self.eng)
@@ -271,6 +307,9 @@ class TimelineMixin:
             return
         if self.eng.phase == Phase.WAITING_REPLACEMENT:
             self._enter("party")
+            return
+        if self.doubles:
+            self._begin_doubles_turn()
             return
         self._enter("menu")
 
@@ -328,13 +367,11 @@ class TimelineMixin:
         if self.intro_t < INTRO_DUR:
             self.intro_t += 1                    # timeline starts after it
             return
-        if self.doubles:
-            return   # the doubles flow drives the engine synchronously
         if self.mode in ("anim", "done"):
             self.reveal.sync(self.message or ["..."])
             self.reveal.tick(self.text_rate
                              * (4 if getattr(self, "_ff", False) else 1))
-        for s in (P1, P2):
+        for s in self._keys():
             if self.flash[s] > 0:
                 self.flash[s] -= 1
             cur, tgt = self.disp_hp[s], self.hp_target[s]
@@ -384,9 +421,20 @@ class TimelineMixin:
             return self.anim is None
         return True
 
-    def _cry_for(self, side):
-        sp = self.eng.active(side).state.species
-        return getattr(sp, "dex", 0) or 0
+    @staticmethod
+    def _cry_for(mon):
+        return getattr(mon.state.species, "dex", 0) or 0
+
+    def _show_battler(self, step) -> None:
+        """A send-out puts this battler on show, at the HP it came in at."""
+        s = step["side"]
+        mon = step.get("mon") or self._mon(s)
+        self.revealed[s] = True
+        self.display_mon[s] = mon
+        self.faint[s] = 0.0
+        hp = step.get("hp")
+        v = float(mon.current_hp if hp is None else hp)
+        self.disp_hp[s] = self.hp_target[s] = v
 
     def _advance_steps(self) -> None:
         while self.cur is None:
@@ -428,21 +476,12 @@ class TimelineMixin:
                              "name": step["name"], "t": 0,
                              "dur": FX_STEP_DUR}
             elif kind == "send":
-                s = step["side"]
-                self.revealed[s] = True
-                self.display_mon[s] = self.eng.active(s)
-                self.faint[s] = 0.0
-                v = float(self.eng.active(s).current_hp)
-                self.disp_hp[s] = self.hp_target[s] = v
+                self._show_battler(step)
                 self.cur = None                  # instantaneous; load next
                 continue
             elif kind == "throw":
                 s = step["side"]
-                self.revealed[s] = True
-                self.display_mon[s] = self.eng.active(s)
-                self.faint[s] = 0.0
-                v = float(self.eng.active(s).current_hp)
-                self.disp_hp[s] = self.hp_target[s] = v
+                self._show_battler(step)
                 self.anim = {"type": "throw", "side": s,
                              "t": 0, "dur": THROW_DUR}
             elif kind == "exp":
@@ -453,7 +492,8 @@ class TimelineMixin:
                              "from": step["from"], "to": step["to"]}
             elif kind == "levelup":
                 self.game.audio.play_sfx("level_up")
-                self.anim = {"type": "levelup", "t": 0, "dur": LEVELUP_DUR}
+                self.anim = {"type": "levelup", "t": 0, "dur": LEVELUP_DUR,
+                             "key": step.get("key", P1)}
             elif kind == "catch_throw":
                 self.anim = {"type": "catch_throw", "t": 0,
                              "dur": CATCH_THROW_DUR}

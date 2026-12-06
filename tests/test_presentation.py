@@ -442,10 +442,27 @@ def test_move_outcome_looks_ahead_to_the_result():
            Event(E.DAMAGE, P2, {"crit": True, "remaining_hp": 3}),
            Event(E.MOVE_USED, P2, {}),
            Event(E.MOVE_MISSED, P2, {})]
-    assert _move_outcome(evs, 0, P1) == {"miss": False, "hit": True,
-                                         "crit": True}
-    assert _move_outcome(evs, 2, P2) == {"miss": True, "hit": False,
-                                         "crit": False}
+    keys = [e.side for e in evs]
+    assert _move_outcome(evs, keys, 0) == {"miss": False, "hit": True,
+                                           "crit": True, "hits": [P2],
+                                           "target": P2}
+    assert _move_outcome(evs, keys, 2) == {"miss": True, "hit": False,
+                                           "crit": False, "hits": [],
+                                           "target": None}
+
+
+def test_move_outcome_tells_doubles_slots_apart():
+    from pkmn.battle.events import E, Event
+    from pkmn.battle.state import P1, P2
+    from pkmn.game.battle_timeline import _move_outcome
+    evs = [Event(E.MOVE_USED, P1, {}),
+           Event(E.DAMAGE, P2, {"remaining_hp": 3}),
+           Event(E.DAMAGE, P2, {"remaining_hp": 5}),
+           Event(E.DAMAGE, P1, {"remaining_hp": 9})]
+    keys = [(P1, 0), (P2, 1), (P2, 0), (P1, 1)]      # a spread move
+    out = _move_outcome(evs, keys, 0)
+    assert out["hits"] == [(P2, 1), (P2, 0), (P1, 1)]
+    assert out["target"] == (P2, 1)
 
 
 @needs_data

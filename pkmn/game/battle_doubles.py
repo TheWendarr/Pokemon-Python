@@ -1,122 +1,320 @@
-"""Double battles: per-slot move and target selection, turn
-submission, replacements and the two-on-two layout."""
+"""Double battles: per-slot commands, event-to-slot tagging,
+replacements and the two-on-two layout.
+
+A double battle plays out on the same step timeline as a single one
+(battle_timeline). The difference is what a step is keyed by: in
+singles every per-battler table (HP shown, hit flash, faint, sprite on
+show) is keyed by side, in doubles by a (side, slot) pair. The engine's
+events name the Pokemon but not its slot, so `_event_keys` follows the
+board as the events go by (SEND_IN carries the slot) to pin each event
+on the battler it is about.
+
+Each turn the player gives a command to each of their battlers in turn
+(FIGHT / BAG / PKMN / RUN; B on the second goes back to the first), and
+a single-target move asks which foe to aim at. A fainted battler is
+replaced through the party screen, like in singles."""
 from __future__ import annotations
 
 import pygame
 
 from ..battle.engine import Phase
 from ..battle.events import E
-from ..battle.state import MoveAction, P1, P2
-from ..cli.battle_demo import format_event
-from . import battle_fx, ui
+from ..battle.state import (CatchAction, ItemAction, MoveAction, P1, P2,
+                            RunAction, SwitchAction)
+from . import battle_fx
 from .battle_timing import DOUBLE_FOE_BOX, DOUBLE_PLAYER_BOX
-from .config import A, B, LOGICAL_H, LOGICAL_W, SCALE as S
-from .dialog import BOX_BORDER, draw_panel, fit_text, hp_color, PANEL_DARK
+from .config import A, B, LOGICAL_W, SCALE as S
+from .dialog import (BOX_BORDER, draw_hp_bar, draw_panel, draw_status_badge,
+                     fit_text, PANEL_DARK, status_badge_width)
+
+# Move targets that let the player pick which foe to aim at.
+_AIMED = {"selected-pokemon", "selected-pokemon-me-first", "all-opponents",
+          "random-opponent"}
+
+
+def side_of(key):
+    """The side ('p1'/'p2') of a battler key: a side in singles, a
+    (side, slot) pair in doubles."""
+    return key[0] if isinstance(key, tuple) else key
 
 
 class DoublesMixin:
-    """Input, turn flow and drawing specific to double battles."""
+    """Input, event tagging and layout specific to double battles."""
 
-    # ── doubles UI (minimal but playable) ────────────────────────────
+    # ── battler keys ─────────────────────────────────────────────────
+    def _keys(self) -> list:
+        """Every battler position on the field."""
+        if not self.doubles:
+            return [P1, P2]
+        return [(s, i) for s in (P1, P2)
+                for i in range(len(self.eng.active_slots[s]))]
+
+    def _mon(self, key):
+        """The engine's current battler at `key`."""
+        if isinstance(key, tuple):
+            return self.eng.actives(key[0])[key[1]]
+        return self.eng.active(key)
+
+    def _catch_key(self):
+        """Where a thrown ball lands (the engine catches the first foe)."""
+        return (P2, 0) if self.doubles else P2
+
+    def _draw_order(self) -> list:
+        """Far battlers first so nearer ones overlap them."""
+        if not self.doubles:
+            return [P2, P1]
+        return sorted(self._keys(), key=lambda k: self._anchor(k)[1])
+
+    # ── which battler is each event about? ───────────────────────────
+    def _event_keys(self, events) -> list:
+        """One battler key (or None) per event, in order."""
+        if not self.doubles:
+            return [e.side if e.side in (P1, P2) else None for e in events]
+        board = self.__dict__.setdefault("_board", {})   # key -> name
+        down = self.__dict__.setdefault("_down", set())   # fainted keys
+        acted: set = set()
+        actor = None
+        keys = []
+        for ev in events:
+            side, d = ev.side, ev.data
+            if ev.type == E.TURN_START:
+                acted.clear()
+                actor = None
+            if side not in (P1, P2):
+                keys.append(None)
+                continue
+            if ev.type == E.SEND_IN:
+                k = (side, d.get("slot", 0))
+                board[k] = d.get("pokemon")
+                down.discard(k)
+                keys.append(k)
+                continue
+            name = d.get("pokemon")
+            cands = [k for k in sorted(board)
+                     if k[0] == side and board[k] == name] if name else []
+            if len(cands) > 1:                   # two battlers share a name
+                cands = [k for k in cands if k not in down] or cands
+                if ev.type == E.MOVE_USED:
+                    cands = [k for k in cands if k not in acted] or cands
+                elif actor in cands:
+                    cands = [actor]
+            if cands:
+                k = cands[0]
+            elif actor is not None and actor[0] == side:
+                k = actor                        # "...but it missed!" etc.
+            else:
+                live = [k for k in sorted(board)
+                        if k[0] == side and k not in down]
+                k = live[0] if live else (side, 0)
+            if ev.type == E.MOVE_USED:
+                acted.add(k)
+                actor = k
+            elif ev.type == E.FAINT:
+                down.add(k)
+            keys.append(k)
+        return keys
+
+    # ── command input ────────────────────────────────────────────────
+    def _cmd_mon(self):
+        """The battler the player is giving a command to."""
+        if self.doubles:
+            return self.eng.actives(P1)[self.pick_slot]
+        return self.eng.active(P1)
+
     def _doubles_move_actions(self, slot: int) -> list:
         return [a for a in self.eng.legal_actions(P1, slot)
                 if isinstance(a, MoveAction)]
 
-    def _handle_doubles(self, inp) -> None:
-        eng = self.eng
-        # Replacement first: fill any of our fainted slots in turn.
-        if eng.phase == Phase.WAITING_REPLACEMENT:
-            self._enter_doubles_replacement()
-            return
-        if eng.over:
-            self.mode = "d_done"
-            if A in inp.pressed or B in inp.pressed:
-                self.game.last_battle = eng.winner
-                self.game.pop()
-            return
-        if self.mode in ("menu",):
-            # Begin choosing moves for slot 0.
-            self.pending_actions = []
-            self.pick_slot = 0
-            self.mode = "d_move"
-            self.cursor = 0
-        if self.mode == "d_move":
-            acts = self._doubles_move_actions(self.pick_slot)
-            self._nav(inp, acts or [0], columns=2)
-            if A in inp.pressed and acts:
-                self._chosen_move = acts[self.cursor]
-                mv = (None if self._chosen_move.move_id
-                      in ("struggle", "recharge")
-                      else self.game.data.move(self._chosen_move.move_id))
-                spread = mv is not None and mv.target == "all-other-pokemon"
-                self_t = mv is not None and (mv.targets_user
-                                             or mv.target == "user")
-                if spread or self_t:
-                    self._commit_doubles_move(self._chosen_move.move_id,
-                                              target_slot=0)
-                else:
-                    self.target_choice = 0
-                    self.cursor = 0
-                    self.mode = "d_target"
-        elif self.mode == "d_target":
-            foes = [b for b in self.eng.actives(P2)]
-            self._nav(inp, foes, columns=2)
-            if A in inp.pressed:
-                self._commit_doubles_move(self._chosen_move.move_id,
-                                          target_slot=self.cursor)
-            elif B in inp.pressed:
-                self.mode = "d_move"
-                self.cursor = 0
+    def _live_foe_slots(self) -> list:
+        return [i for i, bp in enumerate(self.eng.actives(P2))
+                if not bp.fainted]
 
-    def _commit_doubles_move(self, move_id: str, target_slot: int) -> None:
-        self.pending_actions.append(MoveAction(move_id, target_slot=target_slot))
-        n_slots = len(self.eng.active_slots[P1])
-        if self.pick_slot + 1 < n_slots:
+    def _begin_doubles_turn(self) -> None:
+        self.pending_actions = []
+        self.pick_slot = -1
+        self._next_pick()
+
+    def _next_pick(self) -> None:
+        """Move on to the next battler that needs a command; submit the
+        turn once every slot has one. Fainted slots (nothing left to
+        send in) get a placeholder the engine skips."""
+        n = len(self.eng.active_slots[P1])
+        self.pick_slot += 1
+        while self.pick_slot < n and self._cmd_mon().fainted:
+            self.pending_actions.append(MoveAction("struggle"))
             self.pick_slot += 1
-            self.mode = "d_move"
-            self.cursor = 0
-        else:
+        if self.pick_slot >= n:
             self._submit_doubles()
+            return
+        self._enter("menu")
+
+    def _commit_doubles(self, action) -> None:
+        self.game.audio.play_sfx("confirm")
+        self.pending_actions.append(action)
+        self._next_pick()
+
+    def _back_doubles(self) -> None:
+        """B at a later battler's menu: redo the previous one's command."""
+        prev = self.pick_slot - 1
+        while prev >= 0 and self.eng.actives(P1)[prev].fainted:
+            prev -= 1
+        if prev < 0:
+            return
+        self.pending_actions = self.pending_actions[:prev]
+        self.pick_slot = prev
+        self._enter("menu")
+
+    def _handle_doubles(self, inp) -> None:
+        m = self.mode
+        if m == "party":
+            self._open_doubles_replacement()
+        elif m == "menu":
+            items = self._menu_items()
+            self._nav(inp, items, columns=2)
+            if A in inp.pressed:
+                pick = items[self.cursor]
+                if pick == "FIGHT":
+                    self._enter("moves")
+                elif pick == "BAG":
+                    from .menus import BagScene
+                    self.game.push(BagScene(self.game, battle=self))
+                elif pick == "PKMN":
+                    self._open_doubles_switch()
+                elif pick == "RUN":
+                    self._commit_doubles(RunAction())
+            elif B in inp.pressed:
+                self._back_doubles()
+        elif m == "moves":
+            acts = self._move_actions()
+            self._nav(inp, acts, columns=2)
+            if A in inp.pressed and acts:
+                self._pick_doubles_move(acts[self.cursor])
+            elif B in inp.pressed:
+                self._enter("menu")
+        elif m == "d_target":
+            foes = self._live_foe_slots()
+            self._nav(inp, foes, columns=2)
+            if A in inp.pressed and foes:
+                self._commit_doubles(MoveAction(
+                    self._chosen_move, target_slot=foes[self.cursor]))
+            elif B in inp.pressed:
+                self._enter("moves")
+
+    def _pick_doubles_move(self, action) -> None:
+        mid = action.move_id
+        mv = (None if mid in ("struggle", "recharge")
+              else self.game.data.move(mid))
+        foes = self._live_foe_slots()
+        if mv is not None and mv.target in _AIMED and not mv.targets_user \
+                and len(foes) > 1:
+            self._chosen_move = mid
+            self.game.audio.play_sfx("confirm")
+            self.mode = "d_target"
+            self.cursor = 0
+            return
+        self._commit_doubles(MoveAction(
+            mid, target_slot=foes[0] if foes else -1))
+
+    def _doubles_bag_item(self, item_id: str, target: int) -> None:
+        """BagScene callback in doubles: the item is this battler's
+        command for the turn."""
+        item = self.game.data.item(item_id)
+        self.game.state.bag[item_id] -= 1
+        if item is not None and item.is_ball:
+            self._commit_doubles(CatchAction(item_id))
+        else:
+            self._commit_doubles(ItemAction(item_id, target))
+
+    def _open_doubles_switch(self) -> None:
+        from .menus import PartyScene
+        slot = self.pick_slot
+        self.game.push(PartyScene(
+            self.game, purpose="switch", on_pick=self._doubles_switch_pick,
+            can_cancel=True, active=self.eng.active_slots[P1][slot],
+            prompt=f"Switch {self._cmd_mon().name} for which POKEMON?"))
+
+    def _doubles_switch_pick(self, idx: int):
+        mon = self.game.state.party[idx]
+        name = mon.nickname or mon.species_id.replace("-", " ").title()
+        eng = self.eng
+        if mon.current_hp <= 0:
+            return f"{name} has no energy left to battle!"
+        if idx in eng.active_slots[P1]:
+            return f"{name} is already in battle!"
+        if any(isinstance(a, SwitchAction) and a.party_index == idx
+               for a in self.pending_actions):
+            return f"{name} is already going in!"
+        if not any(isinstance(a, SwitchAction) and a.party_index == idx
+                   for a in eng.legal_actions(P1, self.pick_slot)):
+            return f"{self._cmd_mon().name} can't be switched out!"
+        self.cursors["moves"] = 0
+        self._commit_doubles(SwitchAction(idx))
+        return None
 
     def _submit_doubles(self) -> None:
         eng = self.eng
         foe_actions = self.ai.choose_actions(eng, n=len(eng.active_slots[P2]))
-        ev = eng.submit_turn(self.pending_actions, foe_actions)
-        self._award_exp(ev)
-        self.message = [format_event(e) for e in ev
-                        if "remaining_hp" in e.data or e.type == E.MOVE_USED][-4:] \
-            or ["..."]
-        for s in (P1, P2):
-            self.disp_hp[s] = float(self.eng.active(s).current_hp)
-            self.hp_target[s] = self.disp_hp[s]
+        ev = eng.submit_turn(list(self.pending_actions), foe_actions)
         self.pending_actions = []
         self.pick_slot = 0
-        if eng.over:
-            self.mode = "d_done"
-        elif eng.phase == Phase.WAITING_REPLACEMENT:
-            self._enter_doubles_replacement()
-        else:
-            self.mode = "menu"
+        self._enqueue(ev)
+        self._award_exp(ev)
+        self._auto_replace_foe()
+        self.mode = "anim"
+        self.cur = None
         self.cursor = 0
 
-    def _enter_doubles_replacement(self) -> None:
-        eng = self.eng
-        # Auto-handle the foe; let the player pick for their own slots.
-        for item in list(eng.pending_replacements):
-            s, slot = item if isinstance(item, tuple) else (item, 0)
-            if s == P2 and eng.bench(P2):
-                eng.submit_replacement(P2, self.ai.choose_replacement(eng, slot),
-                                       slot=slot)
-        # Player replacements: pick the first benched mon for each slot.
-        for item in list(eng.pending_replacements):
-            s, slot = item if isinstance(item, tuple) else (item, 0)
-            if s == P1 and eng.bench(P1):
-                eng.submit_replacement(P1, eng.bench(P1)[0], slot=slot)
-        for s in (P1, P2):
-            self.disp_hp[s] = float(self.eng.active(s).current_hp)
-            self.hp_target[s] = self.disp_hp[s]
-        self.mode = "d_done" if eng.over else "menu"
+    # ── replacements ─────────────────────────────────────────────────
+    def _pending_slots(self, side) -> list:
+        return sorted(sl for s, sl in (
+            t if isinstance(t, tuple) else (t, 0)
+            for t in self.eng.pending_replacements) if s == side)
 
+    def _auto_replace_foe_doubles(self) -> None:
+        eng = self.eng
+        while eng.phase == Phase.WAITING_REPLACEMENT:
+            slots = self._pending_slots(P2)
+            if not slots or not eng.bench(P2):
+                return
+            idx = self.ai.choose_replacement(eng, slots[0])
+            self._enqueue(eng.submit_replacement(P2, idx, slot=slots[0]))
+
+    def _open_doubles_replacement(self) -> None:
+        from .menus import PartyScene
+        if self.game.top is not self:
+            return
+        slots = self._pending_slots(P1)
+        if not slots:
+            self._decide()
+            return
+        self.game.push(PartyScene(
+            self.game, purpose="switch", on_pick=self._doubles_replace,
+            can_cancel=False, active=self.eng.active_slots[P1][slots[0]],
+            prompt="Send out which POKEMON?"))
+
+    def _doubles_replace(self, idx: int):
+        eng = self.eng
+        mon = self.game.state.party[idx]
+        name = mon.nickname or mon.species_id.replace("-", " ").title()
+        if mon.current_hp <= 0:
+            return f"{name} has no energy left to battle!"
+        if idx not in eng.bench(P1):
+            return f"{name} is already in battle!"
+        self._pick_doubles_replacement(idx)
+        return None
+
+    def _pick_doubles_replacement(self, idx: int) -> None:
+        """Send party member `idx` into the player's first empty slot."""
+        slots = self._pending_slots(P1)
+        if not slots:
+            return
+        self.cursors["moves"] = 0
+        self._enqueue(self.eng.submit_replacement(P1, idx, slot=slots[0]))
+        self._auto_replace_foe()
+        self.mode = "anim"
+        self.cur = None
+
+    # ── layout ───────────────────────────────────────────────────────
     def _doubles_anchor(self, side, slot):
         """Screen point where a doubles battler's feet rest."""
         cx, cy, _w, _h = battle_fx.DOUBLE_PLATFORMS[
@@ -129,67 +327,73 @@ class DoublesMixin:
         ax, ay = self._doubles_anchor(side, slot)
         return (ax - w // 2, ay - h)
 
-    def _doubles_sprite(self, side, slot):
-        bp = self.eng.actives(side)[slot]
+    def _doubles_sprite(self, side, slot, bp=None):
+        bp = bp or self.eng.actives(side)[slot]
         dex = getattr(self.game.data.species(bp.state.species_id), "dex", None)
         box = DOUBLE_PLAYER_BOX if side == P1 else DOUBLE_FOE_BOX
         return self.game.assets.battler_fit(bp.state.species_id, bp.name, box,
                                             dex=dex, back=(side == P1))
 
-    def _draw_doubles(self, surf) -> None:
-        self._draw_backdrop(surf)
+    _DOUBLE_BOXES = {
+        (P2, 0): (6, 4), (P2, 1): (6, 30),
+        (P1, 0): (LOGICAL_W // S - 100, 90), (P1, 1): (LOGICAL_W // S - 100, 115),
+    }
+
+    def _draw_doubles_info(self, surf) -> None:
+        """A compact box per battler: name, status, level and HP bar (with
+        numbers on your side). The foe's stack top left, yours right."""
         font = self.game.assets.font
-        # far slots first (higher on screen) so nearer battlers overlap them
-        order = sorted(((side, slot) for side in (P2, P1) for slot in (0, 1)),
-                       key=lambda k: self._doubles_anchor(*k)[1])
-        for side, slot in order:
-            actives = self.eng.actives(side)
-            if slot >= len(actives) or actives[slot].fainted:
+        for key in self._keys():
+            if not self.revealed.get(key) or self.faint.get(key, 0) >= 1.0:
                 continue
-            surf.blit(self._doubles_sprite(side, slot),
-                      self._doubles_pos(side, slot))
-        # Compact info boxes, one per active slot: the foe's stacked top
-        # left, yours stacked on the right above the command panel.
-        boxes = {
-            (P2, 0): pygame.Rect(6 * S, 6 * S, 96 * S, 22 * S),
-            (P2, 1): pygame.Rect(6 * S, 30 * S, 96 * S, 22 * S),
-            (P1, 0): pygame.Rect(LOGICAL_W - 102 * S, 92 * S, 96 * S, 22 * S),
-            (P1, 1): pygame.Rect(LOGICAL_W - 102 * S, 116 * S, 96 * S, 22 * S),
-        }
-        for side in (P1, P2):
-            for slot, bp in enumerate(self.eng.actives(side)):
-                rect = boxes[(side, slot)]
-                draw_panel(surf, rect, PANEL_DARK, BOX_BORDER, radius=4 * S)
-                label = fit_text(font, f"{bp.name} Lv{bp.level}",
-                                 rect.width - 8 * S)
-                surf.blit(font.render(label, True, (255, 255, 255)),
-                          (rect.x + 4 * S, rect.y + 2 * S))
-                frac = max(0.0, min(1.0, bp.current_hp / bp.max_hp))
-                bar = pygame.Rect(rect.x + 4 * S, rect.y + 14 * S,
-                                  rect.width - 8 * S, 4 * S)
-                ui.draw_bar(surf, bar, frac, hp_color(frac))
-        rect = pygame.Rect(4 * S, LOGICAL_H - 52 * S, LOGICAL_W - 8 * S, 48 * S)
-        draw_panel(surf, rect, PANEL_DARK, BOX_BORDER, radius=5 * S)
-        if self.mode in ("menu", "d_done"):
-            self._draw_msg(surf, rect)
-        elif self.mode == "d_move":
-            user = self.eng.actives(P1)[self.pick_slot].name
-            head = font.render(f"What will {user} do?", True, (255, 255, 255))
-            surf.blit(head, (rect.x + 8 * S, rect.y + 4 * S))
-            labels = []
-            for a in self._doubles_move_actions(self.pick_slot):
-                if a.move_id in ("struggle", "recharge"):
-                    labels.append(a.move_id.title())
-                else:
-                    labels.append(self.game.data.move(a.move_id).name)
-            self._draw_grid(surf, pygame.Rect(rect.x, rect.y + 14 * S,
-                                              rect.width, rect.height - 14 * S),
-                            labels, columns=2)
-        elif self.mode == "d_target":
-            surf.blit(font.render("Which target?", True, (255, 255, 255)),
-                      (rect.x + 8 * S, rect.y + 4 * S))
-            labels = [f"Foe {bp.name}"
-                      for bp in self.eng.actives(P2)]
-            self._draw_grid(surf, pygame.Rect(rect.x, rect.y + 14 * S,
-                                              rect.width, rect.height - 14 * S),
-                            labels, columns=2)
+            bp = self.display_mon.get(key) or self._mon(key)
+            x, y = self._DOUBLE_BOXES[key]
+            rect = pygame.Rect(x * S, y * S, (104 if side_of(key) == P2
+                                              else 96) * S, 24 * S)
+            choosing = (key == (P1, self.pick_slot)
+                        and self.mode in ("menu", "moves", "d_target"))
+            draw_panel(surf, rect, PANEL_DARK,
+                       (255, 255, 255) if choosing else BOX_BORDER,
+                       radius=4 * S)
+            lv = f"Lv{bp.level}"
+            lw = font.size(lv)[0]
+            lx = rect.right - lw - 4 * S
+            surf.blit(font.render(lv, True, (220, 236, 255)),
+                      (lx, rect.y + 2 * S))
+            right = lx - 3 * S
+            status = bp.state.status
+            bw = status_badge_width(font, status) if status else 0
+            if bw:
+                right -= bw
+                draw_status_badge(surf, font, status, right, rect.y + S)
+                right -= 3 * S
+            name = fit_text(font, bp.name, right - rect.x - 5 * S)
+            surf.blit(font.render(name, True, (250, 252, 255)),
+                      (rect.x + 5 * S, rect.y + 2 * S))
+            hp = self.disp_hp.get(key, bp.current_hp)
+            frac = max(0.0, min(1.0, hp / bp.max_hp))
+            bar_w = rect.width - 10 * S
+            if side_of(key) == P1:
+                txt = f"{max(0, int(round(hp)))}/{bp.max_hp}"
+                tw = font.size(txt)[0]
+                bar_w -= tw + 4 * S
+                surf.blit(font.render(txt, True, (228, 244, 255)),
+                          (rect.right - tw - 4 * S, rect.y + 13 * S))
+            draw_hp_bar(surf, pygame.Rect(rect.x + 5 * S, rect.y + 16 * S,
+                                          bar_w, 4 * S), frac)
+
+    def _draw_target_pick(self, surf, rect) -> None:
+        font = self.game.assets.font
+        surf.blit(font.render("Which POKEMON is the target?", True,
+                              (255, 255, 255)), (rect.x + 8 * S, rect.y + 4 * S))
+        labels = [self.eng.actives(P2)[i].name for i in self._live_foe_slots()]
+        self._draw_grid(surf, pygame.Rect(rect.x, rect.y + 14 * S,
+                                          rect.width, rect.height - 14 * S),
+                        labels, columns=2)
+
+    def _aimed_key(self):
+        """The foe the target cursor is on (it blinks)."""
+        if self.mode != "d_target":
+            return None
+        foes = self._live_foe_slots()
+        return (P2, foes[self.cursor % len(foes)]) if foes else None

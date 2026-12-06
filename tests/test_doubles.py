@@ -114,3 +114,27 @@ def test_doubles_replacement_slot(data, make_mon):
             [MoveAction("tackle"), MoveAction("tackle")],
         )
     assert eng.over
+
+
+def test_greedy_ai_spreads_its_attacks(data, make_mon):
+    """The foe doesn't send both attacks at a battler the first attack
+    already knocks out: the second goes to the other one."""
+    from pkmn.battle.ai import GreedyAI
+    p1 = [make_mon("bulbasaur", 30, moves=["tackle"]),
+          make_mon("charmander", 30, moves=["scratch"])]
+    p2 = [make_mon("squirtle", 30, moves=["tackle"]),
+          make_mon("squirtle", 30, moves=["tackle"])]
+    eng = BattleEngine(data, p1, p2, format="double", rng=random.Random(5))
+    eng.actives(P1)[0].state.current_hp = 1          # one tackle finishes it
+    acts = GreedyAI(P2, random.Random(1)).choose_actions(eng, n=2)
+    assert sorted(a.target_slot for a in acts) == [0, 1]
+
+
+def test_random_ai_aims_at_standing_foes(data, make_mon):
+    p1 = [make_mon("bulbasaur", 30), make_mon("charmander", 30)]
+    p2 = [make_mon("squirtle", 30), make_mon("squirtle", 30)]
+    eng = BattleEngine(data, p1, p2, format="double", rng=random.Random(5))
+    eng.actives(P1)[0].state.current_hp = 0
+    ai = RandomAI(P2, random.Random(2))
+    for _ in range(20):
+        assert all(a.target_slot == 1 for a in ai.choose_actions(eng, n=2))
