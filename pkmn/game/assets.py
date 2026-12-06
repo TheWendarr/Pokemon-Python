@@ -20,9 +20,34 @@ class Assets:
         self.player, self.player_h = self._char_sheet(
             os.path.join(root, "player.png"))
         self.npc, self.npc_h = self._char_sheet(os.path.join(root, "npc.png"))
+        self._sheets: dict[str, tuple] = {}
         self.font = pygame.font.Font(None, 14 * SCALE)
         self.font_big = pygame.font.Font(None, 18 * SCALE)
         self._battlers: dict[tuple, pygame.Surface] = {}
+
+    @staticmethod
+    def sheet_path(root: str, sprite: str) -> str:
+        """Resolve an object's `sprite` property to a file in the game
+        folder: "npc-guard" -> <root>/npc-guard.png. Paths may include
+        sub-folders; a missing extension defaults to .png."""
+        name = sprite if os.path.splitext(sprite)[1] else sprite + ".png"
+        return os.path.join(root, name)
+
+    def character(self, sprite: str = "") -> tuple:
+        """(frames by facing, frame height) for a named NPC sheet.
+
+        "" uses the default npc.png. Sheets load once and are cached; a
+        missing or unreadable file falls back to npc.png rather than
+        crashing (pkmn-lint reports it as an error)."""
+        if not sprite:
+            return self.npc, self.npc_h
+        if sprite not in self._sheets:
+            try:
+                self._sheets[sprite] = self._char_sheet(
+                    self.sheet_path(self.root, sprite))
+            except (pygame.error, FileNotFoundError):
+                self._sheets[sprite] = (self.npc, self.npc_h)
+        return self._sheets[sprite]
 
     @staticmethod
     def _char_sheet(path):

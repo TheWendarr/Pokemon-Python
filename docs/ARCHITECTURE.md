@@ -130,7 +130,9 @@ Art is authored at 16 px on disk (no regeneration when `SCALE` changes). `TileMa
 
 `tools/make_assets.py`, `tools/make_example_region.py` — procedurally generate tilesets and maps; the repo ships no third-party art.
 
-`tools/rmxp2kanto.py` — converts RMXP/Essentials PBS + TMX data to the engine's format, emitting autotile frames, per-method encounter tables, and directional flags. A promoted version of this tool is planned for 1.x (see [PLANNED.md](../PLANNED.md)).
+`tools/make_npc_sheets.py` — renders role-specific NPC sheets (nurse, clerk, elder, hiker, ace) that map objects select with the `sprite` property.
+
+An RMXP / Essentials importer is not in the repository yet; it is planned for 1.x as `pkmn-import` (see [PLANNED.md](../PLANNED.md)).
 
 ---
 

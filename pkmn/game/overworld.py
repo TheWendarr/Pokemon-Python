@@ -36,6 +36,7 @@ class Npc:
         self.dialog = getattr(spawn, "dialog", ["..."])
         self.heal = getattr(spawn, "heal", False)
         self.script = getattr(spawn, "script", "")
+        self.sprite = getattr(spawn, "sprite", "")
         self.hidden = False
         # walking animation (cutscenes)
         self.path: list = []
@@ -658,15 +659,15 @@ class OverworldScene(Scene):
             cam_x = max(0, min(cx, max(0, mw - LOGICAL_W)))
             cam_y = max(0, min(cy, max(0, mh - LOGICAL_H)))
             self.map.draw(surf, cam_x, cam_y, player_z=player_z)
-        npc_img = self.game.assets.npc
         for npc in self.npcs:
             if npc.hidden:
                 continue
             nx, ny = self._npc_px(npc)
-            frames = npc_img[npc.facing]
+            sheet, sheet_h = self.game.assets.character(npc.sprite)
+            frames = sheet[npc.facing]
             img = frames[self._frame_idx(npc.walk_t, bool(npc.path),
                                          len(frames))]
-            yoff = self.game.assets.npc_h - TILE
+            yoff = sheet_h - TILE
             surf.blit(img, (nx - cam_x, ny - cam_y - yoff))
             if self.cutscene and self.cutscene["npc"] is npc \
                     and self.cutscene["pause"] > 0:

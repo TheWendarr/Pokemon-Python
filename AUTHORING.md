@@ -22,7 +22,8 @@ yourgame/
   maps/*.tmx         Tiled maps (each needs a "ground" tile layer)
   tiles.tsx/.png     your tileset(s) — any art, 16px tile grid
   player.png         4-row × N-frame walk sheet (down, up, left, right; 16×24 cells)
-  npc.png            same format; any number of named NPC sheets
+  npc.png            same format; default sheet for NPCs and trainers
+  npc-*.png          optional extra sheets, picked per object with `sprite`
   scripts.json       event scripts (optional)
   encounters.json    wild tables per map (optional)
   audio/music/       .ogg/.mp3/.wav files override the procedural synth tracks
@@ -153,13 +154,17 @@ Ledges need no capability — they are pure tile behavior.
 |--------|---------------------|
 | `spawn` | — (default player start position) |
 | `warp` | `to_map`, `to_x`, `to_y`, `facing` |
-| `npc` | `display`, `facing`; one of `dialog` (`"line\|next page"`) or `script`; optional: `heal`, `visible_unless` |
+| `npc` | `display`, `facing`; one of `dialog` (`"line\|next page"`) or `script`; optional: `heal`, `visible_unless`, `sprite` |
 | `sign` | `dialog` or `script` |
 | `trigger` | `script`, optional: `unless_flag`, `when` (`"step"` or `"enter"`), `time` (phase list e.g. `"night,evening"`) |
-| `trainer` | `display`, `facing`, `sight`, `party` (`"krabby:7\|wingull:7@oran-berry"`), `prize`, `flag`, optional: `before`, `after` |
+| `trainer` | `display`, `facing`, `sight`, `party` (`"krabby:7\|wingull:7@oran-berry"`), `prize`, `flag`, optional: `before`, `after`, `sprite` |
 
 Trainers spot the player along their facing within `sight` tiles, walk over, and battle.
 `flag` is set on defeat to gate rematches.
+
+`sprite` (npc and trainer) names a character sheet in the game folder —
+`"npc-nurse"` loads `npc-nurse.png` (sub-folders allowed, `.png` assumed).
+Without it the object uses `npc.png`. `pkmn-lint` errors on a missing sheet.
 
 ---
 
@@ -330,7 +335,8 @@ Offline or with `--no-sprite-fetch`, the engine falls back to procedural placeho
 Overworld sprites (`player.png`, `npc-*.png`) are your own art. Format: a grid of
 4 rows (down, up, left, right) × N walk-frames, cells 16 wide × 24 tall. The legacy
 single-row 64×16 strip still works. `tools/art.py` generates both sheets from palette
-parameters — copy a `tools/make_*` script as a starting point.
+parameters — copy a `tools/make_*` script as a starting point, or run
+`tools/make_npc_sheets.py` for a set of role sheets (nurse, clerk, elder, hiker, ace).
 
 ---
 
@@ -344,9 +350,9 @@ plays only with `"midi": true` in settings (requires a system soft-synth).
 Built-in songs: `title`, `town`, `route`, `battle_wild`, `battle_trainer`, `victory`, `heal`.
 
 ```bash
-python -m pkmn.cli.audio --export-midi          # export MIDI versions to edit
-python -m pkmn.cli.audio --list                 # list all song and SFX names
-python -m pkmn.cli.audio --render-wav out/wav   # audition as .wav
+pkmn-audio --export-midi          # export MIDI versions to edit
+pkmn-audio --list                 # list all song and SFX names
+pkmn-audio --render-wav out/wav   # audition as .wav
 ```
 
 ---

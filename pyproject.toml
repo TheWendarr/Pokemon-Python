@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pokemon-python"
-version = "0.9.0"
+version = "1.0.1"
 description = "A Gen 4/5-style Pokémon engine and game-authoring toolkit in pure Python."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -12,6 +12,7 @@ requires-python = ">=3.11"
 dependencies = [
     "pygame-ce>=2.5",
     "pytmx>=3.31",
+    "numpy>=1.24",
 ]
 
 [project.optional-dependencies]
@@ -29,6 +30,7 @@ pkmn-audit    = "pkmn.cli.audit:main"
 pkmn-coverage = "pkmn.cli.coverage:main"
 pkmn-sprites  = "pkmn.cli.sprites:main"
 pkmn-fetch-data = "pkmn.datagen.fetch:main"
+pkmn-audio    = "pkmn.cli.audio:main"
 
 [tool.setuptools.packages.find]
 where = ["."]

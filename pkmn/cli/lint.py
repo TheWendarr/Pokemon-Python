@@ -16,6 +16,7 @@ import os
 import pytmx
 
 from ..data.repository import GameData
+from ..game.assets import Assets
 from ..game.contract import (BASE_LAYER, DIRECTIONS, ENGINE_VERSION,
                              FEATURES, MAP_PROPS, OBJECT_TYPES, OPPOSITE,
                              RENDER_FLAGS, SCRIPT_COMMANDS, SETTINGS,
@@ -192,6 +193,11 @@ class Lint:
                                           p.get("party", "patrat:3"))
                     if p.get("facing", "down") not in DIRS:
                         self.err(where, f"trainer at {t}: bad facing")
+                spr = p.get("sprite", "")
+                if spr and obj.name in ("npc", "trainer"):
+                    if not os.path.exists(Assets.sheet_path(self.dir, spr)):
+                        self.err(where, f"{obj.name} at {t}: sprite sheet "
+                                        f"{spr!r} not found")
                 if obj.name not in OBJECT_TYPES:
                     self.err(where, f"unknown object type {obj.name!r} at {t} "
                                     f"(known: {sorted(OBJECT_TYPES)})")

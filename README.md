@@ -112,6 +112,7 @@ Run tests: `pytest`
 | `pkmn-coverage` | Report move implementation rate (0 skipped required for release) |
 | `pkmn-sprites --game DIR` | Pre-warm sprite cache for a game |
 | `pkmn-fetch-data --out game/data` | Regenerate the data catalog from PokeAPI |
+| `pkmn-audio --list` / `--export-midi` / `--render-wav DIR` | List, export or audition the built-in music and SFX |
 
 **Launch flags** (`pkmn-play`):
 
@@ -126,6 +127,8 @@ Run tests: `pytest`
 | `--fullscreen` | off | Fullscreen at native resolution |
 | `--fill` | off | Sharp-bilinear fill instead of pixel-perfect |
 | `--time PHASE\|auto\|off` | manifest | Override day/night phase |
+| `--controls FILE` | `controls.json` | Key-bindings file (created on rebind) |
+| `--no-sprite-fetch` | off | Never download battle sprites; use the cache or placeholders |
 
 ---
 
@@ -161,7 +164,7 @@ pkmn/
 game/data/    Pre-generated catalog (species, moves, abilities, items)
 examples/     Five bundled game folders (hand-authored, no Nintendo assets)
 tests/        pytest suite
-tools/        Art generation, RMXP converter
+tools/        Procedural art and example-region generators
 docs/         Architecture reference
 ```
 
