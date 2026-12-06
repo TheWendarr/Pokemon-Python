@@ -8,7 +8,8 @@ from .config import A, B, DOWN, LEFT, LOGICAL_H, LOGICAL_W, RIGHT, SCALE as S, U
 from .dialog import (BOX_BORDER, PANEL_DARK, PANEL_MID, PANEL_SEL, TEXT,
                       TYPE_PALETTE, draw_box, draw_hp_bar, draw_panel,
                       draw_stat_bar, draw_status_badge, draw_type_badge,
-                      wrap_text)
+                      fit_text, wrap_text)
+from .ui import draw_backdrop, draw_cursor
 from . import keybinds
 from .save import save_game
 from .scene import Scene
@@ -74,6 +75,7 @@ class PauseScene(Scene):
     def __init__(self, game):
         super().__init__(game)
         self.cursor = 0
+        self.t = 0                       # frame counter (cursor nudge)
         self.note = ""
         self.OPTIONS = tuple(
             o for o, feat, default in (
@@ -83,6 +85,9 @@ class PauseScene(Scene):
             if game.feature(feat, default)) + (
             ("FLY",) if (game.feature("fly", False) and game.state.can_fly) else ()
         ) + ("CLOSE",)
+
+    def update(self) -> None:
+        self.t += 1
 
     def handle(self, inp) -> None:
         nav_list(self, inp, len(self.OPTIONS))
@@ -126,10 +131,13 @@ class PauseScene(Scene):
                 hl.fill((*accent[:3], 55))
                 surf.blit(hl, (rect.x + 2 * S, y))
             ab = pygame.Rect(rect.x + 4 * S, y + 3 * S, 4 * S, ROW - 6 * S)
-            pygame.draw.rect(surf, accent, ab, border_radius=S)
+            draw_panel(surf, ab, accent, None, radius=S)
             col = (255, 255, 255) if i == self.cursor else (230, 242, 255)
             surf.blit(font.render(label, True, col),
-                      (rect.x + 12 * S, y + (ROW - font.get_height()) // 2))
+                      (rect.x + 14 * S, y + (ROW - font.get_height()) // 2))
+            if i == self.cursor:
+                draw_cursor(surf, rect.right - 9 * S, y + ROW // 2,
+                            (255, 255, 255), self.t, left=True)
         if self.note:
             nrect = pygame.Rect(4 * S, LOGICAL_H - 26 * S, 140 * S, 22 * S)
             draw_panel(surf, nrect, PANEL_DARK, BOX_BORDER, radius=4 * S)
@@ -140,9 +148,13 @@ class PauseScene(Scene):
 class PartyScene(Scene):
     """Party list. A on a slot opens a small menu — SUMMARY, MOVE, CANCEL.
     Choosing MOVE picks the mon up; pick another slot to swap them into
-    place. B backs out (cancelling a move-in-progress first)."""
-    translucent = True
+    place. B backs out (cancelling a move-in-progress first).
+
+    Full-screen layout: a 2 x 3 grid in reading order (lead top-left,
+    second top-right). LEFT/RIGHT step one slot, UP/DOWN one row."""
+    translucent = False
     ACTIONS = ("SUMMARY", "MOVE", "ITEM", "CANCEL")
+    ROWS = 3
 
     def __init__(self, game):
         super().__init__(game)
@@ -150,6 +162,7 @@ class PartyScene(Scene):
         self.held: int | None = None      # slot being moved
         self.menu: int | None = None      # action-menu cursor (None = closed)
         self.note = ""
+        self.t = 0                         # frame counter (cursor bob)
 
     def handle(self, inp) -> None:
         party = self.game.state.party
@@ -173,7 +186,13 @@ class PartyScene(Scene):
                 elif act == "ITEM":
                     self._toggle_item(party[self.cursor])
             return
-        nav_list(self, inp, len(party))
+        for key, step in ((LEFT, -1), (RIGHT, 1), (UP, -2), (DOWN, 2)):
+            if key in inp.pressed:
+                dest = self.cursor + step
+                if 0 <= dest < len(party):
+                    self.cursor = dest
+                    self.game.audio.play_sfx("menu_move")
+                break
         if B in inp.pressed:
             if self.held is not None:
                 self.held = None                      # cancel the move
@@ -199,107 +218,110 @@ class PartyScene(Scene):
         else:
             self.game.push(HeldItemPicker(self.game, mon))
 
+    def update(self) -> None:
+        self.t += 1
+
     def draw(self, surf) -> None:
         party = self.game.state.party
         font = self.game.assets.font
         FH = font.get_height()
+        draw_backdrop(surf, self.t)
 
-        CARD_H = 26 * S
-        GAP    =  3 * S
-        MARGIN =  8 * S
-        total_cards = len(party)
-        outer_h = total_cards * (CARD_H + GAP) - GAP + MARGIN * 2
-        outer = pygame.Rect(MARGIN, MARGIN, LOGICAL_W - MARGIN * 2, outer_h)
-        draw_panel(surf, outer, PANEL_DARK, BOX_BORDER, radius=6 * S)
-
-        for i, p in enumerate(party):
-            cy = outer.y + MARGIN // 2 + i * (CARD_H + GAP)
-            card = pygame.Rect(outer.x + 4 * S, cy, outer.width - 8 * S, CARD_H)
-            is_sel  = (i == self.cursor)
-            is_held = (i == self.held)
-
-            # Card background
-            card_bg = (52, 68, 108) if is_sel else (44, 56, 90) if is_held else PANEL_MID
-            pygame.draw.rect(surf, card_bg, card, border_radius=4 * S)
-            if is_sel:
-                pygame.draw.rect(surf, (100, 160, 240), card,
-                                 width=2 * S, border_radius=4 * S)
-            elif is_held:
-                pygame.draw.rect(surf, (216, 152, 60), card,
-                                 width=2 * S, border_radius=4 * S)
-
-            # Left type-colour accent bar
-            sp = self.game.data.species(p.species_id)
-            ptype = sp.types[0] if sp and sp.types else "normal"
-            acc_col = TYPE_PALETTE.get(ptype, TYPE_PALETTE["normal"])[0]
-            acc = pygame.Rect(card.x, card.y, 6 * S, card.height)
-            pygame.draw.rect(surf, acc_col, acc,
-                             border_top_left_radius=4 * S,
-                             border_bottom_left_radius=4 * S)
-
-            tx = card.x + 10 * S
-            ty = card.y + (CARD_H - FH) // 2 - 5 * S
-
-            # Name + level
-            name = p.nickname or p.species_id.title()
-            surf.blit(font.render(name, True, (255, 255, 255)), (tx, ty))
-            lv_txt = f"Lv{p.level}"
-            surf.blit(font.render(lv_txt, True, (220, 236, 255)),
-                      (tx + 76 * S, ty))
-
-            # Status badge (right side)
-            if p.status:
-                draw_status_badge(surf, font, p.status,
-                                  card.right - 40 * S, ty)
-
-            # HP bar
-            bar_y = ty + FH + 2 * S
-            if p.current_hp > 0:
-                frac = max(0.0, min(1.0, p.current_hp / max(1, p.max_hp)))
-                bar_rect = pygame.Rect(tx, bar_y, 130 * S, 5 * S)
-                draw_hp_bar(surf, bar_rect, frac)
-                hp_txt = f"{max(0, p.current_hp)}/{p.max_hp}"
-                surf.blit(font.render(hp_txt, True, (225, 242, 255)),
-                          (tx + 134 * S, bar_y - (FH - 5 * S) // 2))
+        M, GAP = 6 * S, 4 * S
+        foot_h = 26 * S
+        col_w = (LOGICAL_W - 2 * M - GAP) // 2
+        card_h = (LOGICAL_H - 2 * M - foot_h - GAP - (self.ROWS - 1) * GAP) // self.ROWS
+        for i in range(2 * self.ROWS):
+            row, col = divmod(i, 2)
+            card = pygame.Rect(M + col * (col_w + GAP),
+                               M + row * (card_h + GAP), col_w, card_h)
+            if i < len(party):
+                self._draw_card(surf, card, party[i], i)
             else:
-                surf.blit(font.render("FAINTED", True, (216, 72, 64)), (tx, bar_y))
+                draw_panel(surf, card, (30, 36, 52), (44, 52, 72), radius=2 * S)
 
-            # Held item (right of HP area, dimmed)
-            if p.held_item:
-                hit = self.game.data.item(p.held_item)
-                iname = hit.name if hit else p.held_item.replace("-", " ").title()
-                surf.blit(font.render(f" @ {iname}", True, (200, 222, 245)),
-                          (tx + 170 * S, bar_y - (FH - 5 * S) // 2))
-
-        # Hint bar below cards
+        foot = pygame.Rect(M, LOGICAL_H - M - foot_h, LOGICAL_W - 2 * M, foot_h)
+        draw_panel(surf, foot, PANEL_DARK, BOX_BORDER)
         hint = (self.note or
-                ("Pick a slot to swap into." if self.held is not None
-                 else "A: options   B: back"))
-        hy = outer.bottom + 4 * S
-        draw_panel(surf, pygame.Rect(MARGIN, hy, LOGICAL_W - MARGIN * 2, 20 * S),
-                   PANEL_DARK, radius=4 * S)
-        surf.blit(font.render(hint, True, (210, 230, 255)),
-                  (MARGIN + 6 * S, hy + (20 * S - FH) // 2))
+                ("Choose a slot to swap with." if self.held is not None
+                 else "Choose a POKEMON."))
+        surf.blit(font.render(hint, True, (235, 242, 255)),
+                  (foot.x + 8 * S, foot.centery - FH // 2))
+        keys = "A: select   B: back"
+        kw = font.size(keys)[0]
+        surf.blit(font.render(keys, True, (150, 170, 205)),
+                  (foot.right - kw - 8 * S, foot.centery - FH // 2))
 
-        # Action-menu popup
-        if self.menu is not None:
-            mw = 80 * S
-            mh = 16 * S * len(self.ACTIONS) + 8 * S
-            mx = LOGICAL_W // 2 - mw // 2
-            my = LOGICAL_H // 3
-            mr = pygame.Rect(mx, my, mw, mh)
-            draw_panel(surf, mr, PANEL_DARK, BOX_BORDER, radius=4 * S)
+        if self.menu is not None:                     # action menu popup
+            row_h = 14 * S
+            mw = 64 * S
+            mh = row_h * len(self.ACTIONS) + 8 * S
+            mr = pygame.Rect(LOGICAL_W - M - mw, foot.y - GAP - mh, mw, mh)
+            draw_box(surf, mr)
             for i, act in enumerate(self.ACTIONS):
-                yy = mr.y + 4 * S + i * 16 * S
+                yy = mr.y + 4 * S + i * row_h
+                surf.blit(font.render(act, True, TEXT),
+                          (mr.x + 14 * S, yy + (row_h - FH) // 2))
                 if i == self.menu:
-                    pygame.draw.rect(surf, PANEL_SEL,
-                                     pygame.Rect(mr.x + 2 * S, yy,
-                                                 mr.width - 4 * S, 16 * S),
-                                     border_radius=3 * S)
-                col = (255, 255, 255) if i == self.menu else (225, 240, 255)
-                surf.blit(font.render(act, True, col),
-                          (mr.x + 10 * S, yy + (16 * S - FH) // 2))
+                    draw_cursor(surf, mr.x + 10 * S, yy + row_h // 2,
+                                TEXT, self.t)
 
+    def _draw_card(self, surf, card, p, i) -> None:
+        font = self.game.assets.font
+        FH = font.get_height()
+        is_sel, is_held = i == self.cursor, i == self.held
+        fainted = p.current_hp <= 0
+        bg = ((92, 44, 52) if fainted else (52, 72, 118) if is_sel
+              else (44, 56, 90) if is_held else PANEL_MID)
+        border = ((248, 248, 255) if is_sel else (232, 160, 64) if is_held
+                  else BOX_BORDER)
+        draw_panel(surf, card, bg, border)
+
+        sp = self.game.data.species(p.species_id)
+        ptype = sp.types[0] if sp and sp.types else "normal"
+        accent = TYPE_PALETTE.get(ptype, TYPE_PALETTE["normal"])[0]
+        icon_box = pygame.Rect(card.x + 4 * S, card.y + 4 * S,
+                               card.height - 8 * S, card.height - 8 * S)
+        draw_panel(surf, icon_box, tuple(c // 3 for c in accent), accent,
+                   radius=2 * S)
+        name = p.nickname or (sp.name if sp else p.species_id.title())
+        lv_w = font.size(f"Lv{p.level}")[0]
+        icon = self.game.assets.icon(p.species_id, name, icon_box.height - 8 * S,
+                                     dex=getattr(sp, "dex", None))
+        bob = -S if is_sel and (self.t // 15) % 2 else 0   # selected hops
+        surf.blit(icon, icon.get_rect(center=(icon_box.centerx,
+                                              icon_box.centery + bob)))
+
+        tx = icon_box.right + 6 * S
+        right = card.right - 6 * S
+        ty = card.y + 5 * S
+        surf.blit(font.render(fit_text(font, name, right - lv_w - 4 * S - tx),
+                              True, (255, 255, 255)), (tx, ty))
+        lv = font.render(f"Lv{p.level}", True, (220, 236, 255))
+        surf.blit(lv, (right - lv.get_width(), ty))
+        if p.held_item:                                # held-item tag
+            tag = pygame.Rect(icon_box.right - 7 * S, icon_box.bottom - 7 * S,
+                              6 * S, 6 * S)
+            draw_panel(surf, tag, (240, 176, 64), (60, 40, 20), radius=0)
+
+        bar_y = ty + FH + 3 * S
+        bar = pygame.Rect(tx, bar_y, right - tx, 5 * S)
+        frac = max(0.0, min(1.0, p.current_hp / max(1, p.max_hp)))
+        draw_hp_bar(surf, bar, frac)
+        line_y = bar.bottom + 2 * S
+        hp = font.render(f"{max(0, p.current_hp)}/{p.max_hp}", True,
+                         (225, 242, 255))
+        surf.blit(hp, (right - hp.get_width(), line_y))
+        room = right - hp.get_width() - 4 * S - tx     # left of the HP text
+        if fainted:
+            draw_status_badge(surf, font, "fainted", tx, line_y)
+        elif p.status:
+            draw_status_badge(surf, font, p.status, tx, line_y)
+        elif p.held_item:
+            it = self.game.data.item(p.held_item)
+            iname = it.name if it else p.held_item.replace("-", " ").title()
+            surf.blit(font.render(fit_text(font, iname, room), True,
+                                  (240, 200, 120)), (tx, line_y))
 
 
 class SummaryScene(Scene):
@@ -330,9 +352,7 @@ class SummaryScene(Scene):
             tx = rect.x + 6 * S + ti * (tab_w + 2 * S)
             ty = rect.y + 3 * S
             bg = (60, 90, 150) if ti == self.page else (30, 38, 58)
-            pygame.draw.rect(surf, bg,
-                             pygame.Rect(tx, ty, tab_w, 14 * S),
-                             border_radius=3 * S)
+            draw_panel(surf, pygame.Rect(tx, ty, tab_w, 14 * S), bg, None, radius=3 * S)
             surf.blit(font.render(tab, True,
                                   (255, 255, 255) if ti == self.page
                                   else (120, 140, 170)),
@@ -465,9 +485,8 @@ class SummaryScene(Scene):
             bg = TYPE_PALETTE.get(mtype, TYPE_PALETTE["typeless"])[0]
             # Dimmed bg for the cell
             bg_dim = tuple(max(0, int(c * 0.55 + 15)) for c in bg)
-            draw_panel(surf, cell, bg_dim, None, radius=4 * S)
-            pygame.draw.rect(surf, tuple(min(255, c + 40) for c in bg_dim),
-                             cell, width=2 * S, border_radius=4 * S)
+            draw_panel(surf, cell, bg_dim,
+                       tuple(min(255, c + 40) for c in bg_dim), radius=4 * S)
             # type badge top-left
             badge = draw_type_badge(surf, font, mtype,
                                     cell.x + 5 * S, cell.y + 5 * S)
@@ -570,7 +589,7 @@ class PokedexScene(Scene):
             if is_sel:
                 hl = pygame.Rect(lrect.x + 2 * S, ry,
                                  lrect.width - 4 * S, ROW_H)
-                pygame.draw.rect(surf, PANEL_SEL, hl, border_radius=3 * S)
+                draw_panel(surf, hl, PANEL_SEL, None, radius=3 * S)
             if sid in st.caught:
                 col, txt = (120, 230, 140), f"#{no:03d} {sp.name}"
             elif sid in st.seen:
@@ -916,9 +935,7 @@ class BagScene(Scene):
             tx = MARGIN + ti * (TAB_W + 2 * S)
             is_active = (ti == self.pocket)
             bg = (60, 100, 170) if is_active else (30, 38, 58)
-            pygame.draw.rect(surf, bg,
-                             pygame.Rect(tx, tabs_y, TAB_W, TAB_H),
-                             border_radius=3 * S)
+            draw_panel(surf, pygame.Rect(tx, tabs_y, TAB_W, TAB_H), bg, None, radius=3 * S)
             col = (255, 255, 255) if is_active else (205, 225, 252)
             surf.blit(font.render(tlbl, True, col),
                       (tx + (TAB_W - font.size(tlbl)[0]) // 2,
@@ -943,10 +960,8 @@ class BagScene(Scene):
             ry = lrect.y + 2 * S + ri * ROW_H
             is_sel = (idx == self.cursor and self.picking is None)
             if is_sel:
-                pygame.draw.rect(surf, PANEL_SEL,
-                                 pygame.Rect(lrect.x + 2 * S, ry,
-                                             lrect.width - 4 * S, ROW_H),
-                                 border_radius=3 * S)
+                draw_panel(surf, pygame.Rect(lrect.x + 2 * S, ry,
+                                             lrect.width - 4 * S, ROW_H), PANEL_SEL, None, radius=3 * S)
             name = k.replace("-", " ").title()
             surf.blit(font.render(name, True,
                                   (255, 255, 255) if is_sel else (230, 242, 255)),
@@ -991,10 +1006,8 @@ class BagScene(Scene):
                 ry = prect.y + 20 * S + i * 20 * S
                 is_sel = (i == self.pick_cursor)
                 if is_sel:
-                    pygame.draw.rect(surf, PANEL_SEL,
-                                     pygame.Rect(prect.x + 2 * S, ry,
-                                                 prect.width - 4 * S, 20 * S),
-                                     border_radius=3 * S)
+                    draw_panel(surf, pygame.Rect(prect.x + 2 * S, ry,
+                                                 prect.width - 4 * S, 20 * S), PANEL_SEL, None, radius=3 * S)
                 name = p.nickname or p.species_id.title()
                 hp = f"{max(0,p.current_hp)}/{p.max_hp}"
                 surf.blit(font.render(f"{name}  {hp}", True,
@@ -1132,7 +1145,7 @@ class _MovePickerScene(Scene):
             mv = self.game.data.move(slot.move_id)
             mv_name = mv.name if mv else slot.move_id
             if i == self.cursor:
-                surf.blit(font.render(">", True, TEXT), (rect.x + 6 * S, y))
+                draw_cursor(surf, rect.x + 6 * S + 7 * S, y + font.get_height() // 2, TEXT)
             pp_txt = f"  {slot.pp}/{slot.pp_max}" if not self._is_tm else ""
             surf.blit(font.render(f" {mv_name}{pp_txt}", True, TEXT),
                       (rect.x + 16 * S, y))
@@ -1195,7 +1208,7 @@ class PCScene(Scene):
             for i, p in enumerate(rows[:9]):
                 y = rect.y + 24 * S + i * 14 * S
                 if c == self.col and i == self.cursor:
-                    surf.blit(font.render(">", True, TEXT), (x - 8 * S, y))
+                    draw_cursor(surf, x - 8 * S + 7 * S, y + font.get_height() // 2, TEXT)
                 surf.blit(font.render(
                     f"{(p.nickname or p.species_id.title())} Lv{p.level}",
                     True, TEXT), (x, y))
@@ -1214,6 +1227,10 @@ class ChoiceScene(Scene):
         self.prompt = prompt
         self.labels = labels or ["OK"]
         self.cursor = 0
+        self.t = 0                       # frame counter (cursor nudge)
+
+    def update(self) -> None:
+        self.t += 1
 
     def handle(self, inp) -> None:
         nav_list(self, inp, len(self.labels))
@@ -1238,7 +1255,8 @@ class ChoiceScene(Scene):
         for i, label in enumerate(self.labels):
             y = orect.y + 5 * S + i * 14 * S
             if i == self.cursor:
-                surf.blit(font.render(">", True, TEXT), (orect.x + 4 * S, y))
+                draw_cursor(surf, orect.x + 10 * S, y + font.get_height() // 2,
+                            TEXT, self.t)
             surf.blit(font.render(label, True, TEXT), (orect.x + 13 * S, y))
 
 
@@ -1326,7 +1344,7 @@ class ShopScene(Scene):
         for i, label in enumerate(rows):
             y = rect.y + 7 * S + i * 14 * S
             if i == self.cursor and not label.startswith("("):
-                surf.blit(font.render(">", True, TEXT), (rect.x + 5 * S, y))
+                draw_cursor(surf, rect.x + 5 * S + 7 * S, y + font.get_height() // 2, TEXT)
             surf.blit(font.render(label, True, TEXT), (rect.x + 14 * S, y))
         foot = pygame.Rect(8 * S, rect.bottom + 4 * S, 180 * S, 32 * S)
         draw_box(surf, foot)
@@ -1391,7 +1409,7 @@ class ControlsScene(Scene):
         for i, row in enumerate(self.rows):
             sel = (i == self.cursor)
             if sel:
-                surf.blit(font.render(">", True, TEXT), (rect.x + 6 * S, y))
+                draw_cursor(surf, rect.x + 6 * S + 7 * S, y + font.get_height() // 2, TEXT)
             if row == "__reset__":
                 surf.blit(font.render("Reset to defaults", True, TEXT),
                           (rect.x + 16 * S, y))
@@ -1487,7 +1505,7 @@ class FlyScene(Scene):
             for i, (name, mid, _) in enumerate(self._spots):
                 y = rect.y + 32 * S + i * 14 * S
                 if i == self.cursor:
-                    surf.blit(font.render(">", True, TEXT), (rect.x + 6 * S, y))
+                    draw_cursor(surf, rect.x + 6 * S + 7 * S, y + font.get_height() // 2, TEXT)
                 surf.blit(font.render(name, True, TEXT), (rect.x + 16 * S, y))
         surf.blit(font.render("A: fly there   B: cancel", True, BOX_BORDER),
                   (rect.x + 8 * S, rect.bottom - 20 * S))
@@ -1545,7 +1563,7 @@ class HeldItemPicker(Scene):
         for i, (iid, name, qty) in enumerate(items):
             y = rect.y + 24 * S + i * 14 * S
             if i == self.cursor:
-                surf.blit(font.render(">", True, TEXT), (rect.x + 5 * S, y))
+                draw_cursor(surf, rect.x + 5 * S + 7 * S, y + font.get_height() // 2, TEXT)
             surf.blit(font.render(f"{name}  x{qty}", True, TEXT),
                       (rect.x + 14 * S, y))
         surf.blit(font.render("A: give   B: cancel", True, BOX_BORDER),

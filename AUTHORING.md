@@ -27,6 +27,8 @@ yourgame/
   scripts.json       event scripts (optional)
   encounters.json    wild tables per map (optional)
   audio/music/       .ogg/.mp3/.wav files override the procedural synth tracks
+  ui/box.png         optional 9-slice art for text boxes (see "UI skin")
+  ui/panel.png       optional 9-slice art for dark menu / battle panels
 ```
 
 ---
@@ -346,6 +348,21 @@ parameters — copy a `tools/make_*` script as a starting point, or run
 `tools/make_npc_sheets.py` for a set of role sheets (nurse, clerk, elder, hiker, ace).
 
 ---
+
+## UI skin
+
+Every window, panel and button is drawn as a pixel-art frame on the same
+4px grid as the tiles, with a pixel ▶ cursor and square HP/EXP gauges
+(`pkmn/game/ui.py`). To use your own window art, add 9-slice PNGs:
+
+| File | Used for |
+|------|----------|
+| `ui/box.png` | Light text boxes: dialog, signs, choices, shop, PC |
+| `ui/panel.png` | Dark panels: pause menu, party cards, bag, battle boxes |
+
+A 9-slice image is a 3×3 grid of equal cells (e.g. 24×24 with 8px cells),
+drawn at art scale. Corners are used as-is; edges and the centre tile to
+fill any size. Frames you don't supply keep the built-in style.
 
 ## Audio
 

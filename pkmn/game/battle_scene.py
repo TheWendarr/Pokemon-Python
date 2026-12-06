@@ -53,7 +53,8 @@ from .config import (A, B, DOWN, LEFT, LOGICAL_H, LOGICAL_W, RIGHT, SCALE as S,
 from .dialog import (BOX_BORDER, PANEL_DARK, PANEL_MID, PANEL_SEL, TEXT,
                       TYPE_PALETTE, draw_box, draw_panel, draw_status_badge,
                       TextReveal, draw_more_marker, draw_type_badge,
-                      text_speed, wrap_chunks)
+                      fit_text, hp_color, text_speed, wrap_chunks)
+from . import ui
 from .scene import Scene
 
 GREEN = (88, 200, 96)
@@ -95,6 +96,7 @@ class BattleScene(Scene):
         # Intro transition over a snapshot of the screen we came from.
         self._snapshot = game.canvas.copy()
         self.intro_t = 0
+        self.t = 0
         game.audio.play_sfx("battle_start")
         self.doubles = format == "double"
         self.backdrop = backdrop or getattr(game, "battle_bg", "field")
@@ -594,12 +596,7 @@ class BattleScene(Scene):
                 frac = max(0.0, min(1.0, bp.current_hp / bp.max_hp))
                 bar = pygame.Rect(rect.x + 4 * S, rect.y + 14 * S,
                                   rect.width - 8 * S, 4 * S)
-                pygame.draw.rect(surf, (90, 96, 110), bar, border_radius=S)
-                if frac > 0:
-                    color = GREEN if frac > 0.5 else YELLOW if frac > 0.2 else RED
-                    fill = bar.copy()
-                    fill.width = max(1, int(bar.width * frac))
-                    pygame.draw.rect(surf, color, fill, border_radius=S)
+                ui.draw_bar(surf, bar, frac, hp_color(frac))
         rect = pygame.Rect(4 * S, LOGICAL_H - 52 * S, LOGICAL_W - 8 * S, 48 * S)
         draw_panel(surf, rect, PANEL_DARK, BOX_BORDER, radius=5 * S)
         if self.mode in ("menu", "d_done"):
@@ -726,6 +723,7 @@ class BattleScene(Scene):
 
     # ── frame update: drive the timeline ─────────────────────────────
     def update(self) -> None:
+        self.t += 1                              # frame counter (cursor bob)
         if self.intro_t < INTRO_DUR:
             self.intro_t += 1                    # timeline starts after it
             return
@@ -975,7 +973,7 @@ class BattleScene(Scene):
             if i == self.cursor:
                 hl = pygame.Rect(rect.x + 2 * S + col * cw, rect.y + 2 * S + row * ch,
                                  cw - 4 * S, ch - 2 * S)
-                pygame.draw.rect(surf, PANEL_SEL, hl, border_radius=3 * S)
+                draw_panel(surf, hl, PANEL_SEL, None, radius=3 * S)
             surf.blit(font.render(label, True,
                                   (255, 255, 255) if i == self.cursor else TEXT),
                       (x, y + (ch - FH) // 2))
@@ -1006,13 +1004,15 @@ class BattleScene(Scene):
             base_col = self._MENU_COLORS.get(label, (80, 90, 110))
             is_sel = (i == self.cursor)
             btn_col = tuple(min(255, c + 35) for c in base_col) if is_sel else base_col
-            pygame.draw.rect(surf, btn_col, brect, border_radius=5 * S)
-            if is_sel:
-                pygame.draw.rect(surf, (255, 255, 255), brect,
-                                 width=2 * S, border_radius=5 * S)
+            edge = (255, 255, 255) if is_sel else tuple(c // 2 for c in base_col)
+            draw_panel(surf, brect, btn_col, edge)
             tw, th = font.size(label)
+            lx = bx + (bw - tw) // 2
             surf.blit(font.render(label, True, (255, 255, 255)),
-                      (bx + (bw - tw) // 2, by + (bh - FH) // 2))
+                      (lx, by + (bh - FH) // 2))
+            if is_sel:
+                ui.draw_cursor(surf, lx - 6 * S, brect.centery,
+                               (255, 255, 255), self.t)
 
     def _draw_move_slots(self, surf, rect) -> None:
         """Type-coloured move slots with detail panel on the left."""
@@ -1031,11 +1031,12 @@ class BattleScene(Scene):
             mv = self.game.data.move(sel.move_id) if sel.move_id not in (
                 "struggle", "recharge") else None
             if mv:
-                dy = drect.y + 5 * S
-                surf.blit(font.render(mv.name, True, (250, 252, 255)), (drect.x + 5 * S, dy))
-                dy += FH + 2 * S
-                draw_type_badge(surf, font, mv.type, drect.x + 5 * S, dy)
-                dy += FH + 12 * S
+                dy = drect.y + 3 * S
+                surf.blit(font.render(fit_text(font, mv.name, drect.width - 10 * S),
+                                      True, (250, 252, 255)), (drect.x + 5 * S, dy))
+                dy += FH + S
+                badge = draw_type_badge(surf, font, mv.type, drect.x + 5 * S, dy)
+                dy = badge.bottom + S
                 slot = bp.state.move_slot(sel.move_id)
                 if slot:
                     pp_col = ((240, 80, 64) if slot.pp == 0
@@ -1071,14 +1072,16 @@ class BattleScene(Scene):
             else:
                 bg = tuple(int(c * 0.55 + 20) for c in bg)
             is_sel = (i == self.cursor)
-            pygame.draw.rect(surf, bg, brect, border_radius=4 * S)
-            border_col = (255, 255, 255) if is_sel else tuple(min(255, c + 50) for c in bg)
-            pygame.draw.rect(surf, border_col, brect,
-                             width=2 * S, border_radius=4 * S)
+            border_col = (255, 255, 255) if is_sel else tuple(c // 2 for c in bg)
+            draw_panel(surf, brect, bg, border_col)
+            if is_sel:
+                ui.draw_cursor(surf, bx + 8 * S, brect.centery,
+                               (255, 255, 255), self.t)
             mv_name = (a.move_id.title() if a.move_id in ("struggle", "recharge")
                        else (mv.name if mv else a.move_id))
-            surf.blit(font.render(mv_name, True, (255, 255, 255)),
-                      (bx + 5 * S, by + (bh - FH) // 2))
+            surf.blit(font.render(fit_text(font, mv_name, bw - 18 * S), True,
+                                  (255, 255, 255)),
+                      (bx + 12 * S, by + (bh - FH) // 2))
 
     # ── pokeball helpers (send-out + catch animations) ───────────────
     def _pos(self, side):
@@ -1288,8 +1291,4 @@ class BattleScene(Scene):
             exp_frac = self.disp_exp_frac
             exp_bar = pygame.Rect(rect.x + 6 * S, rect.y + 38 * S,
                                   rect.width - 12 * S, 3 * S)
-            pygame.draw.rect(surf, (35, 42, 65), exp_bar, border_radius=S)
-            if exp_frac > 0:
-                fill = exp_bar.copy()
-                fill.width = max(1, int(exp_bar.width * exp_frac))
-                pygame.draw.rect(surf, (72, 136, 220), fill, border_radius=S)
+            ui.draw_bar(surf, exp_bar, exp_frac, (72, 136, 220))

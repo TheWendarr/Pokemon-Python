@@ -17,6 +17,15 @@ All user-visible changes are documented here.
 - **Trainer alert.** A "!" speech bubble pops above a trainer who spots you, with an alert sound.
 - New synthesized SFX: `warp`, `alert`, `battle_start`.
 
+### UI skin
+- **Pixel-art frames everywhere.** Text boxes, menus, panels, battle buttons, move slots, type and status tags are drawn as stepped-corner pixel frames on the art grid (`pkmn/game/ui.py`), replacing smooth rounded rectangles. HP, EXP and stat gauges are square pixel bars.
+- **Pixel ▶ cursor** with a gentle nudge in the pause menu, choice boxes, shop, PC, title, battle menu and move list (replacing the text `>`).
+- **Custom window art:** a game may supply `ui/box.png` and `ui/panel.png` 9-slice images.
+- **Full-screen party screen:** a 2×3 grid of cards in reading order (lead top-left) with a creature icon, HP gauge, status / FNT tag and held-item marker; the selected creature hops. LEFT/RIGHT move one slot, UP/DOWN one row. Empty slots are shown.
+- Long names and item names are trimmed with "…" instead of overlapping other text.
+- Fix: the move menu's PP line overflowed its panel.
+- Fix: a map's fade-in stalled while an entry or autorun dialog covered it, leaving the dialog over a black screen.
+
 ### Packaging and docs
 - `pkmn-lint` no longer rejects the documented `audio_volume`, `music_volume`, `sfx_volume` and `midi` settings.
 - New `pkmn-audio` command (list, export MIDI, render WAV) — previously documented only as `python -m pkmn.cli.audio`.

@@ -436,8 +436,6 @@ class OverworldScene(Scene):
 
     # ── simulation ───────────────────────────────────────────────────
     def update(self) -> None:
-        if self.fade_in > 0:
-            self.fade_in -= 1
         if self.fade_out is not None:               # screen going dark
             self.fade_out["t"] += 1
             if self.fade_out["t"] >= FADE_OUT:
@@ -765,7 +763,10 @@ class OverworldScene(Scene):
         if self.fade_out is not None:
             k = min(1.0, self.fade_out["t"] / FADE_OUT)
         elif self.fade_in > 0:
+            # Counted down per drawn frame (not in update) so the map still
+            # clears while a dialog from an entry/autorun event covers it.
             k = self.fade_in / FADE_IN
+            self.fade_in -= 1
         else:
             return
         veil = pygame.Surface(surf.get_size(), pygame.SRCALPHA)

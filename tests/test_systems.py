@@ -161,7 +161,7 @@ def test_party_reorder_swaps_slots(game):
     press(game, DOWN)                                # SUMMARY -> MOVE
     press(game, A)                                   # pick up slot 0
     assert ps.held == 0
-    press(game, DOWN)                                # cursor -> slot 1
+    press(game, RIGHT)                               # cursor -> slot 1 (top-right)
     press(game, A)                                   # swap into slot 1
     assert ps.held is None
     assert st.party[0].species_id == second

@@ -24,6 +24,7 @@ class Assets:
         self._sheets: dict[str, tuple] = {}
         self.font, self.font_big = self._load_fonts(root, font)
         self._battlers: dict[tuple, pygame.Surface] = {}
+        self._icons: dict[tuple, pygame.Surface] = {}
 
     @staticmethod
     def _load_fonts(root: str, font: str | None) -> tuple:
@@ -100,6 +101,25 @@ class Assets:
             surf = self._placeholder(species_id, name)
         self._battlers[key] = surf
         return surf
+
+    def icon(self, species_id: str, name: str, size: int, *,
+             dex: int | None = None) -> pygame.Surface:
+        """The front battler cropped to its visible pixels and scaled to
+        fit a `size` x `size` box (crisp nearest scaling), for menus."""
+        key = (species_id, size)
+        hit = self._icons.get(key)
+        if hit is not None:
+            return hit
+        src = self.battler(species_id, name, dex=dex)
+        box = src.get_bounding_rect(min_alpha=1)
+        if box.width == 0 or box.height == 0:
+            box = src.get_rect()
+        crop = src.subsurface(box)
+        k = size / max(box.width, box.height)
+        out = pygame.transform.scale(
+            crop, (max(1, int(box.width * k)), max(1, int(box.height * k))))
+        self._icons[key] = out
+        return out
 
     @staticmethod
     def _real_sprite(dex: int, back: bool):

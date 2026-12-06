@@ -5,6 +5,7 @@ from __future__ import annotations
 import pygame
 
 from .config import A, B, LOGICAL_H, LOGICAL_W, SCALE as S
+from . import ui
 from .scene import Scene
 
 BOX_BG = (248, 248, 240)
@@ -49,24 +50,22 @@ STATUS_COLORS = {
     "paralysis":  (200, 168,   0),
     "sleep":      (120, 120, 130),
     "freeze":     ( 80, 200, 220),
+    "fainted":    (168,  48,  56),
 }
 STATUS_LABELS = {
     "poison": "PSN", "bad-poison": "TOX", "burn": "BRN",
-    "paralysis": "PAR", "sleep": "SLP", "freeze": "FRZ",
+    "paralysis": "PAR", "sleep": "SLP", "freeze": "FRZ", "fainted": "FNT",
 }
 
 
 def draw_box(surf, rect) -> None:
-    pygame.draw.rect(surf, BOX_BG, rect, border_radius=4 * S)
-    pygame.draw.rect(surf, BOX_BORDER, rect, width=2 * S, border_radius=4 * S)
+    """Light text box (dialog, signs, shop): skinned pixel frame."""
+    ui.draw_frame(surf, rect, BOX_BG, BOX_BORDER, light=True)
 
 
 def draw_panel(surf, rect, bg, border=None, *, radius=None) -> None:
-    """Filled dark panel; border defaults to BOX_BORDER when provided."""
-    r = radius if radius is not None else 4 * S
-    pygame.draw.rect(surf, bg, rect, border_radius=r)
-    if border is not None:
-        pygame.draw.rect(surf, border, rect, width=2 * S, border_radius=r)
+    """Filled panel in `bg`, outlined in `border` if given (pixel frame)."""
+    ui.draw_frame(surf, rect, bg, border, radius=radius)
 
 
 def draw_type_badge(surf, font, type_id: str, x: int, y: int) -> pygame.Rect:
@@ -75,32 +74,26 @@ def draw_type_badge(surf, font, type_id: str, x: int, y: int) -> pygame.Rect:
     bg, fg = TYPE_PALETTE.get(key, TYPE_PALETTE["typeless"])
     label = (type_id or "???").upper()
     tw, th = font.size(label)
-    pw, ph = 6 * S, 2 * S
+    pw, ph = 5 * S, S
     r = pygame.Rect(x, y, tw + pw * 2, th + ph * 2)
-    pygame.draw.rect(surf, bg, r, border_radius=3 * S)
+    ui.draw_frame(surf, r, bg, tuple(c // 2 for c in bg), radius=2 * S)
     surf.blit(font.render(label, True, fg), (x + pw, y + ph))
     return r
 
 
+def hp_color(frac: float) -> tuple:
+    return GREEN if frac > 0.5 else YELLOW if frac > 0.2 else RED
+
+
 def draw_hp_bar(surf, rect: pygame.Rect, frac: float) -> None:
-    """HP bar coloured green/yellow/red by fraction."""
-    pygame.draw.rect(surf, (50, 56, 76), rect, border_radius=S)
-    if frac > 0:
-        color = GREEN if frac > 0.5 else YELLOW if frac > 0.2 else RED
-        fill = rect.copy()
-        fill.width = max(1, int(rect.width * frac))
-        pygame.draw.rect(surf, color, fill, border_radius=S)
+    """HP gauge coloured green/yellow/red by fraction."""
+    ui.draw_bar(surf, rect, frac, hp_color(frac))
 
 
 def draw_stat_bar(surf, rect: pygame.Rect, value: int,
                   max_val: int = 255, color=(72, 136, 220)) -> None:
     """Stat fill bar (blue by default)."""
-    pygame.draw.rect(surf, (50, 56, 76), rect, border_radius=S)
-    frac = max(0.0, min(1.0, value / max(1, max_val)))
-    if frac > 0:
-        fill = rect.copy()
-        fill.width = max(1, int(rect.width * frac))
-        pygame.draw.rect(surf, color, fill, border_radius=S)
+    ui.draw_bar(surf, rect, value / max(1, max_val), color)
 
 
 def draw_status_badge(surf, font, status: str, x: int, y: int) -> None:
@@ -110,10 +103,19 @@ def draw_status_badge(surf, font, status: str, x: int, y: int) -> None:
     if not (color and label):
         return
     tw, th = font.size(label)
-    pw, ph = 4 * S, 2 * S
+    pw, ph = 4 * S, S
     r = pygame.Rect(x, y, tw + pw * 2, th + ph * 2)
-    pygame.draw.rect(surf, color, r, border_radius=2 * S)
+    ui.draw_frame(surf, r, color, tuple(c // 2 for c in color), radius=2 * S)
     surf.blit(font.render(label, True, (255, 255, 255)), (x + pw, y + ph))
+
+
+def fit_text(font, text: str, width: int) -> str:
+    """`text`, cut with an ellipsis if needed to fit `width` pixels."""
+    if font.size(text)[0] <= width:
+        return text
+    while text and font.size(text + "…")[0] > width:
+        text = text[:-1]
+    return text.rstrip() + "…" if text else ""
 
 
 def wrap_text(font, text, width) -> list:

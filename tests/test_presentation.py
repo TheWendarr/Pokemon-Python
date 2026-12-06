@@ -158,3 +158,68 @@ def test_bad_font_setting_falls_back_to_pixel_font():
     pygame.display.set_mode((1, 1))                    # earlier tests quit
     a = Assets("game/assets", font="nope/missing.ttf")
     assert isinstance(a.font, PixelFont)
+
+
+# ── UI skin and party screen ─────────────────────────────────────────
+
+def test_skin_frame_is_exact_size_with_stepped_corners():
+    from pkmn.game import ui
+    skin = ui.Skin()
+    f = skin.frame((123, 57), (20, 30, 40), (200, 200, 200))
+    assert f.get_size() == (123, 57)
+    assert f.get_at((0, 0))[3] == 0                    # corner cut away
+    assert f.get_at((60, 0))[:3] == (200, 200, 200)    # outline on the edge
+    assert f.get_at((60, 28))[:3] == (20, 30, 40)      # fill inside
+
+
+def test_skin_uses_a_games_nine_slice_override(tmp_path):
+    from pkmn.game import ui
+    (tmp_path / "ui").mkdir()
+    img = pygame.Surface((6, 6), pygame.SRCALPHA)
+    img.fill((255, 0, 0))
+    img.fill((0, 0, 255), (2, 2, 2, 2))                 # centre cell blue
+    pygame.image.save(img, str(tmp_path / "ui" / "box.png"))
+    skin = ui.Skin(str(tmp_path))
+    f = skin.frame((200, 100), (0, 0, 0), (0, 0, 0), light=True)
+    assert f.get_at((1, 1))[:3] == (255, 0, 0)          # corner from the art
+    assert f.get_at((100, 50))[:3] == (0, 0, 255)       # tiled centre
+
+
+@needs_data
+def test_party_grid_navigation_is_reading_order():
+    from pkmn.core.pokemon import PokemonState
+    from pkmn.game.config import DOWN, LEFT, RIGHT, UP
+    from pkmn.game.menus import PartyScene
+    from pkmn.game.scene import Game
+    g = Game(headless=True, seed=2, mute=True)
+    while len(g.state.party) < 5:
+        g.state.party.append(PokemonState.generate(g.data, "pidgey", 5))
+    g.push(PartyScene(g))
+    ps = g.top
+
+    def go(key):
+        g.input.press(key); g.tick(); g.input.release(key)
+
+    go(RIGHT); assert ps.cursor == 1
+    go(DOWN); assert ps.cursor == 3
+    go(DOWN); assert ps.cursor == 3                    # slot 5 is empty
+    go(LEFT); assert ps.cursor == 2
+    go(DOWN); assert ps.cursor == 4
+    go(UP); go(UP); assert ps.cursor == 0
+    g.draw()                                           # full-screen draw runs
+    pygame.quit()
+
+
+@needs_data
+def test_map_fade_in_clears_while_a_dialog_covers_it():
+    from pkmn.game.overworld import FADE_IN, OverworldScene
+    from pkmn.game.scene import Game
+    g = Game(headless=True, seed=1, mute=True)
+    g.push(OverworldScene(g))
+    ow = g.top
+    g.push(DialogScene(g, ["Entry event text."]))
+    for _ in range(FADE_IN + 1):
+        g.tick()
+        g.draw()
+    assert ow.fade_in == 0
+    pygame.quit()

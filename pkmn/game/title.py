@@ -6,6 +6,7 @@ import os
 import pygame
 
 from .config import A, B, DOWN, LOGICAL_H, LOGICAL_W, SCALE as S, START, UP
+from .ui import draw_cursor
 from .dialog import BOX_BORDER, BOX_BG, TEXT, draw_box
 from .scene import Scene
 from .state import GameState
@@ -120,7 +121,7 @@ class TitleScene(Scene):
             for i, label in enumerate(self._options):
                 iy = by + 6 * S + i * 16 * S
                 if i == self._cursor:
-                    surf.blit(font.render(">", True, TEXT),
-                              (bx + 6 * S, iy))
+                    draw_cursor(surf, bx + 11 * S, iy + font.get_height() // 2,
+                                TEXT, self._blink)
                 surf.blit(font.render(label, True, TEXT),
                           (bx + 16 * S, iy))
