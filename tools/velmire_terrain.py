@@ -47,8 +47,8 @@ RAMPS = {
               (168, 166, 170), (196, 194, 194)],
 }
 ROCK = {
-    "granite": [(36, 32, 44), (58, 54, 66), (86, 80, 90), (116, 110, 114),
-                (152, 146, 142), (188, 182, 172)],
+    "granite": [(40, 32, 36), (68, 56, 54), (100, 86, 76), (134, 118, 100),
+                (168, 152, 128), (202, 190, 164)],
     "salt": [(112, 104, 104), (150, 142, 138), (186, 180, 172),
              (214, 210, 202), (236, 234, 228), (252, 250, 244)],
     "earth": [(36, 26, 28), (58, 42, 38), (84, 64, 50), (112, 88, 66),
@@ -257,6 +257,42 @@ def _cracks(b, ramp, seed, top, bottom):
     return
 
 
+def _slabs(b, ramp, top, bottom, seed, light=0.0):
+    """A natural cliff face: rounded vertical slabs of rock lit from the
+    upper left, dark seams between them, darker toward the foot. Slab
+    widths come from a hash and wrap every 16px, so neighbouring face
+    tiles join into one continuous wall."""
+    pal = [C.col(c) for c in ramp]
+    n = len(pal)
+    cuts, x = [], int(C.hash(0, 1, seed) * 4)
+    while x < T + 8:
+        cuts.append(x)
+        x += 4 + int(C.hash(x, 2, seed) * 3)
+    for i in range(len(cuts) - 1):
+        a, w = cuts[i], cuts[i + 1] - cuts[i]
+        crown = top + int(C.hash(a, 5, seed) * 3)       # rounded slab tops
+        crack = top + 4 + int(C.hash(a, 7, seed) * max(1, bottom - top - 6))
+        for xx in range(a, a + w):
+            px = xx % T
+            u = (xx - a + 0.5) / w
+            edge = abs(u - 0.5) * 2
+            for py in range(top, bottom):
+                if py < crown and (edge > 0.35 or py < crown - 1):
+                    b.pset(px, py, pal[1])                # gap behind tops
+                    continue
+                if u > 0.84:
+                    b.pset(px, py, pal[0])                # seam
+                    continue
+                v = (py - top) / max(1, bottom - top)
+                lit = 0.92 - 0.62 * u - 0.42 * v + light
+                lit += 0.16 * (C.noise(px * 0.8, py * 0.5, seed + i) - 0.5)
+                if py == crown:
+                    lit += 0.25
+                if py == crack and 0.15 < u < 0.8:
+                    lit -= 0.45
+                b.pset(px, py, pal[C.dither_index(C.clamp(lit), n, px, py, .35)])
+
+
 def _masonry(b, ramp, top, bottom, seed):
     """Cut-stone blocks in running bond, each with a lit top edge."""
     pal = [C.col(c) for c in ramp]
@@ -292,9 +328,8 @@ def face(s, ground, style="granite", part="face", side="", lip=True,
     if style == "masonry":
         _masonry(b, ramp, top, bottom, seed)
     else:
-        _rock_field(b, ramp, top, bottom, seed,
-                    light=0.12 if part == "face_top" else 0.0)
-        _cracks(b, ramp, seed + (part == "face"), top, bottom)
+        _slabs(b, ramp, top, bottom, seed,
+               light=0.12 if part == "face_top" else 0.0)
     if part == "face":
         for x in range(T):
             b.pset(x, 15, OUTLINE)

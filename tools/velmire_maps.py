@@ -21,6 +21,7 @@ import pygame
 
 import art
 import velmire_art as V
+import velmire_forest as VF
 import velmire_terrain as VT
 
 T = 16
@@ -195,6 +196,9 @@ UPPER = {"bramble", "rubble"}           # live on the upper layer
 WATERY = {"@water", "lily", "waterfall", "sea_rock", "punt", "chimney",
           "sunk_l", "sunk_m", "sunk_r", "board_v", "board_h"}
 
+# which big-tree style grows where a map's one-tile tree would
+FOREST_OF = {"conifer": "pine", "broadleaf": "oak", "darkpine": "darkpine"}
+
 # map-relative roles a legend char can name
 ROLES = {".": "@ground", ":": "@path", "~": "@water", ",": "@tall",
          "T": "@tree"}
@@ -291,6 +295,21 @@ class Tileset:
             else:
                 art.blend_edges(s, a, b, mask, depth=(1, 3),
                                 rim=art.shade(a.get_at((8, 8))[:3], -0.22))
+        elif kind == "canopy":
+            VF.canopy(s, key[1])
+        elif kind == "forest":
+            _, style, ground, single, own, others = key
+            gp = ground_painter(ground)
+            if own is None:
+                # no big tree here: a one-tile tree of the same kind,
+                # with a soft shadow under it
+                gp(s)
+                shd = pygame.Surface((T, 5), pygame.SRCALPHA)
+                pygame.draw.ellipse(shd, (0, 0, 0, 60), (1, 0, 14, 5))
+                s.blit(shd, (0, 11))
+                s.blit(VF.small(style), (0, 0))
+                gp = lambda surf: surf.blit(s, (0, 0))       # noqa: E731
+            VF.paint_cell(s, gp, style, own, others)
         elif kind == "bldg":
             _, style, part, ground = key
             ground_painter(ground)(s)
@@ -347,7 +366,7 @@ class Map:
                  path=None, water="sea", tall="tall", tree="conifer",
                  deco="flowers", cliff="cliff", wall="wall", props=None,
                  markers=None, objects=None, heights=None, rock="granite",
-                 crag="crag"):
+                 crag="crag", forest=None):
         self.name = name
         w = max(len(r) for r in rows)
         bad = [i for i, r in enumerate(rows) if len(r) != w]
@@ -360,6 +379,8 @@ class Map:
         self.tall, self.tree, self.deco = tall, tree, deco
         self.cliff, self.wall = cliff, wall
         self.rock, self.crag = rock, crag
+        # big 2x2 trees for 'T' (see velmire_forest); None: one-tile trees
+        self.forest = forest if forest is not None else FOREST_OF.get(tree)
         self.heights = None
         if heights:
             if len(heights) != self.h or any(len(r) != w for r in heights):
@@ -541,6 +562,53 @@ class Map:
             todo += [(cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)]
         return cells
 
+    # ── forests ──────────────────────────────────────────────────────
+    def _woody(self, x, y):
+        """Can a big tree stand on this cell? Past the map edge: yes, so
+        woods run off the map instead of thinning at its border."""
+        if not (0 <= x < self.w and 0 <= y < self.h):
+            return True
+        if is_marker(self.rows[y][x]) or self.cell(x, y) != "@tree":
+            return False
+        ev = self.elev(x, y)
+        return ev is None or ev[0] == "shadow"
+
+    @staticmethod
+    def _anchor(x, y):
+        """Top-left cell of the 2x2 box holding (x, y): boxes in
+        alternate rows are shifted one tile."""
+        ay = y - (y % 2)
+        shift = (ay // 2) % 2
+        return x - ((x - shift) % 2), ay
+
+    def _tree_at(self, ax, ay):
+        """(present?, tall?) for the box anchored at (ax, ay); the crown
+        only reaches into the row behind when that row is forest too and
+        on the same level."""
+        lv = self.L(ax, ay)
+        cells = ((ax, ay), (ax + 1, ay), (ax, ay + 1), (ax + 1, ay + 1))
+        if not all(self._woody(*c) for c in cells):
+            return False, False
+        if any(self.L(*c) != lv for c in cells):
+            return False, False
+        behind = ((ax, ay - 1), (ax + 1, ay - 1))
+        tall = all(self._woody(*c) and self.L(*c) == lv for c in behind)
+        return True, tall
+
+    def forest_key(self, x, y, g):
+        ax, ay = self._anchor(x, y)
+        present, tall = self._tree_at(ax, ay)
+        own = None
+        if present:
+            own = ((ax - x) * T, (ay - y) * T - (8 if tall else 0), tall)
+        others = []
+        if y % 2 == 1:                       # the crown of the tree in front
+            bx, by = self._anchor(x, y + 1)
+            p2, t2 = self._tree_at(bx, by)
+            if p2 and t2:
+                others.append(((bx - x) * T, (by - y) * T - 8, True))
+        return ("forest", self.forest, g, self.tree, own, tuple(others))
+
     def resolve(self, ts: Tileset, x, y):
         """(ground_id, upper_id or None) for one cell."""
         lv = self.L(x, y)
@@ -599,6 +667,10 @@ class Map:
                 gplain = g if isinstance(g, str) else g[1]
                 return ts.get(("edge", "water", self.water, gplain, m), surf, True), None
             return ts.get(("water", self.water), surf, True), None
+        if (c == "@tree" and self.forest and not self.room
+                and self._woody(x, y)):
+            gk = g if isinstance(g, str) else g[1]
+            return ts.get(self.forest_key(x, y, gk), {"blocked": True}), None
         if c == "@tall":
             c = self.tall
         elif c == "@tree":

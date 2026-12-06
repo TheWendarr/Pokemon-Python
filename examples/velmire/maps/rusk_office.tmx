@@ -4,17 +4,17 @@
  <tileset firstgid="1" source="../tiles.tsx"/>
  <layer id="1" name="ground" width="10" height="7">
   <data encoding="csv">
-201,202,202,202,202,202,202,202,202,201,
-201,203,214,214,211,205,204,204,219,201,
-201,205,205,205,205,205,205,205,205,201,
-201,205,205,208,208,205,205,205,205,201,
-201,205,205,213,205,205,205,205,205,201,
-201,205,205,205,205,205,214,219,205,201,
-201,205,205,205,209,205,205,205,205,201
+252,253,253,253,253,253,253,253,253,252,
+252,254,265,265,262,256,255,255,270,252,
+252,256,256,256,256,256,256,256,256,252,
+252,256,256,259,259,256,256,256,256,252,
+252,256,256,264,256,256,256,256,256,252,
+252,256,256,256,256,256,265,270,256,252,
+252,256,256,256,260,256,256,256,256,252
 </data>
  </layer>
  <objectgroup id="2" name="objects">
-  <object id="1" name="warp" x="64" y="96" width="16" height="16"><properties><property name="to_map" value="saltreach"/><property name="to_x" type="int" value="23"/><property name="to_y" type="int" value="7"/><property name="facing" value="down"/></properties></object>
+  <object id="1" name="warp" x="64" y="96" width="16" height="16"><properties><property name="to_map" value="saltreach"/><property name="to_x" type="int" value="24"/><property name="to_y" type="int" value="7"/><property name="facing" value="down"/></properties></object>
   <object id="2" name="npc" x="64" y="32" width="16" height="16"><properties><property name="display" value="Foreman Rusk"/><property name="sprite" value="npc-rusk"/><property name="facing" value="down"/><property name="script" value="rusk"/></properties></object>
   <object id="3" name="spawn" x="64" y="80" width="16" height="16"><properties></properties></object>
  </objectgroup>

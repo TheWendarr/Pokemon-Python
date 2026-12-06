@@ -1,42 +1,44 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" orientation="orthogonal" renderorder="right-down" width="30" height="30" tilewidth="16" tileheight="16" infinite="0" nextobjectid="8">
+<map version="1.10" orientation="orthogonal" renderorder="right-down" width="30" height="32" tilewidth="16" tileheight="16" infinite="0" nextobjectid="8">
  <properties><property name="music" value="glowcap_wood"/><property name="heal_point" value='{"map": "mossgrave_clinic", "tile": [5, 6]}'/><property name="battle_bg" value="forest"/><property name="encounter_chance" type="int" value="8"/><property name="connect_south" value="mossgrave"/><property name="offset_south" type="int" value="1"/><property name="connect_north" value="saltreach"/><property name="offset_north" type="int" value="-1"/><property name="border" type="int" value="5"/></properties>
  <tileset firstgid="1" source="../tiles.tsx"/>
- <layer id="1" name="ground" width="30" height="30">
+ <layer id="1" name="ground" width="30" height="32">
   <data encoding="csv">
-476,476,476,476,476,476,476,476,476,476,476,476,476,476,476,477,477,476,476,476,476,476,476,476,476,476,476,476,476,476,
-476,476,476,478,481,477,477,477,477,477,482,482,482,482,477,477,477,477,477,477,482,482,482,482,478,481,476,476,476,476,
-476,476,478,477,477,477,481,477,477,477,482,482,482,482,477,477,477,477,477,477,482,482,482,482,477,477,478,476,476,476,
-476,476,477,477,483,477,481,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,482,482,482,476,476,
-476,476,482,482,477,477,481,481,481,481,481,481,477,477,477,477,477,477,477,477,481,481,481,481,481,481,477,477,476,476,
-476,476,482,482,482,477,477,484,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,484,477,477,477,483,476,476,
-476,476,478,482,482,482,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,478,478,478,477,477,477,476,476,
-476,476,476,478,477,477,485,477,477,482,482,482,482,477,477,477,477,477,477,477,477,477,476,476,476,476,477,477,476,476,
-476,476,477,477,482,482,482,482,482,477,477,477,477,477,477,477,477,477,477,477,477,477,476,476,477,477,477,482,476,476,
-476,476,477,477,482,482,482,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,476,476,
-476,476,482,482,482,486,487,487,487,487,487,487,487,487,487,488,489,487,487,487,487,487,487,487,490,482,477,477,476,476,
-476,476,482,482,482,491,492,492,493,493,492,494,492,492,492,492,492,492,492,492,492,492,492,492,495,482,482,477,476,476,
-476,476,477,482,482,491,492,492,492,493,492,492,492,494,492,492,492,492,492,492,492,492,492,492,495,477,477,477,476,476,
-476,476,482,482,482,491,492,492,492,492,492,492,492,492,492,492,492,492,492,492,492,492,496,492,495,477,477,477,476,476,
-476,476,476,476,477,491,492,492,492,492,492,492,492,492,492,492,492,492,492,492,492,492,492,492,495,477,477,477,476,476,
-476,476,482,482,477,498,499,499,499,499,499,499,499,499,499,500,501,499,499,499,499,499,499,499,502,477,477,477,476,476,
-476,476,482,482,482,503,503,503,503,503,484,503,503,503,503,477,477,503,503,503,484,503,503,503,503,477,477,482,476,476,
-476,476,478,477,477,477,482,482,482,477,477,477,477,477,477,477,477,477,477,477,482,482,482,482,477,477,478,476,476,476,
-476,476,477,477,483,477,482,482,482,482,477,477,477,477,477,477,477,477,477,477,482,482,482,482,477,477,477,477,476,476,
-476,476,485,477,477,482,482,482,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,476,476,
-476,476,477,482,482,482,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,477,478,477,477,476,476,
-504,504,504,504,505,505,505,504,504,504,504,504,504,504,504,506,507,504,504,504,504,504,504,504,504,504,504,504,504,504,
-357,357,508,508,509,509,509,508,508,508,508,508,508,508,508,362,362,508,508,508,508,508,509,509,509,509,508,508,357,357,
-357,357,364,362,510,510,510,510,362,362,511,362,362,362,362,362,362,362,362,362,362,510,510,510,510,362,364,362,357,357,
-357,357,357,364,362,362,362,362,362,362,362,362,362,362,362,362,362,362,362,362,362,362,362,362,362,362,362,357,357,357,
-357,357,357,357,362,362,362,512,362,362,362,362,362,362,362,362,362,362,362,362,512,362,362,362,362,362,362,357,357,357,
-357,357,357,357,357,510,510,510,362,511,362,362,362,362,362,362,362,362,362,362,362,362,510,510,510,357,357,357,357,357,
-357,357,357,357,357,364,510,510,362,362,362,362,362,362,362,362,362,362,362,362,362,362,362,362,364,357,357,357,357,357,
-357,357,357,357,357,357,357,362,362,362,362,362,362,362,362,362,362,362,362,362,362,362,362,357,357,357,357,357,357,357,
-357,357,357,357,357,357,357,357,357,357,357,357,357,357,357,362,362,357,357,357,357,357,357,357,357,357,357,357,357,357
+546,547,546,547,546,547,546,547,546,547,546,547,548,548,548,410,411,548,548,548,546,547,546,547,546,547,546,547,546,547,
+549,550,549,550,549,551,552,551,552,551,552,551,548,392,392,410,411,392,392,553,549,550,549,551,552,551,552,551,552,550,
+547,546,547,546,547,548,548,548,548,548,548,548,392,392,392,410,411,392,548,546,547,546,547,548,392,397,548,548,548,546,
+550,549,550,549,550,554,555,555,392,392,556,548,548,392,392,410,411,392,548,552,551,552,551,392,392,419,392,392,553,549,
+546,547,546,547,546,547,392,392,556,556,556,556,548,548,392,410,411,548,548,548,392,548,548,392,392,392,419,392,546,547,
+549,550,549,550,549,551,406,392,392,392,556,556,392,548,548,410,411,392,556,556,392,392,392,392,419,392,392,392,552,550,
+547,546,547,546,547,548,392,392,557,557,392,392,392,555,548,410,411,556,556,556,556,392,392,431,435,392,548,558,559,546,
+550,549,550,549,551,548,392,392,557,392,392,392,392,392,392,410,411,397,556,556,392,392,392,392,548,548,548,560,561,549,
+546,547,546,547,548,392,392,392,392,392,392,392,392,392,392,410,411,392,392,392,392,392,392,392,392,548,548,548,546,547,
+552,551,552,551,548,548,548,553,554,548,562,548,392,392,392,410,563,564,564,564,564,405,392,392,406,392,392,548,552,551,
+548,548,548,548,548,548,548,546,547,558,559,558,559,392,392,387,565,565,565,565,566,411,392,392,392,392,548,548,548,548,
+436,436,436,436,436,436,548,552,551,560,567,560,567,548,548,548,548,392,392,392,410,411,548,548,436,436,436,436,436,436,
+437,437,437,437,437,437,436,436,436,436,436,436,436,548,548,548,548,548,436,436,438,439,436,436,437,437,437,437,437,437,
+568,569,568,569,568,570,443,437,437,437,437,437,437,436,436,436,436,436,437,437,444,445,437,446,570,569,568,569,568,569,
+571,572,571,572,571,573,574,573,574,573,574,573,574,443,437,437,437,446,570,570,454,455,570,573,574,572,571,572,571,572,
+575,576,575,576,577,578,579,578,579,578,579,578,579,570,570,570,570,570,570,570,454,455,569,580,581,576,575,576,575,576,
+572,571,572,571,570,570,570,570,570,570,570,570,570,582,582,452,582,452,452,570,454,455,572,571,572,571,572,571,572,571,
+576,577,583,577,452,452,452,453,452,452,452,582,582,582,582,582,452,452,452,452,454,455,583,575,576,575,576,575,576,575,
+571,570,570,570,452,582,582,582,452,452,452,452,452,582,582,582,452,473,452,452,454,455,570,572,571,572,571,572,571,572,
+575,568,452,462,452,582,582,582,582,452,452,452,448,452,452,452,452,452,452,452,454,455,570,583,575,576,575,576,575,576,
+572,571,452,452,452,582,582,582,452,452,462,452,452,452,452,452,452,452,452,452,454,455,570,570,572,571,572,571,572,571,
+583,577,570,452,452,452,452,452,452,584,585,585,585,585,585,585,585,585,585,585,586,455,570,462,583,577,583,577,583,577,
+570,570,570,570,452,452,452,452,570,454,587,588,588,588,588,588,588,588,588,588,588,589,570,570,570,570,570,570,570,570,
+590,590,590,591,591,591,590,590,590,503,504,590,590,592,570,570,570,570,593,590,590,590,590,590,590,590,590,590,590,590,
+594,595,596,597,597,597,597,597,597,598,599,596,596,600,590,590,590,590,601,596,594,595,594,595,594,595,594,595,594,595,
+602,603,604,605,606,606,606,605,605,598,607,608,608,608,608,608,609,597,597,596,610,611,610,611,610,611,610,603,602,603,
+612,613,612,605,606,606,606,606,596,614,615,615,615,615,615,616,599,605,617,605,605,618,596,596,596,596,596,613,612,613,
+621,622,623,605,606,606,624,604,596,596,605,606,606,606,606,598,599,605,605,625,605,605,605,605,605,605,624,622,621,622,
+613,612,594,595,594,595,613,612,596,596,606,606,617,606,606,598,599,605,606,606,606,605,626,605,605,605,613,612,613,612,
+622,621,602,603,602,603,622,621,604,605,605,606,606,605,606,598,599,606,606,606,596,605,605,605,605,605,627,621,622,621,
+612,613,612,613,612,613,612,613,612,594,595,605,605,618,596,598,599,594,595,594,595,596,605,605,596,594,595,613,612,613,
+621,622,621,622,621,622,621,622,621,602,603,604,624,604,596,598,599,610,603,602,603,604,624,604,624,602,603,622,621,622
 </data>
  </layer>
- <layer id="3" name="obstacles" width="30" height="30">
+ <layer id="3" name="obstacles" width="30" height="32">
   <data encoding="csv">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -44,6 +46,7 @@
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,394,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -52,7 +55,8 @@
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,497,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -71,12 +75,12 @@
 </data>
  </layer>
  <objectgroup id="2" name="objects">
-  <object id="1" name="trainer" x="320" y="176" width="16" height="16"><properties><property name="display" value="Officer Vey"/><property name="sprite" value="npc-officer"/><property name="facing" value="left"/><property name="sight" type="int" value="4"/><property name="party" value="vigoroth:42|delibird:41"/><property name="flag" value="beat_vey"/><property name="prize" type="int" value="2520"/><property name="before" value="Vey: These crates are Bureau property. So's this road!"/><property name="after" value="Vey: Just doing what Saltreach tells us."/><property name="music" value="battle_bureau"/></properties></object>
-  <object id="2" name="trainer" x="288" y="128" width="16" height="16"><properties><property name="display" value="Mycologist Wen"/><property name="sprite" value="npc-scholar2"/><property name="facing" value="left"/><property name="sight" type="int" value="3"/><property name="party" value="amoonguss:42|breloom:41|parasect:41"/><property name="flag" value="beat_wen"/><property name="prize" type="int" value="2520"/><property name="before" value="Wen: The caps have been glowing brighter since the Quiet. Help me test a theory!"/><property name="after" value="Wen: Spores aren't the cause. I checked. I wish they were; spores I understand."/></properties></object>
-  <object id="3" name="trainer" x="176" y="272" width="16" height="16"><properties><property name="display" value="Ranger Ashby"/><property name="sprite" value="npc-ranger"/><property name="facing" value="right"/><property name="sight" type="int" value="4"/><property name="party" value="leavanny:42|vespiquen:42"/><property name="flag" value="beat_ashby"/><property name="prize" type="int" value="2520"/><property name="before" value="Ashby: The Munna in here used to sleep all day. Now they float off toward the coast. All of them."/><property name="after" value="Ashby: The Bureau's trapping them. Says they're the cause."/></properties></object>
-  <object id="4" name="trainer" x="176" y="96" width="16" height="16"><properties><property name="display" value="Acolyte Sorrel"/><property name="sprite" value="npc-choir"/><property name="facing" value="right"/><property name="sight" type="int" value="4"/><property name="party" value="banette:42|lampent:41"/><property name="flag" value="beat_sorrel"/><property name="prize" type="int" value="2520"/><property name="before" value="Sorrel: The Sister sent word ahead of you. You took her hymn. Give it back!"/><property name="after" value="Sorrel: You can stop us singing. You can't stop the bell."/><property name="music" value="battle_choir"/></properties></object>
-  <object id="5" name="trainer" x="224" y="304" width="16" height="16"><properties><property name="display" value="Officer Tamm"/><property name="sprite" value="npc-officer2"/><property name="facing" value="right"/><property name="sight" type="int" value="2"/><property name="party" value="electabuzz:42|magmar:42"/><property name="flag" value="beat_tamm"/><property name="prize" type="int" value="2520"/><property name="before" value="Tamm: Another Munna-hugger? Saltreach is that way, but you'll go through me!"/><property name="after" value="Tamm: Director Kade'll sort you out."/><property name="music" value="battle_bureau"/></properties></object>
-  <object id="6" name="npc" x="112" y="192" width="16" height="16"><properties><property name="display" value="Crated Munna"/><property name="facing" value="down"/><property name="sprite" value="npc-crate"/><property name="script" value="munna_crate"/></properties></object>
+  <object id="1" name="trainer" x="320" y="64" width="16" height="16"><properties><property name="display" value="Officer Vey"/><property name="sprite" value="npc-officer"/><property name="facing" value="left"/><property name="sight" type="int" value="4"/><property name="party" value="vigoroth:42|delibird:41"/><property name="flag" value="beat_vey"/><property name="prize" type="int" value="2520"/><property name="before" value="Vey: These crates are Bureau property. So's this road!"/><property name="after" value="Vey: Just doing what Saltreach tells us."/><property name="music" value="battle_bureau"/></properties></object>
+  <object id="2" name="trainer" x="384" y="160" width="16" height="16"><properties><property name="display" value="Mycologist Wen"/><property name="sprite" value="npc-scholar2"/><property name="facing" value="left"/><property name="sight" type="int" value="3"/><property name="party" value="amoonguss:42|breloom:41|parasect:41"/><property name="flag" value="beat_wen"/><property name="prize" type="int" value="2520"/><property name="before" value="Wen: The caps have been glowing brighter since the Quiet. Help me test a theory!"/><property name="after" value="Wen: Spores aren't the cause. I checked. I wish they were; spores I understand."/></properties></object>
+  <object id="3" name="trainer" x="256" y="272" width="16" height="16"><properties><property name="display" value="Ranger Ashby"/><property name="sprite" value="npc-ranger"/><property name="facing" value="right"/><property name="sight" type="int" value="4"/><property name="party" value="leavanny:42|vespiquen:42"/><property name="flag" value="beat_ashby"/><property name="prize" type="int" value="2520"/><property name="before" value="Ashby: The Munna in here used to sleep all day. Now they float off toward the coast. All of them."/><property name="after" value="Ashby: The Bureau's trapping them. Says they're the cause."/></properties></object>
+  <object id="4" name="trainer" x="80" y="336" width="16" height="16"><properties><property name="display" value="Acolyte Sorrel"/><property name="sprite" value="npc-choir"/><property name="facing" value="right"/><property name="sight" type="int" value="4"/><property name="party" value="banette:42|lampent:41"/><property name="flag" value="beat_sorrel"/><property name="prize" type="int" value="2520"/><property name="before" value="Sorrel: The Sister sent word ahead of you. You took her hymn. Give it back!"/><property name="after" value="Sorrel: You can stop us singing. You can't stop the bell."/><property name="music" value="battle_choir"/></properties></object>
+  <object id="5" name="trainer" x="208" y="464" width="16" height="16"><properties><property name="display" value="Officer Tamm"/><property name="sprite" value="npc-officer2"/><property name="facing" value="right"/><property name="sight" type="int" value="2"/><property name="party" value="electabuzz:42|magmar:42"/><property name="flag" value="beat_tamm"/><property name="prize" type="int" value="2520"/><property name="before" value="Tamm: Another Munna-hugger? Saltreach is that way, but you'll go through me!"/><property name="after" value="Tamm: Director Kade'll sort you out."/><property name="music" value="battle_bureau"/></properties></object>
+  <object id="6" name="npc" x="144" y="112" width="16" height="16"><properties><property name="display" value="Crated Munna"/><property name="facing" value="down"/><property name="sprite" value="npc-crate"/><property name="script" value="munna_crate"/></properties></object>
   <object id="7" name="spawn" x="240" y="0" width="16" height="16"><properties></properties></object>
  </objectgroup>
 </map>

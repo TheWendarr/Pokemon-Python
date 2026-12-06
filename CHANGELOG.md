@@ -60,6 +60,30 @@ All user-visible changes are documented here.
 - `tools/velmire_check.py` flood-fills the overworld per story stage to
   prove the gates hold; `tools/map_preview.py` renders maps to PNG.
 
+### Velmire: organic maps, big trees and chibi characters
+- **Outdoor maps redrawn as landscapes, not rectangles.** Woods bulge and
+  thin, terraces step back along crooked two-row cliffs, paths bend, and
+  water has ragged shores: Ferrow's Landing climbs from its pier on
+  jogging terraces; Peatwater Causeway is a bog of peat islands tied by
+  wandering boardwalks; Glowcap Wood is solid forest carved into glades
+  with a climbing trail; Lamplight's lighthouse stands on a rocky crown
+  over a sea-cliff stair down to Bram's jetty; the Flats' kerbs are broken
+  ledge lines. Layouts live in `tools/velmire_layouts.py`, drawn with a
+  small canvas API (noisy blobs, crooked terrace edges, paths) instead of
+  hand-counted ASCII. Every story gate still holds (`velmire_check.py`).
+- **Big trees** (`tools/velmire_forest.py`): forests plant 2x2-tile
+  pines, oaks, dark pines and glowing pines on a staggered lattice whose
+  crowns overlap the row behind; leftover cells get a matching one-tile
+  tree, and a seamless canopy tile fills the view past a wooded map's
+  edge.
+- **Natural cliff faces**: rounded rock slabs in warm granite instead of
+  brick-like courses.
+- **New character sprites** (`tools/velmire_chars.py`): every hero, NPC
+  and sleeper redrawn from hand-made pixel templates in a chibi style:
+  big heads, hair highlights, three-tone shading, 1x2 eyes, real walk
+  cycles, plus hats, caps, hoods, coats, robes, lanterns, braids and
+  long hair. The generic role sheets (nurse, hiker, ranger...) match.
+
 ### Engine additions (made for Velmire, usable by any game)
 - **Songbooks**: `<game>/audio/songs.json` holds a game's own synthesized
   songs (richer synth: envelopes, vibrato, echo, chords, bell / pluck /

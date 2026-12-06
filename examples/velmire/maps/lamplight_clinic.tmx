@@ -4,18 +4,18 @@
  <tileset firstgid="1" source="../tiles.tsx"/>
  <layer id="1" name="ground" width="10" height="8">
   <data encoding="csv">
-189,190,190,190,190,190,190,190,190,189,
-189,191,192,193,194,193,192,195,196,189,
-189,192,192,192,192,192,192,192,192,189,
-189,192,192,197,197,197,197,192,192,189,
-189,192,192,192,192,192,192,192,192,189,
-189,192,198,192,192,192,192,198,192,189,
-189,192,199,192,192,192,192,199,192,189,
-189,192,192,192,192,200,192,192,192,189
+240,241,241,241,241,241,241,241,241,240,
+240,242,243,244,245,244,243,246,247,240,
+240,243,243,243,243,243,243,243,243,240,
+240,243,243,248,248,248,248,243,243,240,
+240,243,243,243,243,243,243,243,243,240,
+240,243,249,243,243,243,243,249,243,240,
+240,243,250,243,243,243,243,250,243,240,
+240,243,243,243,243,251,243,243,243,240
 </data>
  </layer>
  <objectgroup id="2" name="objects">
-  <object id="1" name="warp" x="80" y="112" width="16" height="16"><properties><property name="to_map" value="lamplight_point"/><property name="to_x" type="int" value="6"/><property name="to_y" type="int" value="12"/><property name="facing" value="down"/></properties></object>
+  <object id="1" name="warp" x="80" y="112" width="16" height="16"><properties><property name="to_map" value="lamplight_point"/><property name="to_x" type="int" value="5"/><property name="to_y" type="int" value="13"/><property name="facing" value="down"/></properties></object>
   <object id="2" name="npc" x="80" y="32" width="16" height="16"><properties><property name="display" value="Nurse Coralie"/><property name="sprite" value="npc-nurse"/><property name="facing" value="down"/><property name="script" value="heal_lamplight"/></properties></object>
   <object id="3" name="sign" x="112" y="16" width="16" height="16"><properties><property name="script" value="clinic_pc"/></properties></object>
   <object id="4" name="spawn" x="80" y="96" width="16" height="16"><properties></properties></object>

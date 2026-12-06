@@ -1,62 +1,60 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" orientation="orthogonal" renderorder="right-down" width="28" height="42" tilewidth="16" tileheight="16" infinite="0" nextobjectid="12">
+<map version="1.10" orientation="orthogonal" renderorder="right-down" width="28" height="40" tilewidth="16" tileheight="16" infinite="0" nextobjectid="12">
  <properties><property name="music" value="peatwater_causeway"/><property name="heal_point" value='{"map": "landing_clinic", "tile": [5, 6]}'/><property name="weather" value="rain"/><property name="battle_bg" value="forest"/><property name="encounter_chance" type="int" value="8"/><property name="fly_name" value=""/><property name="connect_south" value="ferrows_landing"/><property name="offset_south" type="int" value="-3"/><property name="connect_north" value="mossgrave"/><property name="offset_north" type="int" value="-2"/><property name="border" type="int" value="4"/></properties>
  <tileset firstgid="1" source="../tiles.tsx"/>
- <layer id="1" name="ground" width="28" height="42">
+ <layer id="1" name="ground" width="28" height="40">
   <data encoding="csv">
-220,220,220,220,220,220,220,220,220,220,220,220,221,222,220,220,220,220,220,220,220,220,220,220,220,220,220,220,
-220,220,220,220,223,224,224,224,224,224,225,225,221,222,225,225,224,224,224,224,223,220,220,220,220,220,220,220,
-220,220,220,223,224,224,225,225,225,225,224,224,221,222,224,224,225,225,225,225,224,224,223,224,220,220,220,220,
-220,220,223,224,224,224,225,225,225,224,224,224,221,222,224,224,224,225,225,225,224,224,224,226,224,224,220,220,
-227,227,227,227,227,227,227,227,227,227,227,227,228,229,227,227,227,227,227,227,227,227,227,227,227,227,227,227,
-230,230,231,232,231,231,233,233,233,231,231,231,234,235,231,231,231,233,233,233,231,231,232,231,231,231,230,230,
-230,230,236,236,236,237,237,237,236,236,236,236,234,235,236,236,236,236,237,237,237,237,236,236,236,236,230,230,
-230,238,239,239,239,239,239,239,239,239,239,239,240,241,239,239,239,239,239,239,239,239,239,239,239,239,242,230,
-230,243,244,247,247,247,247,247,247,247,247,250,253,253,244,247,247,247,247,247,247,247,247,247,247,250,254,230,
-230,243,255,258,258,261,258,258,258,258,258,264,253,253,255,258,258,258,258,261,258,258,258,258,258,264,254,230,
-230,243,267,270,270,270,270,270,270,270,270,273,253,253,255,258,258,258,258,258,258,258,258,258,258,264,254,230,
-230,243,276,279,280,280,281,281,280,280,282,276,253,253,255,258,258,258,258,258,258,258,258,261,258,264,254,230,
-230,243,276,283,236,237,237,237,236,236,284,285,253,253,255,288,270,270,270,270,270,270,270,270,270,273,254,230,
-230,243,276,283,237,237,237,237,236,236,291,292,253,253,255,264,279,280,280,281,281,281,280,280,282,276,254,230,
-230,243,276,283,237,237,237,236,236,236,293,294,253,253,255,264,283,236,237,237,237,237,237,236,284,276,254,230,
-230,243,276,297,236,236,237,237,236,236,284,276,253,253,298,301,283,237,237,237,236,236,236,236,284,276,254,230,
-230,243,276,304,239,239,239,239,239,239,305,276,253,253,292,292,291,236,236,237,237,237,236,236,284,276,254,230,
-230,243,306,247,247,247,247,247,247,247,247,309,253,253,244,250,283,237,237,237,236,236,232,236,284,276,254,230,
-230,243,255,258,261,258,258,258,258,258,258,264,253,253,255,264,297,236,236,236,236,236,236,236,284,276,254,230,
-230,243,255,258,258,258,258,258,258,258,258,264,253,253,255,264,304,239,239,239,239,239,239,239,305,276,254,230,
-230,243,267,270,270,270,270,270,270,270,270,301,253,253,298,312,315,315,315,315,315,315,261,315,315,318,254,230,
-230,243,276,279,280,280,280,280,280,280,280,280,321,322,280,280,280,280,280,280,280,280,280,280,282,276,254,230,
-230,243,276,283,236,237,237,237,236,236,236,236,234,235,236,236,236,236,237,237,237,236,236,236,284,276,254,230,
-230,243,276,283,237,237,237,237,236,236,236,236,234,235,236,236,236,236,237,237,237,237,236,236,284,276,254,230,
-230,243,276,283,237,237,237,236,236,236,236,236,234,235,236,323,324,325,324,324,324,326,236,236,284,276,254,230,
-230,243,276,297,236,237,237,237,236,236,236,236,234,235,236,327,225,224,224,224,225,328,236,236,284,276,254,230,
-230,243,276,283,237,237,237,236,236,236,236,236,234,235,236,329,224,224,224,224,224,328,236,236,284,276,254,230,
-230,243,276,297,236,236,237,237,236,236,236,236,234,235,236,330,227,227,227,227,227,331,236,236,284,276,254,230,
-230,243,276,283,236,237,237,237,236,236,332,236,234,235,236,231,233,233,233,233,231,231,236,236,284,276,254,230,
-230,243,276,283,236,237,237,237,236,236,236,236,234,235,236,236,237,237,237,237,236,236,236,236,284,276,254,230,
-230,243,276,297,236,236,236,236,236,236,236,236,234,235,236,236,236,236,236,236,236,236,236,236,293,276,254,230,
-230,243,276,304,239,239,239,239,239,239,239,239,240,241,239,239,239,239,239,239,239,239,239,239,305,276,254,230,
-230,243,306,247,247,247,247,247,247,247,247,250,253,253,333,315,315,315,315,315,315,315,336,247,247,309,254,230,
-230,243,255,258,258,258,261,258,258,258,258,264,253,253,292,292,292,292,292,292,292,292,255,258,258,264,254,230,
-230,243,298,270,270,270,270,270,270,270,270,301,253,253,333,315,315,315,315,315,315,315,339,261,270,301,254,230,
-230,342,343,280,280,280,280,280,280,280,280,280,321,322,280,280,280,280,280,280,280,280,280,280,280,343,344,230,
-230,230,236,236,237,237,237,236,236,236,236,236,234,235,236,236,236,236,236,236,237,237,237,236,236,236,230,230,
-345,345,346,346,347,347,347,347,347,347,347,347,348,349,347,347,347,347,347,347,347,347,347,347,346,346,345,345,
-350,350,351,352,353,353,353,352,352,352,352,352,354,355,352,352,352,352,352,353,353,353,352,352,351,352,350,350,
-350,350,352,352,353,353,353,352,352,356,352,352,354,355,352,352,356,352,352,353,353,353,352,352,352,352,350,350,
-350,350,350,350,352,352,352,352,352,352,352,352,354,355,352,352,352,352,352,352,352,352,350,350,350,350,350,350,
-350,350,350,350,350,350,350,350,350,350,350,350,354,355,350,350,350,350,350,350,350,350,350,350,350,350,350,350
+271,272,271,272,271,272,273,273,273,273,273,273,274,275,273,273,273,273,273,273,271,272,271,272,271,272,271,272,
+276,277,276,277,276,278,279,279,279,279,279,279,274,275,279,279,279,279,279,279,280,277,276,277,276,277,276,277,
+272,271,272,271,272,279,281,281,279,279,282,279,274,275,279,281,281,281,281,279,273,271,272,271,272,271,272,271,
+278,280,278,280,278,273,281,281,281,281,279,279,274,275,279,281,281,281,281,281,273,280,278,280,278,280,278,280,
+273,273,273,273,273,279,282,281,279,279,279,279,274,275,279,281,281,281,281,282,279,273,273,273,273,273,273,273,
+283,283,283,283,283,283,283,283,283,283,283,283,284,285,283,283,283,283,283,283,283,283,283,283,283,283,283,283,
+286,286,286,286,286,286,286,286,286,286,286,286,287,288,286,286,286,286,286,286,286,286,286,286,286,286,286,286,
+289,292,289,289,295,298,298,298,301,292,289,304,307,307,308,289,289,289,292,289,289,289,289,289,289,289,289,289,
+311,311,314,317,320,323,323,323,324,317,317,320,307,307,327,311,311,311,292,311,311,311,311,311,311,311,311,311,
+311,311,330,323,323,323,323,323,323,307,307,333,333,307,327,311,311,311,311,311,311,311,311,311,292,311,311,311,
+292,292,330,323,334,334,334,334,323,335,336,333,333,308,337,311,311,311,314,317,317,317,340,311,311,311,311,311,
+311,314,320,334,334,334,334,323,323,335,343,323,344,347,317,317,317,317,320,323,323,323,324,317,317,317,340,311,
+311,330,323,323,334,334,334,334,323,335,350,333,333,333,333,333,333,323,323,323,323,323,323,323,323,323,324,340,
+311,330,323,323,323,323,323,323,323,351,352,307,292,289,289,289,304,323,323,323,323,334,334,334,334,353,323,327,
+292,354,289,289,289,289,289,289,289,304,307,307,327,311,311,311,330,323,323,323,334,334,334,334,334,323,323,327,
+311,311,311,311,311,311,311,311,311,330,307,307,292,311,311,311,354,304,353,323,323,334,334,323,334,323,308,337,
+311,311,311,311,311,314,317,340,311,330,307,307,327,311,292,311,311,292,323,323,323,323,353,323,323,308,337,311,
+311,311,311,314,317,320,323,324,317,320,335,343,324,317,317,340,311,330,323,323,323,323,292,289,289,337,311,292,
+311,311,314,320,353,323,323,323,323,323,335,343,323,323,323,324,340,354,289,289,289,289,337,311,311,292,311,311,
+311,311,330,323,323,334,334,334,323,323,335,343,353,323,323,323,327,311,311,311,311,311,314,317,317,317,340,311,
+311,311,330,323,334,334,323,334,334,334,335,343,323,323,323,357,324,317,317,292,317,317,320,353,323,323,324,340,
+311,311,330,323,334,334,334,334,334,334,335,343,334,334,333,333,333,333,333,333,333,333,323,323,323,323,323,327,
+311,292,330,323,334,334,334,334,334,334,335,343,334,334,334,323,308,289,289,289,289,289,304,353,323,323,323,327,
+311,311,354,289,304,323,334,323,323,323,335,343,334,334,323,308,337,311,311,311,314,317,358,292,289,289,289,337,
+292,311,311,311,354,304,323,323,361,323,335,343,323,308,289,362,317,317,317,317,320,323,323,324,292,311,292,311,
+311,311,311,311,311,354,304,323,323,353,307,307,308,337,314,320,323,353,323,323,323,323,323,323,324,340,311,311,
+292,311,314,317,317,317,358,365,323,323,307,307,324,317,320,323,323,323,323,323,334,334,323,334,323,327,311,311,
+311,314,320,323,323,333,333,333,333,333,333,333,333,333,333,333,368,369,369,369,370,334,334,334,323,327,311,311,
+314,320,323,334,323,334,323,308,289,289,289,289,289,292,289,304,351,371,371,352,343,334,334,323,308,337,311,311,
+330,323,323,334,334,334,323,327,311,311,311,311,311,311,311,354,304,323,323,335,343,323,323,323,327,311,311,311,
+354,292,323,323,334,323,323,327,311,311,311,314,317,317,317,317,358,298,365,307,307,323,323,308,337,311,311,311,
+311,354,304,323,323,323,323,327,311,311,311,330,307,307,333,333,333,333,333,333,307,308,289,337,311,311,311,311,
+317,317,358,298,298,298,298,347,317,317,317,320,307,307,333,333,333,333,333,333,344,347,317,317,317,317,317,317,
+372,372,373,373,373,373,373,373,373,373,373,373,374,375,373,373,373,373,373,373,373,373,373,373,373,373,372,372,
+376,273,279,279,279,279,279,279,279,279,279,279,274,275,279,279,279,279,279,281,281,281,279,279,279,279,273,377,
+378,379,273,279,281,281,281,281,279,380,279,279,274,275,279,279,281,281,281,281,281,281,279,279,279,279,381,382,
+271,272,279,279,377,376,281,281,281,281,279,279,274,275,279,279,279,279,281,281,281,281,279,279,377,376,271,272,
+276,277,379,381,382,383,281,281,279,279,279,279,274,275,279,279,380,279,279,279,279,381,379,381,382,378,276,277,
+272,271,272,271,272,273,279,279,279,279,279,279,274,275,279,279,279,279,279,279,273,271,272,271,272,271,272,271,
+277,276,277,276,277,379,381,379,381,379,381,379,274,275,381,379,381,379,381,379,381,276,277,276,277,276,277,276
 </data>
  </layer>
  <objectgroup id="2" name="objects">
-  <object id="1" name="trainer" x="144" y="192" width="16" height="16"><properties><property name="display" value="Bog Guide Fen"/><property name="sprite" value="npc-guide"/><property name="facing" value="right"/><property name="sight" type="int" value="3"/><property name="party" value="quagsire:39|toxicroak:40"/><property name="flag" value="beat_fen"/><property name="prize" type="int" value="2400"/><property name="before" value="Fen: Bog's been quiet a month. Quiet's when it eats you. Show me you can handle it!"/><property name="after" value="Fen: Fair enough. Keep to the boards past the lilies."/></properties></object>
+  <object id="1" name="trainer" x="112" y="176" width="16" height="16"><properties><property name="display" value="Bog Guide Fen"/><property name="sprite" value="npc-guide"/><property name="facing" value="right"/><property name="sight" type="int" value="3"/><property name="party" value="quagsire:39|toxicroak:40"/><property name="flag" value="beat_fen"/><property name="prize" type="int" value="2400"/><property name="before" value="Fen: Bog's been quiet a month. Quiet's when it eats you. Show me you can handle it!"/><property name="after" value="Fen: Fair enough. Keep to the boards past the lilies."/></properties></object>
   <object id="2" name="trainer" x="368" y="240" width="16" height="16"><properties><property name="display" value="Officer Pell"/><property name="sprite" value="npc-officer"/><property name="facing" value="left"/><property name="sight" type="int" value="4"/><property name="party" value="hypno:39|murkrow:39|hypno:40"/><property name="flag" value="beat_pell"/><property name="prize" type="int" value="2400"/><property name="before" value="Pell: Insomnia's the only reason I'm standing. Pass or no pass, I've got to check you!"/><property name="after" value="Pell: My Hypno hasn't slept in a month either. We're both a bit cranky."/></properties></object>
-  <object id="3" name="trainer" x="128" y="368" width="16" height="16"><properties><property name="display" value="Fisher Corwin"/><property name="sprite" value="npc-fisher"/><property name="facing" value="right"/><property name="sight" type="int" value="3"/><property name="party" value="whiscash:39|seaking:38|stunfisk:39"/><property name="flag" value="beat_corwin"/><property name="prize" type="int" value="2340"/><property name="before" value="Corwin: Fish don't sleep. Not properly. Wanna see?"/><property name="after" value="Corwin: Stunfisk on the flats down south, they say. Never seen one that wasn't asleep till now."/></properties></object>
+  <object id="3" name="trainer" x="96" y="320" width="16" height="16"><properties><property name="display" value="Fisher Corwin"/><property name="sprite" value="npc-fisher"/><property name="facing" value="right"/><property name="sight" type="int" value="3"/><property name="party" value="whiscash:39|seaking:38|stunfisk:39"/><property name="flag" value="beat_corwin"/><property name="prize" type="int" value="2340"/><property name="before" value="Corwin: Fish don't sleep. Not properly. Wanna see?"/><property name="after" value="Corwin: Stunfisk on the flats down south, they say. Never seen one that wasn't asleep till now."/></properties></object>
   <object id="4" name="trainer" x="352" y="416" width="16" height="16"><properties><property name="display" value="Bog Guide Oona"/><property name="sprite" value="npc-guide2"/><property name="facing" value="down"/><property name="sight" type="int" value="4"/><property name="party" value="lombre:39|ludicolo:41"/><property name="flag" value="beat_oona"/><property name="prize" type="int" value="2460"/><property name="before" value="Oona: Another one through the cordon? The bog's not a road, it's a mouth!"/><property name="after" value="Oona: Mossgrave's past the cattails. Mind the singing."/></properties></object>
-  <object id="5" name="trainer" x="288" y="400" width="16" height="16"><properties><property name="display" value="Birdwatcher Lark"/><property name="sprite" value="npc-lass"/><property name="facing" value="down"/><property name="sight" type="int" value="3"/><property name="party" value="noctowl:39|swellow:39|murkrow:39"/><property name="flag" value="beat_lark"/><property name="prize" type="int" value="2340"/><property name="before" value="Lark: Noctowl don't sleep at night, did you know? Neither do I now!"/><property name="after" value="Lark: Saw lanterns over the water last night. Moving north. Humming."/></properties></object>
-  <object id="6" name="trainer" x="320" y="528" width="16" height="16"><properties><property name="display" value="Officer Dane"/><property name="sprite" value="npc-officer2"/><property name="facing" value="left"/><property name="sight" type="int" value="2"/><property name="party" value="primeape:40|electabuzz:40"/><property name="flag" value="beat_dane"/><property name="prize" type="int" value="2400"/><property name="before" value="Dane: Halt! Bureau checkpoint. Vital Spirit means we don't nod off. It also means we don't back down!"/><property name="after" value="Dane: Fine, fine. If you see the Choir, report it."/></properties></object>
-  <object id="7" name="npc" x="272" y="368" width="16" height="16"><properties><property name="display" value="Officer Moll"/><property name="facing" value="down"/><property name="sprite" value="npc-sleeper-officer"/><property name="dialog" value="A Bureau officer, asleep at his post. His Pokemon is asleep too. Its ability was supposed to be Insomnia.|...the bell... it's my turn on the bell..."/><property name="visible_unless" value="dawn"/></properties></object>
-  <object id="8" name="sign" x="160" y="448" width="16" height="16"><properties><property name="dialog" value="PEATWATER CAUSEWAY|North: Mossgrave. South: Ferrow's Landing.|Keep to the boards."/></properties></object>
+  <object id="5" name="trainer" x="224" y="368" width="16" height="16"><properties><property name="display" value="Birdwatcher Lark"/><property name="sprite" value="npc-lass"/><property name="facing" value="down"/><property name="sight" type="int" value="3"/><property name="party" value="noctowl:39|swellow:39|murkrow:39"/><property name="flag" value="beat_lark"/><property name="prize" type="int" value="2340"/><property name="before" value="Lark: Noctowl don't sleep at night, did you know? Neither do I now!"/><property name="after" value="Lark: Saw lanterns over the water last night. Moving north. Humming."/></properties></object>
+  <object id="6" name="trainer" x="272" y="496" width="16" height="16"><properties><property name="display" value="Officer Dane"/><property name="sprite" value="npc-officer2"/><property name="facing" value="left"/><property name="sight" type="int" value="2"/><property name="party" value="primeape:40|electabuzz:40"/><property name="flag" value="beat_dane"/><property name="prize" type="int" value="2400"/><property name="before" value="Dane: Halt! Bureau checkpoint. Vital Spirit means we don't nod off. It also means we don't back down!"/><property name="after" value="Dane: Fine, fine. If you see the Choir, report it."/></properties></object>
+  <object id="7" name="npc" x="240" y="304" width="16" height="16"><properties><property name="display" value="Officer Moll"/><property name="facing" value="down"/><property name="sprite" value="npc-sleeper-officer"/><property name="dialog" value="A Bureau officer, asleep at his post. His Pokemon is asleep too. Its ability was supposed to be Insomnia.|...the bell... it's my turn on the bell..."/><property name="visible_unless" value="dawn"/></properties></object>
+  <object id="8" name="sign" x="128" y="384" width="16" height="16"><properties><property name="dialog" value="PEATWATER CAUSEWAY|North: Mossgrave. South: Ferrow's Landing.|Keep to the boards."/></properties></object>
   <object id="9" name="trigger" x="192" y="16" width="16" height="16"><properties><property name="script" value="causeway_lanterns"/><property name="when" value="step"/><property name="time" value="night,evening"/></properties></object>
   <object id="10" name="trigger" x="208" y="16" width="16" height="16"><properties><property name="script" value="causeway_lanterns"/><property name="when" value="step"/><property name="time" value="night,evening"/></properties></object>
   <object id="11" name="spawn" x="192" y="0" width="16" height="16"><properties></properties></object>

@@ -6,9 +6,11 @@ who doesn't want to wake up. See examples/velmire/STORY.md.
     python tools/make_velmire_region.py
 
 Writes tiles.png/.tsx, maps/*.tmx, every character sheet, game.json,
-scripts.json and encounters.json. Map layouts live here as ASCII (see
-tools/velmire_maps.py for the legend); dialogue and events live in
-tools/velmire_story.py.
+scripts.json and encounters.json. Outdoor layouts are drawn in
+tools/velmire_layouts.py; interiors live here as ASCII (see
+tools/velmire_maps.py for the legend). Characters come from
+tools/velmire_chars.py, forests from tools/velmire_forest.py; dialogue
+and events live in tools/velmire_story.py.
 """
 from __future__ import annotations
 
@@ -22,6 +24,8 @@ import pygame  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import velmire_art as V  # noqa: E402
+import velmire_chars as VC  # noqa: E402
+import velmire_layouts as L  # noqa: E402
 import velmire_story as story  # noqa: E402
 from velmire_maps import Map, Region  # noqa: E402
 
@@ -151,36 +155,8 @@ def marguerite(R):
 def ferrows_landing(R):
     # A harbour town climbing from the quay in three walled terraces;
     # the gate to the Causeway is at the top. Headland cliffs both sides.
-    R.add(Map("ferrows_landing", [
-        "TTTTTTTTTTTTTTX::XTTTTTTTTTTTTTT",
-        "TTTTTTTTTTTTTTX::XTTTTTTTTTTTTTT",
-        "TT@%%%%%.....L.11.L....%%%%%.@TT",
-        "TT.%%%%%..n...k::......%%%%%*.TT",
-        "TT.%%b%%.......::......%%c%%..TT",
-        "TT*..:.........z:........:...*TT",
-        "TT...:::::::::::::::::::::....TT",
-        "TT..L....w....::..........L...TT",
-        "TT.....*......::.......*......TT",
-        "TT............//..............TT",
-        "TT...........p.::.............TT",
-        "TT..%%%%%......::....%%%%%....TT",
-        "TT..%%%%%......::....%%%%%....TT",
-        "TT..%%d%%......::....%%e%%....TT",
-        "TT....:........::......:......TT",
-        "TT..L.::::::::::::::::::.L....TT",
-        "TT.........q...::...........*.TT",
-        "TT.............//..........[..TT",
-        "TT.............::..........:..TT",
-        "TT.%%%%..%%%%..::....%%%%..:..TT",
-        "TT.%%%%..%%%%..::....%%%%..:..TT",
-        "TT.%f%%..%%g%..::....%h%%..:..TT",
-        "TTJ.:.C.U..:.v.::.s...:....:L.TT",
-        "TT.:::t::::::y::::::::::::::..TT",
-        "TT.............[[.............TT",
-        "~~Q~~~~~~~~~~~~=i~~~~~~~~~~Q~~~~",
-        "~~~~~~~~~~~~~~~==P~~~~~~~Q~~~~~~",
-    ], heights=["44" + "d" * 28 + "44"] * 10 + ["44" + "c" * 28 + "44"] * 8
-        + ["44" + "b" * 28 + "44"] * 7 + ["0" * 32] * 2,
+    rows, heights = L.ferrows_landing()
+    R.add(Map("ferrows_landing", rows, heights=heights,
         ground="grass", path="cobble", water="sea", tree="conifer",
         props=props(music="ferrows_landing", weather="rain",
                     fly_name="Ferrow's Landing"),
@@ -353,62 +329,8 @@ def causeway(R):
     # From the Landing's ridge road, stairs drop to a peat shore and the
     # boardwalks; banked peat islands rise out of the bog (wooden steps
     # up their faces), and a stone stair climbs the far bank to Mossgrave.
-    left = [
-        "TT~~~~~~~~~~==", "TT~~~O~~~~~~==", "TT~~~~~~~~~~==",
-        "TT~I..,,..I~==", "TT~..,,,.d.~==", "TT~.,,,,..[-==",
-        "TT~.,,,...I~==", "TT~I..,,...~==", "TT~........~==",
-        "TT~~~~~~~~~~==", "TT~~O~~~~~~~==", "TT~~~~~~~~~~==",
-    ]
-    right = [
-        "~~~~~~~~~~~~TT", "~~~~~O~~~~~~TT", "~~~~~~~~~~~~TT",
-        "~~~~~~~~~O~~TT", "~~~~~~~~~~~~TT", "~~I..,,,..I~TT",
-        "~~..,,,,,..~TT", "~~.,,,...c.~TT", "--[..,,,...~TT",
-        "~~.,,,..I..~TT", "~~I........~TT", "~~.........~TT",
-    ]
-    bog = [a + b for a, b in zip(left, right)]
-    hum = "110" + "1" * 12 + "2" * 7 + "111" + "0" + "11"
-    isl = "110" + "1" * 22 + "0" + "11"
-    R.add(Map("peatwater_causeway", [
-        "TTTTTTTTTTTT::TTTTTTTTTTTTTT",
-        "TTTT@.....,,uu,,....@TTTTTTT",
-        "TTT@..,,,,..::..,,,,..@.TTTT",
-        "TT@...,,,...::...,,,...I..TT",
-        "TT..........//............TT",
-        "TT.I..,,,...::...,,,..I...TT",
-        "TT...,,,....::....,,,,....TT",
-        "TT..........[[..........TTTT",
-        *bog,
-        "TT~~~~~~~~~~==~~~~~~~~O~~~TT",
-        "TT~I........[[..........I~TT",
-        "TT~..,,,....::....,,,....~TT",
-        "TT~.,,,,f...::...k,,,,...~TT",
-        "TT~.,,,.....::...*.......~TT",
-        "TT~I.,,,....::..,.g.,....~TT",
-        "TT~.,,,.....::.[......e..~TT",
-        "TT~I..,,....::...........~TT",
-        "TT~..,,,..n.::..,,,,.....~TT",
-        "TT~..,,,....::..,,,,.....~TT",
-        "TT~I........::..........I~TT",
-        "TT~.........[[...........~TT",
-        "TT~~~~~~~~~~==~~~~~~~~~~~~TT",
-        "TT~~~~O~~~~~==------h-~~~~TT",
-        "TT~~~~~~~~~~==~~~~~~~~~O~~TT",
-        "TTI.........[[...........ITT",
-        "TT..,,,.....::......,,,...TT",
-        "TT@@........//..........@@TT",
-        "TT@.,,,.....::.....,,,..@.TT",
-        "TT..,,,..I..::..I..,,,....TT",
-        "TTTT........::........TTTTTT",
-        "TTTTTTTTTTTT::TTTTTTTTTTTTTT",
-    ], heights=["2" * 28] * 5 + ["1" * 28] * 3
-        + ["11" + "0" * 24 + "11"] * 3
-        + ["110" + "1" * 8 + "0" * 15 + "11"] * 2
-        + ["110" + "1" * 8 + "00000" + "1" * 9 + "0" + "11"] * 4
-        + ["110" + "0" * 8 + "00000" + "1" * 9 + "0" + "11"] * 3
-        + ["11" + "0" * 24 + "11"]
-        + [isl] * 3 + [hum] * 4 + [isl] * 4
-        + ["11" + "0" * 24 + "11"] * 3
-        + ["1" * 28] * 2 + ["3" * 28] * 5,
+    rows, heights = L.causeway()
+    R.add(Map("peatwater_causeway", rows, heights=heights,
         ground="peat", path="dirt", water="bog", tall="sedge", tree="conifer",
         rock="earth", crag="crag_earth",
         props=props(music="peatwater_causeway", weather="rain",
@@ -466,33 +388,8 @@ def causeway(R):
 def mossgrave(R):
     # A village on three mossy terraces: the chapel crowns the top one,
     # walled by old stone; glowcaps light the stairs between them.
-    R.add(Map("mossgrave", [
-        "TTTTTTTTTTTTTT::TTTTTTTTTTTTTT",
-        "TTTTTTTTTTTTTTBBTTTTTTTTTTTTTT",
-        "TT@GG.........aG......@GG@TTTT",
-        "TT@%%%%%%.....::.....A..G...TT",
-        "TT.%%%%%%..L..::.....%%%%.G.TT",
-        "TT.%%%%%%.....::.....%%%%...TT",
-        "TT.%%%c%%.....::..r..%%b%...TT",
-        "TT*...::::::::::::::::::.*..TT",
-        "TT............//............TT",
-        "TT.G..........::.........G..TT",
-        "TT.%%%%%..'...::....%%%%..A.TT",
-        "TT.%%%%%..Yk..::....%%%%....TT",
-        "TT.%%d%%......::....%%e%.G..TT",
-        "TT...:..n.....::......:.....TT",
-        "TT*..::::::::::::::::::..*..TT",
-        "TT............//............TT",
-        "TT.G..........::......G.....TT",
-        "TT..A.Gs......::............TT",
-        "TT.G..........::.......v..G.TT",
-        "TT..L.........::.........L..TT",
-        "TTG@..'.......::.......'..@GTT",
-        "TTT@G.........::........G@TTTT",
-        "TTTTT@........::.......@TTTTTT",
-        "TTTTTTTTTTTTTT::TTTTTTTTTTTTTT",
-    ], heights=["44" + "e" * 26 + "44"] * 9 + ["44" + "d" * 26 + "44"] * 7
-        + ["2" * 30] * 8,
+    rows, heights = L.mossgrave()
+    R.add(Map("mossgrave", rows, heights=heights,
         ground="moss", path="dirt", tree="conifer", deco="small_caps",
         rock="mossrock", crag="crag_moss",
         props=props(music="mossgrave", heal="mossgrave", battle_bg="forest",
@@ -586,40 +483,9 @@ def glowcap_wood(R):
     # The wood climbs: a mossy step up from Mossgrave, then a long ridge
     # of old stone the Bureau has claimed for its crates. A drop on the
     # west side is a one-way shortcut back down.
-    R.add(Map("glowcap_wood", [
-        "TTTTTTTTTTTTTTT::TTTTTTTTTTTTT",
-        "TTTG@.....,,,,.::...,,,,G@TTTT",
-        "TTG...@...,,,,.::...,,,,..GTTT",
-        "TT..A.@........::........,,,TT",
-        "TT,,..@@@@@@...::...@@@@@@..TT",
-        "TT,,,..Y.......::......Y...ATT",
-        "TTG,,,.....a...::.....GGG...TT",
-        "TTTG..E..,,,,..::.....TTTT..TT",
-        "TT..,,,,,......::.c...TT...,TT",
-        "TT..,,,........::...........TT",
-        "TT,,,@.........//.......@,..TT",
-        "TT,,,...CC.'...::...d....,,.TT",
-        "TT.,,..f.C...'.::...........TT",
-        "TT,,,..........::.....A.....TT",
-        "TTTTB..........::...........TT",
-        "TT,,...........//...........TT",
-        "TT,,,.....Y....::...Y......,TT",
-        "TTG...,,,..b...::...,,,,..GTTT",
-        "TT..A.,,,,.....::...,,,,....TT",
-        "TTE..,,,......e::...........TT",
-        "TT.,,,.........::........G..TT",
-        "TT..VVV........//...........TT",
-        "TT..,,,........::.....,,,,..TT",
-        "TTG.,,,,..Y....::....,,,,.G.TT",
-        "TTTG...........::..........TTT",
-        "TTTT...'.......::...'......TTT",
-        "TTTTT,,,.Y.....::.....,,,TTTTT",
-        "TTTTTG,,.......::.......GTTTTT",
-        "TTTTTTT........::......TTTTTTT",
-        "TTTTTTTTTTTTTTT::TTTTTTTTTTTTT",
-    ], heights=["5" * 30] * 10 + ["55555" + "6" * 20 + "55555"] * 6
-        + ["5" * 30] * 6 + ["4" * 30] * 8,
-        ground="moss", path="moss", tall="glowgrass", tree="conifer",
+    rows, heights = L.glowcap_wood()
+    R.add(Map("glowcap_wood", rows, heights=heights,
+        ground="moss", path="dirt", tall="glowgrass", tree="conifer", forest="glowpine",
         deco="small_caps", rock="mossrock", crag="crag_moss",
         props=props(music="glowcap_wood", heal="mossgrave", battle_bg="forest",
                     encounter_chance=8),
@@ -664,37 +530,8 @@ def saltreach(R):
     # glowers from a high walled terrace, the salt pans (and the pens)
     # sit in the basin below, and the only road north squeezes between
     # two crags where the Bureau keeps its barricade.
-    R.add(Map("saltreach", [
-        "$$$$$$$$$$$$$$$X::X$$$$$$$$$$$$$$$",
-        "$$$$$$$$$$$$$$$X::X$$$$$$$$$$$$$$$",
-        "$$$$$$$$$$$$$$$$oq$$$$$$$$$$$$$$$$",
-        "$$" "S.........L" "." ".." "::" "..S......L...." "$$",
-        "$$" ".." "%%%%%%%" ".." "." ".." "::" "..." "%%%%%" "......" "$$",
-        "$$" "L." "%%%%%%%" ".." "." ".." "::" "..." "%%%%%" "...S.." "$$",
-        "$$" ".." "%%%%%%%" ".." "/" ".." "::" "..." "%%c%%" "......" "$$",
-        "$$" ".." "%%%b%%%" ".." "." ".." "::" ".....:........" "$$",
-        "$$" ".....:....." "." ".." "//" "......" "..w....." "$$",
-        "$$" "...m......." "." "..::......" "........" "$$",
-        "$$" "..........." "." "..::......" "/.%%%%%." "$$",
-        "$$" "..........." "." "..::FFFFFF" "..%%%%%." "$$",
-        "$$" "$x$........." "..::F...yF" "..%%d%%." "$$",
-        "$$" "SRS..n......" "..::F.h..F" "....:..." "$$",
-        "$$" "..%%%%...S.." "..::F....F" "....:.k." "$$",
-        "$$" "..%%%%......" "..::F....F" "..%%%%%." "$$",
-        "$$" "..%g%%..CCU." "..::FFaFFF" "..%%%%%." "$$",
-        "$$" "...:....L..." "..::...j.." "..%%e%%." "$$",
-        "$$" "...:::::::::" "::::::::::" "/...:..." "$$",
-        "$$" "S....S...L.." "..::......" "....:.u." "$$",
-        "$$" "S.....L......." "//" "......" "........" "$$",
-        "$$" "...S.........." "::" ".z...." "...S...." "$$",
-        "$$$$$" "..........." "::" "........." "$$$$$$$",
-        "$$$$$$$" "........." "::" "......." "$$$$$$$$$",
-        "$$$$$$$$$$" "......" "::" "...." "$$$$$$$$$$$$",
-        "$$$$$$$$$$$$$$$$::$$$$$$$$$$$$$$$$",
-    ], heights=["6" * 14 + "5" * 20] * 3
-        + ["66" + "g" * 12 + "5" * 10 + "f" * 8 + "55"] * 6
-        + ["66" + "g" * 12 + "4" * 10 + "f" * 8 + "55"] * 3
-        + ["4" * 24 + "f" * 8 + "55"] * 8 + ["5" * 34] * 6,
+    rows, heights = L.saltreach()
+    R.add(Map("saltreach", rows, heights=heights,
         ground="salt", path="cobble", tree="crag_salt", deco="flowers_w",
         rock="salt", crag="crag_salt",
         props=props(music="saltreach", heal="saltreach", weather="sun",
@@ -919,36 +756,9 @@ def salt_mine(R):
 def brinewhite_flats(R):
     # Salt terraces stepping down from Lamplight to Saltreach: hop down
     # the kerbs, climb back by the stairs.
-    R.add(Map("brinewhite_flats", [
-        "$$$$$$$$$$$$$::$$$$$$$$$$$$$$$",
-        "$$.......,,..::..,,,....S..$$$",
-        "$$.,,,...S...::...,,,,......$$",
-        "$$.,,,.......::.......,,,...$$",
-        "$$...S.......::...a.........$$",
-        "$$..,,,,.....::........,,,..$$",
-        "$$VVVVVVVVVV.//VVVVVVVVVVVVV$$",
-        "$$.....,,,...::...S...,,,..$$$",
-        "$$.S...,,,...::.........,,.$$$",
-        "$$..,,,,b....::........S...$$$",
-        "$$..,,,,.....::...,,,,....S$$$",
-        "$$...........::...,,,,......$$",
-        "$$VVVVVVVVVV.//.VVVVVVVVVVVV$$",
-        "$$.,,,.......::........S...$$$",
-        "$$.,,,..S....::...c........$$$",
-        "$$..,,,,.....::.....,,,,....$$",
-        "$$..,,,,.....::.....,,,,...S$$",
-        "$$S..........::.............$$",
-        "$$VVVVVVVVVVV//VVVVVVVVVVVVV$$",
-        "$$......,,,,.::.....,,,,....$$",
-        "$$.S....,,,,.::..S..,,,,....$$",
-        "$$...........::..........S..$$",
-        "$$$..........::...........$$$$",
-        "$$$$$........::........$$$$$$$",
-        "$$$$$$$$.....::.....$$$$$$$$$$",
-        "$$$$$$$$$$$$$::$$$$$$$$$$$$$$$",
-    ], heights=["8" * 30] * 7 + ["7" * 30] * 6 + ["6" * 30] * 6
-        + ["5" * 30] * 7,
-        ground="salt", path="salt", tall="saltgrass", tree="crag_salt",
+    rows, heights = L.brinewhite_flats()
+    R.add(Map("brinewhite_flats", rows, heights=heights,
+        ground="salt", path="sand", tall="saltgrass", tree="crag_salt",
         rock="salt", crag="crag_salt",
         props=props(music="brinewhite_flats", heal="saltreach", weather="sun",
                     battle_bg="sand", encounter_chance=8),
@@ -978,36 +788,8 @@ def lamplight_point(R):
     # The headland: the lighthouse on its crown, the village on a walled
     # terrace below, and a long wooden stair down the sea cliff to Bram's
     # jetty. The mine tunnel opens at the foot of the terrace wall.
-    town = "99" + "j" * 14 + "9" * 8 + "0" * 8
-    R.add(Map("lamplight_point", [
-        "TTTTTTTTTTTTTTTTTTTTTT$$~~~~~~~~",
-        "TT..,,,,...%%.....L....$~~~Q~~~~",
-        "TT.,,,,,...%%..........$~~~~~~~~",
-        "TT..,,,....%%....*.....$~~~~~~~~",
-        "TT.........%%.l........$~~~~~~~~",
-        "TT..*......%a....n.....$~~~~Q~~~",
-        "TT..........::.........$~~~~~~~~",
-        "TT..........//.........$~~~~~~~~",
-        "TT..L.......::.......L.$~~~~~~~~",
-        "TT..%%%%%...::...%%%%%.$~~~~~~~~",
-        "TT..%%%%%...::...%%%%%.$~~~~~~~~",
-        "TT..%%b%%...::...%%c%%.$~~~~~~~~",
-        "TT....:.....::.....:...$~~~~~~~~",
-        "TT.*..::::::::::::::..*$~~~~~~~~",
-        "TT........v.::......[[.$~~~~~~~~",
-        "TT..........//......[[.$~~~~~~~~",
-        "TT.x........::......::..~~~~~~~~",
-        "TT..e.,,,...::...k..::..~~~~~~~~",
-        "TT.,,,,,....::..C...::U.~~~~~~~~",
-        "TT.,,,,,....::......[[..~~~Q~~~~",
-        "TT..*.......::......==~~~~~~~~~~",
-        "TT..........::......=pP~~~~~~~~~",
-        "TT,,,,......::..~~~~~~~~~~Q~~~~~",
-        "TT,,,,,.....::..~~~~~~~~~~~~~~~~",
-        "TTTTTT......::..~~~~~~~~~~~~~~~~",
-        "TTTTTTTTTTTT::TT~~~~~~~~~~~~~~~~",
-    ], heights=["A" * 24 + "0" * 8] * 8 + [town] * 8
-        + ["8" * 16 + "b" * 8 + "0" * 8] * 4 + ["8" * 16 + "0" * 16] * 6,
+    rows, heights = L.lamplight_point()
+    R.add(Map("lamplight_point", rows, heights=heights,
         ground="grass", path="dirt", tall="tall", tree="broadleaf",
         rock="granite", crag="crag",
         props=props(music="lamplight_point", heal="lamplight",
@@ -1112,26 +894,21 @@ def tidewrack(R):
         "~~~~~Q~~~~~~~~~~~~~~~~~~~Q~~~~~~~~~~",
         "~~~~~~~~~~~~~~~~~~d~~~~~~~~~~~~~~~~~",
         "~~~~~~~~~...~~~~~~~~~~~~~~~~~~~~~~~~",
-        "~~~~~~~~.,$$..~~~~~~~~~~~~~...~~~~~~",
-        "~~~~~~~~.,$$,..~~~~~~~~~~~..,,.~~~~~",
+        "~~~~~~~~.,K...~~~~~~~~~~~~~...~~~~~~",
+        "~~~~~~~~.,.K,..~~~~~~~~~~~..,,.~~~~~",
         "~~~~~~~~..,,.a.~~~~~~~~~~..,,,..~~~~",
         "~~~~~~~~~.....~~~~~~~~~~..J..K..~~~~",
-        "~~~~~~~~~~~~~~~~Q~~~~~~~...b..$$~~~~",
-        "~~~~~~~~~~~~~~~~~~~~~~~~.,,,,.$$~~~~",
+        "~~~~~~~~~~~~~~~~Q~~~~~~~...b..K.~~~~",
+        "~~~~~~~~~~~~~~~~~~~~~~~~.,,,,..~~~~~",
         "~~~~~~~...~~~~~~~~~~~~~~..,,,..~~~~~",
         "~~~~~~..,,.~~~~~~~~~~~~~~..K...~~~~~",
         "~~~~~...,,,..~~~~~~e~~~~~~~...~~~~~~",
         "~~~~~.,,..c..~~~~~~~~~~~~~~~~~~~~~~~",
         "~~~~~~......~~~~~~~~~~~~~~~~~~Q~~~~~",
-        "~~~~~~~~~~~~~~~~~~~~~$$~~~~~~~~~~~~~",
-        "~~~~~~~~~~~~~~~~~~~~~$$~~~~~~~~~~~~~",
+        "~~~~~~~~~~~~~~~~~~~~~Q~~~~~~~~~~~~~~",
+        "~~~~~~~~~~~~~~~~~~~~~~Q~~~~~~~~~~~~~",
         "~" * 36,
-    ], heights=["0" * 36] * 4
-        + ["0" * 10 + "22" + "0" * 24] * 2
-        + ["0" * 36] * 2
-        + ["0" * 30 + "22" + "0" * 4] * 2
-        + ["0" * 36] * 5
-        + ["0" * 21 + "22" + "0" * 13] * 2 + ["0" * 36],
+    ], heights=["0" * 36] * 18,
         ground="sand", path="sand", tall="beachgrass", tree="broadleaf",
         rock="basalt", crag="crag",
         props=props(music="tidewrack_shore", heal="lamplight", weather="rain",
@@ -1182,13 +959,13 @@ def bellwater(R):
         "~~~~~~~~~~~~~&~~~~~~~&~~~~~~~~",
         "~~~~~~~~~~~~(++)~~~~(++)~~~~~~",
         "~&~~~~~~~~~~~~~~~~~~~~~~~b~~~~",
-        "(+)~~~~~~$$~~~~~~~~~~~~~~~~~~~",
-        "~~~~~~~~~$$~~~~~~~~~~~~~~~~~~~",
+        "(+)~~~~~~Q~~~~~~~~~~~~~~~~~~~~",
+        "~~~~~~~~~~Q~~~~~~~~~~~~~~~~~~~",
         "~~~~~~~~&~~~~~~~~~~~~~~~&~~~~~",
         "~~~~~~~(+)~~~~~~~~~~~~~(++)~~~",
         "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-        "~~~~~~~~~~~~d~~~~~~~~~~~~~$$~~",
-        "~~~~~~~~~~~~~~~~~~&~~~~~~~$$~~",
+        "~~~~~~~~~~~~d~~~~~~~~~~~~~Q~~~",
+        "~~~~~~~~~~~~~~~~~~&~~~~~~~~Q~~",
         "~~~~&~~~~~~~~~~~~(+)~~~~~~&~~~",
         "~~~(+)~~~~~~~~~~~~~~~~~~~(+)~~",
         "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
@@ -1204,8 +981,7 @@ def bellwater(R):
     sound[28] = sound[28].replace("+", ".")
     R.add(Map("bellwater_sound", sound, heights=["3" * 30] * 6
         + ["0" * 12 + "3" * 9 + "0" * 9] * 2 + ["0" * 30] * 6
-        + ["0" * 9 + "22" + "0" * 19] * 2 + ["0" * 30] * 3
-        + ["0" * 26 + "22" + "00"] * 2 + ["0" * 30] * 11,
+        + ["0" * 30] * 18,
         ground="sand", path="stone", water="sea", rock="basalt",
         crag="crag",
         props=props(music="bellwater_sound", heal="bellwater", weather="rain",
@@ -1324,8 +1100,8 @@ SKIN = [(240, 206, 168), (222, 176, 138), (186, 132, 96), (130, 88, 62),
 
 
 def make_sprites():
-    C = V.character
-    S = V.sleeper_sheet
+    C = VC.character
+    S = VC.sleeper
     sheets = {
         # the three travellers
         "hero-wren": C(SKIN[0], (70, 46, 34), (236, 236, 240), (70, 74, 88),
@@ -1368,8 +1144,7 @@ def make_sprites():
                         beard=(226, 226, 230), scarf=(176, 140, 60)),
         # Lamplight
         "npc-ilse": C(SKIN[4], (240, 214, 120), (250, 214, 70), (90, 110, 170),
-                      coat=(246, 204, 60), coat_len="short",
-                      hood=(246, 204, 60)),
+                      coat=(246, 204, 60), coat_len="short", long_hair=True),
         "npc-bram": C(SKIN[1], (230, 230, 230), (60, 70, 110), (50, 52, 66),
                       coat=(46, 60, 96), coat_len="long",
                       cap=(46, 60, 96), beard=(230, 230, 230)),
@@ -1403,9 +1178,9 @@ def make_sprites():
         "npc-girl": C(SKIN[2], (40, 30, 26), (130, 180, 200), (60, 60, 90),
                       braid=True),
         "npc-woman": C(SKIN[1], (110, 70, 40), (170, 110, 140), (90, 70, 90),
-                       apron=(230, 226, 210)),
+                       apron=(230, 226, 210), long_hair=True),
         "npc-oldwoman": C(SKIN[0], (210, 210, 214), (140, 120, 150),
-                          (90, 80, 100), scarf=(120, 90, 140)),
+                          (90, 80, 100), scarf=(120, 90, 140), long_hair=True),
         "npc-man": C(SKIN[3], (30, 26, 26), (90, 120, 150), (60, 60, 70),
                      cap=(70, 80, 100)),
         "npc-oldman": C(SKIN[1], (200, 200, 200), (140, 110, 90), (80, 70, 60),
@@ -1439,8 +1214,30 @@ def make_sprites():
     pygame.image.save(pygame.Surface((4 * 16, 4 * 24), pygame.SRCALPHA),
                       f"{OUT}/player.png")
     pygame.image.save(sheets["npc-officer"], f"{OUT}/npc.png")
+    # the generic role sheets, in the same chibi style
     import make_npc_sheets
-    make_npc_sheets.main(OUT)
+    for name, pal in make_npc_sheets.SHEETS.items():
+        sheet = C(pal["skin"], pal["hair"], pal["shirt"], pal["pants"],
+                  **ROLE_ACC.get(name, {}))
+        pygame.image.save(sheet, f"{OUT}/{name}.png")
+
+
+ROLE_ACC = {
+    "npc-nurse": {"long_hair": True, "cap": (248, 244, 246),
+                  "cap_band": (226, 110, 140), "apron": (250, 250, 252)},
+    "npc-clerk": {"apron": (90, 140, 210)},
+    "npc-elder": {"beard": (206, 206, 212), "coat": (120, 96, 140),
+                  "coat_len": "long"},
+    "npc-hiker": {"hat": (120, 92, 56), "bag": (150, 110, 70),
+                  "beard": (92, 60, 36)},
+    "npc-ace": {"coat": (52, 52, 66), "coat_len": "long",
+                "cap": (200, 60, 60), "cap_band": (240, 240, 240)},
+    "npc-ranger": {"hat": (120, 140, 80), "scarf": (210, 170, 80)},
+    "npc-fisher": {"cap": (52, 88, 140), "bag": (186, 164, 120)},
+    "npc-bug": {"cap": (226, 196, 70), "cap_band": (90, 120, 70)},
+    "npc-lass": {"long_hair": True},
+    "npc-backpacker": {"bag": (176, 84, 52), "cap": (70, 90, 110)},
+}
 
 
 def _dream_mon(small=False):
@@ -1527,9 +1324,9 @@ def main():
     R = build_region()
     # every seamless map shows its own scenery past an unconnected edge
     for name, key in (("ferrows_landing", ("water", "sea")),
-                      ("peatwater_causeway", ("tile", "conifer", "peat")),
-                      ("mossgrave", ("tile", "conifer", "moss")),
-                      ("glowcap_wood", ("tile", "conifer", "moss")),
+                      ("peatwater_causeway", ("canopy", "pine")),
+                      ("mossgrave", ("canopy", "pine")),
+                      ("glowcap_wood", ("canopy", "glowpine")),
                       ("saltreach", ("tile", "cliff_salt", "salt")),
                       ("brinewhite_flats", ("tile", "cliff_salt", "salt")),
                       ("lamplight_point", ("water", "sea")),

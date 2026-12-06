@@ -4,16 +4,16 @@
  <tileset firstgid="1" source="../tiles.tsx"/>
  <layer id="1" name="ground" width="8" height="6">
   <data encoding="csv">
-201,202,202,202,202,202,202,201,
-201,203,219,205,216,205,214,201,
-201,205,205,205,205,205,205,201,
-201,205,208,205,205,205,205,201,
-201,205,205,205,205,205,205,201,
-201,205,205,209,205,205,205,201
+252,253,253,253,253,253,253,252,
+252,254,270,256,267,256,265,252,
+252,256,256,256,256,256,256,252,
+252,256,259,256,256,256,256,252,
+252,256,256,256,256,256,256,252,
+252,256,256,260,256,256,256,252
 </data>
  </layer>
  <objectgroup id="2" name="objects">
-  <object id="1" name="warp" x="48" y="80" width="16" height="16"><properties><property name="to_map" value="ferrows_landing"/><property name="to_x" type="int" value="22"/><property name="to_y" type="int" value="22"/><property name="facing" value="down"/></properties></object>
+  <object id="1" name="warp" x="48" y="80" width="16" height="16"><properties><property name="to_map" value="ferrows_landing"/><property name="to_x" type="int" value="22"/><property name="to_y" type="int" value="21"/><property name="facing" value="down"/></properties></object>
   <object id="2" name="npc" x="64" y="32" width="16" height="16"><properties><property name="display" value="Old Eel"/><property name="sprite" value="npc-eel"/><property name="facing" value="down"/><property name="script" value="eel"/></properties></object>
   <object id="3" name="spawn" x="48" y="64" width="16" height="16"><properties></properties></object>
  </objectgroup>

@@ -4,20 +4,20 @@
  <tileset firstgid="1" source="../tiles.tsx"/>
  <layer id="1" name="ground" width="16" height="10">
   <data encoding="csv">
-201,210,210,210,210,210,210,210,210,210,210,210,210,210,210,201,
-201,204,204,211,205,204,204,205,211,204,204,205,205,212,206,201,
-201,205,205,205,205,205,205,205,205,205,205,205,205,205,205,201,
-201,205,205,205,205,207,207,207,207,207,207,205,205,205,205,201,
-201,205,205,205,205,205,205,205,205,205,205,205,205,205,205,201,
-201,205,208,205,205,205,205,205,205,205,205,205,205,208,205,201,
-201,205,213,205,205,205,205,205,205,205,205,205,205,213,205,201,
-201,205,205,205,205,205,205,205,205,205,205,205,205,205,205,201,
-201,205,214,214,205,205,205,205,205,205,205,205,214,214,205,201,
-201,205,205,205,205,205,205,205,209,205,205,205,205,205,205,201
+252,261,261,261,261,261,261,261,261,261,261,261,261,261,261,252,
+252,255,255,262,256,255,255,256,262,255,255,256,256,263,257,252,
+252,256,256,256,256,256,256,256,256,256,256,256,256,256,256,252,
+252,256,256,256,256,258,258,258,258,258,258,256,256,256,256,252,
+252,256,256,256,256,256,256,256,256,256,256,256,256,256,256,252,
+252,256,259,256,256,256,256,256,256,256,256,256,256,259,256,252,
+252,256,264,256,256,256,256,256,256,256,256,256,256,264,256,252,
+252,256,256,256,256,256,256,256,256,256,256,256,256,256,256,252,
+252,256,265,265,256,256,256,256,256,256,256,256,265,265,256,252,
+252,256,256,256,256,256,256,256,260,256,256,256,256,256,256,252
 </data>
  </layer>
  <objectgroup id="2" name="objects">
-  <object id="1" name="warp" x="128" y="144" width="16" height="16"><properties><property name="to_map" value="saltreach"/><property name="to_x" type="int" value="7"/><property name="to_y" type="int" value="8"/><property name="facing" value="down"/></properties></object>
+  <object id="1" name="warp" x="128" y="144" width="16" height="16"><properties><property name="to_map" value="saltreach"/><property name="to_x" type="int" value="6"/><property name="to_y" type="int" value="8"/><property name="facing" value="down"/></properties></object>
   <object id="2" name="npc" x="128" y="32" width="16" height="16"><properties><property name="display" value="Director Kade"/><property name="sprite" value="npc-kade"/><property name="facing" value="down"/><property name="script" value="kade"/></properties></object>
   <object id="3" name="npc" x="32" y="64" width="16" height="16"><properties><property name="display" value="Officer"/><property name="sprite" value="npc-officer"/><property name="facing" value="right"/><property name="script" value="hq_officer"/></properties></object>
   <object id="4" name="npc" x="208" y="64" width="16" height="16"><properties><property name="display" value="Archivist"/><property name="sprite" value="npc-officer2"/><property name="facing" value="left"/><property name="script" value="hq_archivist"/></properties></object>
