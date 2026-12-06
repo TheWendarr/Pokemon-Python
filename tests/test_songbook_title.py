@@ -178,3 +178,56 @@ def test_title_art_ignores_missing_images(tmp_path):
     for _ in range(3):
         art.update()
         art.draw(surf)
+
+
+@pytest.mark.skipif(not _REAL, reason="needs full game data")
+def test_battle_after_dialog_keeps_its_music():
+    """A script that talks, then battles: closing the dialog resumes the
+    script, which opens the battle; the overworld must not then restart
+    the map's music over it (the bug when the battle song was cached)."""
+    from pkmn.core.pokemon import PokemonState
+    from pkmn.game.battle_scene import BattleScene
+    from pkmn.game.config import A
+    from pkmn.game.overworld import OverworldScene
+    from pkmn.game.scene import Game
+
+    g = Game(headless=True, seed=5, game_dir=VELMIRE, mute=True)
+    g.state.party = [PokemonState.generate(g.data, "patrat", 50,
+                                           rng=g.state.rng)]
+    ow = OverworldScene(g)
+    g.push(ow)
+    ow.load_map("mossgrave_chapel")
+    played = []
+    g.audio.play_music = lambda name, loop=True: played.append(
+        (name, type(g.top).__name__))
+    ow.start_script([{"say": "Hesper: Let us begin."},
+                     {"battle": {"trainer": "Hesper", "party": "lillipup:5",
+                                 "music": "battle_boss_minor"}}])
+    for _ in range(400):
+        if isinstance(g.top, BattleScene):
+            break
+        g.input.press(A)
+        g.tick()
+    assert isinstance(g.top, BattleScene)
+    assert played[-1][0] == "battle_boss_minor", played
+    pygame.quit()
+
+
+def test_latest_music_request_wins(monkeypatch):
+    """Asking for the song that is already playing cancels a song still
+    rendering for an earlier request."""
+    m = audio.AudioManager.__new__(audio.AudioManager)
+    m.enabled, m.songbook, m.audio_dir = True, {"x": SONG}, ""
+    m._pending, m._request, m._ready = "x", 4, []
+    m._music_name, m._is_music_busy = "map", lambda: True
+    import threading
+    m._lock = threading.Lock()
+    m.play_music("map")
+    assert m._pending is None and m._request == 5
+    m._ready.append(("x", np.zeros((4, 2), np.int16), True, 4))
+    started = []
+    m._cache = lambda n, s: None
+    m._start = lambda n, s, loop: started.append(n)
+    monkeypatch.setattr(audio.pygame.sndarray, "make_sound", lambda a: object())
+    m.update()
+    assert started == []                 # the stale render is not played

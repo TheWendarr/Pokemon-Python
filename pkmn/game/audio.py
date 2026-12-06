@@ -830,6 +830,11 @@ class AudioManager:
         if self._pending == name:
             return
         if self._music_name == name and self._is_music_busy():
+            # already playing: the latest request wins, so drop any song
+            # still rendering for an earlier one
+            with self._lock:
+                self._request += 1
+                self._pending = None
             return
         with self._lock:
             self._request += 1

@@ -308,7 +308,11 @@ class OverworldScene(Scene):
         s = self.script
         if s is not None and s.resume() == DONE:
             self._script_done(s)
-        if self.map is not None:              # resume the field track after battle
+        # resume the field track after a battle or menu, unless the script
+        # we just resumed opened another scene (a battle starting straight
+        # after its dialog must keep its own music)
+        if self.map is not None and self.game.scenes \
+                and self.game.scenes[-1] is self:
             self.game.audio.play_music(self.map.props.get("music", "route"))
 
     def start_npc_walk(self, npc, dest: tuple) -> None:
