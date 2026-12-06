@@ -51,6 +51,8 @@ def walk(g, direction, tiles):
         if (g.state.map_id, g.state.tile) != before and not ow.moving:
             moved += 1
             if moved >= tiles:
+                while ow.fade_out is not None:   # let a warp's fade finish
+                    g.tick()
                 return
 
 

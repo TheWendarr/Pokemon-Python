@@ -168,7 +168,12 @@ FEATURES: set[str] = {
 
 # Numeric / string knobs: manifest["settings"][name]. The linter flags
 # unknown keys so typos can't silently disable a setting.
-SETTINGS: set[str] = {"encounter_chance", "daynight"}
+SETTINGS: set[str] = {
+    "encounter_chance", "daynight",
+    "audio_volume", "music_volume", "sfx_volume", "midi",   # pkmn/game/audio.py
+    "font",          # TTF/OTF path in the game folder; default: built-in pixel font
+    "text_speed",    # "slow" | "mid" | "fast" | "instant" (dialog reveal)
+}
 
 # ── helpers ──────────────────────────────────────────────────────────
 def compatible(region_version) -> bool:

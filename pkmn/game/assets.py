@@ -12,18 +12,32 @@ import pygame
 
 from . import sprites
 from .config import ASSET_DIR, BASE_TILE, SCALE, SPRITE_PX, TILE
+from .pixelfont import PixelFont
 
 
 class Assets:
-    def __init__(self, root: str = ASSET_DIR):
+    def __init__(self, root: str = ASSET_DIR, font: str | None = None):
         self.root = root
         self.player, self.player_h = self._char_sheet(
             os.path.join(root, "player.png"))
         self.npc, self.npc_h = self._char_sheet(os.path.join(root, "npc.png"))
         self._sheets: dict[str, tuple] = {}
-        self.font = pygame.font.Font(None, 14 * SCALE)
-        self.font_big = pygame.font.Font(None, 18 * SCALE)
+        self.font, self.font_big = self._load_fonts(root, font)
         self._battlers: dict[tuple, pygame.Surface] = {}
+
+    @staticmethod
+    def _load_fonts(root: str, font: str | None) -> tuple:
+        """(body, heading) fonts. Default: the built-in pixel font on the
+        art's pixel grid (SCALE) and one step larger. A game may name its
+        own TTF/OTF with settings.font; a bad path falls back quietly."""
+        if font:
+            path = os.path.join(root, font)
+            try:
+                return (pygame.font.Font(path, 14 * SCALE),
+                        pygame.font.Font(path, 18 * SCALE))
+            except (OSError, pygame.error, FileNotFoundError):
+                pass
+        return PixelFont(SCALE), PixelFont(SCALE + 1)
 
     @staticmethod
     def sheet_path(root: str, sprite: str) -> str:
@@ -119,7 +133,7 @@ class Assets:
         pygame.draw.circle(s, (255, 255, 255), (120, 80), 16)
         pygame.draw.circle(s, (20, 20, 30), (72, 84), 8)
         pygame.draw.circle(s, (20, 20, 30), (124, 84), 8)
-        letter = pygame.font.Font(None, 20 * SCALE).render(
+        letter = PixelFont(SCALE * 2).render(
             name[:1], True, (255, 255, 255))
         s.blit(letter, letter.get_rect(center=(96, 144)))
         return s

@@ -98,7 +98,8 @@ class Game:
         self.canvas = pygame.Surface((LOGICAL_W, LOGICAL_H))
         self.data = GameData(data_dir or self.manifest.get("data_dir")
                              or DATA_DIR)
-        self.assets = Assets(game_dir)
+        self.assets = Assets(game_dir,
+                             font=(self.manifest.get("settings") or {}).get("font"))
         self.save_path = save_path
         self._seed = seed
         loaded = load_game(self.data, save_path) if save_path else None

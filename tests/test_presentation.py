@@ -1,0 +1,160 @@
+"""Presentation polish: built-in pixel font, letter-by-letter text,
+warp fades, the battle intro wipe, and the new manifest settings."""
+import json
+import os
+import shutil
+
+os.environ["SDL_VIDEODRIVER"] = "dummy"
+os.environ["SDL_AUDIODRIVER"] = "dummy"
+
+import pytest
+
+pygame = pytest.importorskip("pygame")
+pytest.importorskip("pytmx")
+
+from pkmn.game.config import A                       # noqa: E402
+from pkmn.game.dialog import DialogScene, TextReveal  # noqa: E402
+from pkmn.game.pixelfont import PixelFont            # noqa: E402
+
+needs_data = pytest.mark.skipif(
+    not os.path.exists("game/data/species"),
+    reason="needs the generated full dataset")
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _display():
+    pygame.init()
+    pygame.display.set_mode((1, 1))
+    yield
+
+
+# ── pixel font ───────────────────────────────────────────────────────
+
+def test_pixel_font_metrics_scale_with_px():
+    f1, f4 = PixelFont(1), PixelFont(4)
+    assert f4.get_height() == 4 * f1.get_height()
+    assert f4.size("Hello")[0] == 4 * f1.size("Hello")[0]
+    assert f4.size("") == (0, f4.get_height())
+
+
+def test_pixel_font_renders_coloured_text():
+    surf = PixelFont(2).render("Hi!", True, (255, 0, 0))
+    assert surf.get_size() == PixelFont(2).size("Hi!")
+    colours = {tuple(surf.get_at((x, y)))
+               for x in range(surf.get_width())
+               for y in range(surf.get_height())}
+    assert (255, 0, 0, 255) in colours                 # glyph pixels
+    assert any(c[3] == 0 for c in colours)             # transparent gaps
+
+
+def test_pixel_font_falls_back_for_unknown_characters():
+    f = PixelFont(1)
+    assert f.size("é") != (0, f.get_height())          # has its own glyph
+    assert f.size("ü") == f.size("u")                  # accent dropped
+    assert f.size("中") == f.size("?")             # no glyph -> ?
+
+
+# ── text reveal ──────────────────────────────────────────────────────
+
+def test_text_reveal_advances_and_finishes():
+    r = TextReveal()
+    lines = ["Hello", "world"]
+    r.sync(lines)
+    assert r.visible() == ["", ""] and not r.done
+    r.tick(3)
+    assert r.visible() == ["Hel", ""]
+    r.tick(4)
+    assert r.visible() == ["Hello", "wo"]
+    r.finish()
+    assert r.done and r.visible() == lines
+    r.sync(["New page"])                               # restarts on change
+    assert not r.done and r.visible() == [""]
+
+
+@needs_data
+def test_dialog_first_press_completes_page_second_advances():
+    from pkmn.game.scene import Game
+    g = Game(headless=True, seed=1, mute=True)
+    closed = []
+    g.push(DialogScene(g, ["A fairly long first line of text.", "Second"],
+                       on_close=lambda: closed.append(True)))
+    dlg = g.top
+    g.tick()
+    assert not dlg.reveal.done
+    g.input.press(A); g.tick(); g.input.release(A)
+    assert dlg.reveal.done and dlg.idx == 0            # page shown, not skipped
+    g.input.press(A); g.tick(); g.input.release(A)
+    assert dlg.idx == 1                                # now advanced
+    pygame.quit()
+
+
+# ── warp fade and battle intro ───────────────────────────────────────
+
+@needs_data
+def test_warp_fades_out_then_loads_and_fades_in():
+    from pkmn.game.overworld import FADE_OUT, OverworldScene
+    from pkmn.game.scene import Game
+    g = Game(headless=True, seed=11, mute=True)       # game/assets region
+    g.push(OverworldScene(g))
+    ow = g.top
+    warp_tile, warp = next(iter(ow.map.warps.items()))
+    start_map = ow.map.id
+    g.state.tile = warp_tile
+    ow._on_arrive()
+    assert ow.fade_out is not None and ow.map.id == start_map
+    for _ in range(FADE_OUT):
+        g.tick()
+    assert ow.fade_out is None and ow.map.id == warp.to_map
+    assert ow.fade_in > 0                              # clearing back in
+    pygame.quit()
+
+
+@needs_data
+def test_battle_intro_holds_input_then_runs_timeline():
+    from pkmn.core.pokemon import PokemonState
+    from pkmn.game.battle_scene import INTRO_DUR, BattleScene
+    from pkmn.game.overworld import OverworldScene
+    from pkmn.game.scene import Game
+    g = Game(headless=True, seed=5, mute=True)
+    g.push(OverworldScene(g))
+    g.draw()
+    wild = PokemonState.generate(g.data, "patrat", 3, rng=g.state.rng)
+    g.push(BattleScene(g, [wild], wild=True))
+    bs = g.top
+    for _ in range(INTRO_DUR - 1):
+        g.input.press(A); g.tick(); g.input.release(A)
+        g.draw()
+    assert bs.intro_t == INTRO_DUR - 1 and bs.mode != "menu"
+    for _ in range(2000):                              # then it plays out
+        if bs.mode == "menu":
+            break
+        g.input.press(A); g.tick(); g.input.release(A)
+    assert bs.mode == "menu"
+    pygame.quit()
+
+
+# ── manifest settings ────────────────────────────────────────────────
+
+@needs_data
+def test_lint_accepts_documented_settings(tmp_path):
+    from pkmn.cli.lint import Lint
+    from pkmn.data.repository import GameData
+    game = tmp_path / "isle"
+    shutil.copytree("examples/isleton", game)
+    manifest = json.load(open(game / "game.json"))
+    manifest["settings"] = {"audio_volume": 0.5, "music_volume": 0.4,
+                            "sfx_volume": 0.9, "midi": False,
+                            "text_speed": "fast", "font": "missing.ttf"}
+    json.dump(manifest, open(game / "game.json", "w"))
+    lint = Lint(str(game), GameData("game/data"))
+    lint.run()
+    assert not [e for e in lint.errors if "setting" in e]
+
+
+@needs_data
+def test_bad_font_setting_falls_back_to_pixel_font():
+    from pkmn.game.assets import Assets
+    pygame.init()
+    pygame.display.set_mode((1, 1))                    # earlier tests quit
+    a = Assets("game/assets", font="nope/missing.ttf")
+    assert isinstance(a.font, PixelFont)

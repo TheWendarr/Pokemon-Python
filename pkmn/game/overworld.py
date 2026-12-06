@@ -26,6 +26,8 @@ ROD_METHOD = {"old-rod": "old_rod", "good-rod": "good_rod",
               "super-rod": "super_rod"}
 ROD_ORDER = ("super-rod", "good-rod", "old-rod")
 JUMP_H = int(TILE * 0.6)        # ledge-jump arc height in px
+FADE_OUT = 12                   # frames the screen darkens before a warp
+FADE_IN = 14                    # frames it takes to clear after a map load
 
 
 class Npc:
@@ -84,6 +86,8 @@ class OverworldScene(Scene):
         self.surfing = False                # riding water (Surf)
         self.jump = False                   # mid ledge-hop
         self._move_dist = TILE              # px for the current step (2x on a jump)
+        self.fade_out = None                # {'t', 'warp'}: fading before a warp
+        self.fade_in = 0                    # frames of fade-in left after a load
         self._booted = False                # first load_map defers entry events
         self._pending_entry = None          # (steps, event_key) to fire on boot
         self.load_map(game.state.map_id, game.state.tile)
@@ -108,6 +112,8 @@ class OverworldScene(Scene):
         self.screen_fx = None
         self.cutscene = None
         self.surfing = self.map.is_surf(*self.game.state.tile)
+        self.fade_out = None
+        self.fade_in = FADE_IN
         self.game.state.visited_maps.add(map_id)
         self.game.audio.play_music(self.map.props.get("music", "route"))
         self.game.battle_bg = self.map.props.get("battle_bg", "field")
@@ -306,6 +312,7 @@ class OverworldScene(Scene):
             tx, ty = tx + dx, ty + dy
             trainer_steps.append((tx, ty))
         self.cutscene = {"npc": trainer, "pause": 30}
+        self.game.audio.play_sfx("alert")
         trainer.path = trainer_steps
         self.game.state.facing = OPPOSITE[trainer.facing]
 
@@ -344,6 +351,8 @@ class OverworldScene(Scene):
         from .config import B
         self._running = B in inp.held
         st = self.game.state
+        if self.fade_out is not None:
+            return  # mid-warp: the screen is going dark
         if self.cutscene is not None or self.script is not None:
             return  # events own the player during cutscenes
         if self.moving:
@@ -427,6 +436,15 @@ class OverworldScene(Scene):
 
     # ── simulation ───────────────────────────────────────────────────
     def update(self) -> None:
+        if self.fade_in > 0:
+            self.fade_in -= 1
+        if self.fade_out is not None:               # screen going dark
+            self.fade_out["t"] += 1
+            if self.fade_out["t"] >= FADE_OUT:
+                warp = self.fade_out["warp"]
+                self.game.state.facing = warp.facing
+                self.load_map(warp.to_map, warp.to_tile)
+            return
         if self.game.pending_warp:                  # Escape Rope / item warp
             mid, tile, facing = self.game.pending_warp
             self.game.pending_warp = None
@@ -521,9 +539,9 @@ class OverworldScene(Scene):
             if r:
                 self._cross_to(r[0], (r[1], r[2]))   # st.tile now in-bounds
         warp = self.map.warps.get(st.tile)
-        if warp:
-            st.facing = warp.facing
-            self.load_map(warp.to_map, warp.to_tile)
+        if warp:                       # fade out, then load (see update)
+            self.fade_out = {"t": 0, "warp": warp}
+            self.game.audio.play_sfx("warp")
             return
         # Z-level transition (staircase tiles tagged z_up / z_down)
         target_z = (self.world.z_transition(self.map.id, st.tile[0], st.tile[1], st.z)
@@ -671,8 +689,9 @@ class OverworldScene(Scene):
             surf.blit(img, (nx - cam_x, ny - cam_y - yoff))
             if self.cutscene and self.cutscene["npc"] is npc \
                     and self.cutscene["pause"] > 0:
-                mark = self.game.assets.font_big.render("!", True, (200, 40, 40))
-                surf.blit(mark, (nx - cam_x + 6 * S, ny - cam_y - 12 * S))
+                self._draw_alert(surf, nx - cam_x + TILE // 2,
+                                 ny - cam_y - yoff - 2 * S,
+                                 30 - self.cutscene["pause"])
         pframes = self.game.assets.player[self.game.state.facing]
         pimg = pframes[self._frame_idx(self.walk_t, self.moving, len(pframes))]
         pyoff = self.game.assets.player_h - TILE
@@ -715,6 +734,43 @@ class OverworldScene(Scene):
         if self.map.props.get("dark_cave") and not self.game.state.can_flash:
             self._draw_dark_cave(surf, px - (cam_x if not self.map.is_seamless else cx),
                                  py - (cam_y if not self.map.is_seamless else cy))
+        self._draw_fade(surf)
+
+    def _draw_alert(self, surf, cx: int, bottom: int, t: int) -> None:
+        """'!' speech bubble over a trainer who has spotted the player.
+        It pops in over the first few frames (scale overshoot)."""
+        pop = min(1.0, t / 4) * (1.15 if 4 <= t < 7 else 1.0)
+        bw, bh = int(10 * S * pop), int(12 * S * pop)
+        if bw < 2 or bh < 2:
+            return
+        box = pygame.Rect(0, 0, bw, bh)
+        box.midbottom = (cx, bottom - 2 * S)
+        tail = [(cx - 2 * S, box.bottom - S), (cx + 2 * S, box.bottom - S),
+                (cx, box.bottom + 2 * S)]
+        outline = (40, 40, 52)
+        pygame.draw.polygon(surf, outline, [(x, y + S) for x, y in tail])
+        pygame.draw.rect(surf, outline, box.inflate(2 * S, 2 * S),
+                         border_radius=3 * S)
+        pygame.draw.rect(surf, (255, 255, 255), box, border_radius=3 * S)
+        pygame.draw.polygon(surf, (255, 255, 255), tail)
+        bar = pygame.Rect(0, 0, max(1, int(2 * S * pop)), int(6 * S * pop))
+        bar.midtop = (cx, box.top + int(2 * S * pop))
+        pygame.draw.rect(surf, (214, 48, 48), bar)
+        dot = pygame.Rect(0, 0, bar.width, bar.width)
+        dot.midbottom = (cx, box.bottom - int(2 * S * pop))
+        pygame.draw.rect(surf, (214, 48, 48), dot)
+
+    def _draw_fade(self, surf) -> None:
+        """Black wash: rising before a warp, falling after any map load."""
+        if self.fade_out is not None:
+            k = min(1.0, self.fade_out["t"] / FADE_OUT)
+        elif self.fade_in > 0:
+            k = self.fade_in / FADE_IN
+        else:
+            return
+        veil = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
+        veil.fill((0, 0, 0, int(255 * k)))
+        surf.blit(veil, (0, 0))
 
     def _draw_dark_cave(self, surf, player_sx: int, player_sy: int) -> None:
         """Render a pitch-black overlay with a small lit circle around the player."""

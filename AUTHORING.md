@@ -83,7 +83,9 @@ All optional. Most features default `true`; most settings have sensible defaults
   "music_volume":     0.6,
   "sfx_volume":       0.8,
   "midi":             false,
-  "daynight":         "auto"
+  "daynight":         "auto",
+  "text_speed":       "mid",
+  "font":             null
 }
 ```
 
@@ -91,6 +93,11 @@ All optional. Most features default `true`; most settings have sensible defaults
 `fly: true` adds the Fly / Town Map scene (requires `can_fly` flag and `fly_name` on maps).
 `daynight`: `"auto"` follows the system clock, `"off"` disables tinting, a phase name pins one phase.
 Override `daynight` at launch: `--time auto|off|morning|day|evening|night|<hour 0-23>`.
+`text_speed`: how fast dialog and battle text appear letter by letter —
+`"slow"`, `"mid"` (default), `"fast"`, or `"instant"`. Holding A or B speeds it up;
+the first press shows the whole page, the next advances.
+`font`: path (inside the game folder) to a `.ttf`/`.otf` to use instead of the
+built-in pixel font. A missing or unreadable file falls back to the pixel font.
 
 ---
 

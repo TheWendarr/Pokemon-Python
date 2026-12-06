@@ -142,9 +142,17 @@ class DialogScene(Scene):
             self.pages.extend(wrap_chunks(font, line, LOGICAL_W - 28 * S))
         self.idx = 0
         self.on_close = on_close
+        self.reveal = TextReveal()
+        self.rate = text_speed(game)
+        self._fast = False
 
     def handle(self, inp) -> None:
+        held = getattr(inp, "held", ())
+        self._fast = A in held or B in held       # hold to speed the reveal
         if A in inp.pressed or B in inp.pressed:
+            if not self.reveal.done:              # first press: show the page
+                self.reveal.finish()
+                return
             self.game.audio.play_sfx("menu_move")   # advance through text
             self.idx += 1
             if self.idx >= len(self.pages):
@@ -152,15 +160,89 @@ class DialogScene(Scene):
                 if self.on_close:
                     self.on_close()
 
+    def update(self) -> None:
+        if self.idx < len(self.pages):
+            self.reveal.sync(self.pages[self.idx])
+            self.reveal.tick(self.rate * (3 if self._fast else 1))
+
     def draw(self, surf) -> None:
         rect = pygame.Rect(4 * S, LOGICAL_H - 52 * S, LOGICAL_W - 8 * S, 48 * S)
         draw_box(surf, rect)
         font = self.game.assets.font
-        for i, line in enumerate(self.pages[self.idx]):
-            surf.blit(font.render(line, True, TEXT),
-                      (rect.x + 8 * S, rect.y + 7 * S + i * 14 * S))
-        surf.blit(font.render("v", True, BOX_BORDER),
-                  (rect.right - 14 * S, rect.bottom - 14 * S))
+        if self.idx >= len(self.pages):
+            return
+        self.reveal.sync(self.pages[self.idx])
+        for i, line in enumerate(self.reveal.visible()):
+            if line:
+                surf.blit(font.render(line, True, TEXT),
+                          (rect.x + 8 * S, rect.y + 7 * S + i * 14 * S))
+        if self.reveal.marker_on():
+            draw_more_marker(surf, rect, BOX_BORDER)
+
+
+# Characters revealed per frame (60 fps) for settings.text_speed.
+TEXT_SPEEDS = {"slow": 0.75, "mid": 1.5, "fast": 3.0, "instant": float("inf")}
+DEFAULT_TEXT_SPEED = "mid"
+
+
+def text_speed(game) -> float:
+    """Reveal rate for the manifest's text_speed setting (default mid)."""
+    return TEXT_SPEEDS.get(str(game.setting("text_speed", DEFAULT_TEXT_SPEED)),
+                           TEXT_SPEEDS[DEFAULT_TEXT_SPEED])
+
+
+class TextReveal:
+    """Letter-by-letter reveal of a page of lines.
+
+    `sync(lines)` restarts the reveal whenever a different page is shown
+    (compared by identity and content), `tick(rate)` advances it, and
+    `visible()` returns the lines cut to what has been revealed so far."""
+
+    def __init__(self):
+        self.lines: list = []
+        self._key = None
+        self.shown = 0.0
+        self.total = 0
+        self.blink = 0
+
+    def sync(self, lines) -> None:
+        key = (id(lines), tuple(lines or ()))
+        if key != self._key:
+            self._key = key
+            self.lines = list(lines or ())
+            self.total = sum(len(s) for s in self.lines)
+            self.shown = 0.0
+
+    def tick(self, rate: float) -> None:
+        self.blink += 1
+        if self.shown < self.total:
+            self.shown = min(float(self.total), self.shown + rate)
+
+    def finish(self) -> None:
+        self.shown = float(self.total)
+
+    @property
+    def done(self) -> bool:
+        return self.shown >= self.total
+
+    def visible(self) -> list:
+        left, out = int(self.shown), []
+        for line in self.lines:
+            out.append(line[:max(0, left)])
+            left -= len(line)
+        return out
+
+    def marker_on(self) -> bool:
+        """The 'more text' arrow blinks once the page is fully shown."""
+        return self.done and (self.blink // 20) % 2 == 0
+
+
+def draw_more_marker(surf, rect, color) -> None:
+    """Small downward triangle in the box's bottom-right corner."""
+    cx, cy = rect.right - 12 * S, rect.bottom - 10 * S
+    pygame.draw.polygon(surf, color, [(cx - 3 * S, cy - 2 * S),
+                                      (cx + 3 * S, cy - 2 * S),
+                                      (cx, cy + 2 * S)])
 
 
 def wrap_chunks(font, text, width, per_page: int = 2) -> list:

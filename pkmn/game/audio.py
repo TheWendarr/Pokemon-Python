@@ -209,6 +209,13 @@ def _sfx(name, rng):
         n = _n(0.10)
         return (0.55 * noise(0.10, rng) * envelope(n, release=0.06)
               + 0.45 * triangle(_freq("g3"), 0.10) * envelope(n, release=0.06))
+    if name == "warp":                # door / exit: soft falling sweep
+        return 0.7 * _slide(_freq("e5"), _freq("e4"), 0.20, "tri")
+    if name == "alert":               # trainer spots the player ("!")
+        return _seq(["e6", "r", "b6"], 0.05, "square", 0.25)
+    if name == "battle_start":        # rising zap under the intro wipe
+        return 0.6 * _slide(_freq("c4"), _freq("c7"), 0.35, "square", 0.25) \
+            + 0.4 * noise(0.35, rng) * envelope(_n(0.35), release=0.2)
     if name == "evo_done":
         return _seq(["c5", "e5", "g5", "c6", "e6", "g6", "c7"], 0.05, "tri")
     return np.zeros(_n(0.05))
@@ -217,7 +224,8 @@ def _sfx(name, rng):
 SFX_NAMES = ("menu_move", "menu_select", "menu_back", "confirm", "hit",
              "hit_super", "hit_weak", "faint", "ball_throw", "ball_shake",
              "ball_click", "ball_break", "heal", "level_up", "low_hp",
-             "run", "save", "bump", "ledge_jump", "evo_done")
+             "run", "save", "bump", "ledge_jump", "evo_done",
+             "warp", "alert", "battle_start")
 
 
 # ── music: chord/pattern helpers keep songs tiny to author ───────────

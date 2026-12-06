@@ -52,7 +52,8 @@ from .config import (A, B, DOWN, LEFT, LOGICAL_H, LOGICAL_W, RIGHT, SCALE as S,
                      SPRITE_PX, UP)
 from .dialog import (BOX_BORDER, PANEL_DARK, PANEL_MID, PANEL_SEL, TEXT,
                       TYPE_PALETTE, draw_box, draw_panel, draw_status_badge,
-                      draw_type_badge, wrap_chunks)
+                      TextReveal, draw_more_marker, draw_type_badge,
+                      text_speed, wrap_chunks)
 from .scene import Scene
 
 GREEN = (88, 200, 96)
@@ -60,6 +61,10 @@ YELLOW = (232, 200, 64)
 RED = (216, 72, 64)
 
 LUNGE_DUR = 14          # frames for an attack lunge (out + back)
+INTRO_FLASH = 14        # intro: overworld flashes white twice
+INTRO_CLOSE = 24        # intro: wipe closes over the overworld
+INTRO_OPEN = 18         # intro: wipe opens onto the battlefield
+INTRO_DUR = INTRO_FLASH + INTRO_CLOSE + INTRO_OPEN
 LUNGE_AMP = 9 * S       # pixels of lunge travel
 FAINT_DUR = 26          # frames for a fainting sprite to sink + fade
 FLASH_DUR = 15          # frames a struck sprite blinks
@@ -87,6 +92,10 @@ class BattleScene(Scene):
         st = game.state
         self.wild = wild
         self.format = format
+        # Intro transition over a snapshot of the screen we came from.
+        self._snapshot = game.canvas.copy()
+        self.intro_t = 0
+        game.audio.play_sfx("battle_start")
         self.doubles = format == "double"
         self.backdrop = backdrop or getattr(game, "battle_bg", "field")
         self.eng = BattleEngine(game.data, st.party, foe_party,
@@ -112,6 +121,8 @@ class BattleScene(Scene):
         self.cur: dict | None = None     # step currently playing
         self.message: list = []          # text lines shown in the box
         self.text_hold = 0               # frames a text step lingers
+        self.reveal = TextReveal()       # letter-by-letter message text
+        self.text_rate = text_speed(game)
         self.anim: dict | None = None    # active lunge / faint animation
         self.flash = {P1: 0, P2: 0}      # hit-blink frames remaining
         self.faint = {P1: 0.0, P2: 0.0}  # sink progress 0..1
@@ -378,6 +389,8 @@ class BattleScene(Scene):
 
     # ── input ────────────────────────────────────────────────────────
     def handle(self, inp) -> None:
+        if self.intro_t < INTRO_DUR:
+            return                               # input waits for the intro
         held = getattr(inp, "held", ())
         self._ff = (A in held) or (B in held)    # hold A/B: fast-forward text
         m = self.mode
@@ -616,6 +629,9 @@ class BattleScene(Scene):
     def _skip_step(self) -> None:
         k = self.cur["kind"]
         if k == "text":
+            if not self.reveal.done:         # first press: finish the line
+                self.reveal.finish()
+                return
             self.text_hold = 0
             if self.anim and self.anim["type"] == "lunge":
                 self.anim = None
@@ -710,8 +726,15 @@ class BattleScene(Scene):
 
     # ── frame update: drive the timeline ─────────────────────────────
     def update(self) -> None:
+        if self.intro_t < INTRO_DUR:
+            self.intro_t += 1                    # timeline starts after it
+            return
         if self.doubles:
             return   # the doubles flow drives the engine synchronously
+        if self.mode in ("anim", "done"):
+            self.reveal.sync(self.message or ["..."])
+            self.reveal.tick(self.text_rate
+                             * (4 if getattr(self, "_ff", False) else 1))
         for s in (P1, P2):
             if self.flash[s] > 0:
                 self.flash[s] -= 1
@@ -748,6 +771,8 @@ class BattleScene(Scene):
     def _step_done(self) -> bool:
         k = self.cur["kind"]
         if k == "text":
+            if not self.reveal.done:
+                return False
             if self.text_hold > 0:
                 self.text_hold -= 4 if getattr(self, "_ff", False) else 1
             return self.text_hold <= 0 and self.anim is None
@@ -850,6 +875,46 @@ class BattleScene(Scene):
             surf.blit(dov, (0, 0))
 
     def draw(self, surf) -> None:
+        t = self.intro_t
+        if t < INTRO_FLASH + INTRO_CLOSE:        # flash, then wipe closes
+            surf.blit(self._snapshot, (0, 0))
+            if t < INTRO_FLASH:
+                if (t // 4) % 2 == 0:
+                    wash = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
+                    wash.fill((255, 255, 255, 170))
+                    surf.blit(wash, (0, 0))
+            else:
+                self._draw_wipe(surf, (t - INTRO_FLASH) / INTRO_CLOSE)
+            return
+        self._draw_battle(surf)
+        if t < INTRO_DUR:                         # wipe opens on the battle
+            self._draw_wipe(surf, 1 - (t - INTRO_FLASH - INTRO_CLOSE) / INTRO_OPEN)
+
+    def _draw_wipe(self, surf, k: float) -> None:
+        """Cover fraction k (0..1) of the screen in black. Wild battles use
+        interleaved shutters sliding in from both sides; trainer battles
+        close an iris onto the centre."""
+        k = max(0.0, min(1.0, k))
+        if k <= 0:
+            return
+        w, h = surf.get_size()
+        if self.wild:
+            bands = 8
+            bh = -(-h // bands)
+            for i in range(bands):
+                bw = int(w * k)
+                x = 0 if i % 2 == 0 else w - bw
+                pygame.draw.rect(surf, (0, 0, 0), (x, i * bh, bw, bh))
+        else:
+            r_max = int(math.hypot(w, h) / 2) + 1
+            veil = pygame.Surface((w, h), pygame.SRCALPHA)
+            veil.fill((0, 0, 0, 255))
+            r = int(r_max * (1 - k))
+            if r > 0:
+                pygame.draw.circle(veil, (0, 0, 0, 0), (w // 2, h // 2), r)
+            surf.blit(veil, (0, 0))
+
+    def _draw_battle(self, surf) -> None:
         if self.doubles:
             self._draw_doubles(surf)
             return
@@ -886,15 +951,15 @@ class BattleScene(Scene):
 
     def _draw_msg(self, surf, rect) -> None:
         font = self.game.assets.font
-        lines = self.message or ["..."]
-        for i, line in enumerate(lines):
-            surf.blit(font.render(line, True, (255, 255, 255)),
-                      (rect.x + 8 * S, rect.y + 7 * S + i * 14 * S))
+        self.reveal.sync(self.message or ["..."])
+        for i, line in enumerate(self.reveal.visible()):
+            if line:
+                surf.blit(font.render(line, True, (255, 255, 255)),
+                          (rect.x + 8 * S, rect.y + 7 * S + i * 14 * S))
         waiting = self.mode == "done" or (self.cur is not None
                                           and self.cur["kind"] == "text")
-        if waiting:
-            surf.blit(font.render("v", True, (180, 210, 255)),
-                      (rect.right - 14 * S, rect.bottom - 14 * S))
+        if waiting and self.reveal.marker_on():
+            draw_more_marker(surf, rect, (180, 210, 255))
 
     def _draw_grid(self, surf, rect, labels, *, columns: int) -> None:
         """Generic text grid (used for party and bag mode)."""
