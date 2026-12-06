@@ -113,7 +113,8 @@ built-in pixel font. A missing or unreadable file falls back to the pixel font.
 | `music` | track name for this map |
 | `battle_bg` | battle backdrop: `"field"` (default), `"forest"`, `"cave"`, `"water"`, `"sand"`, `"snow"`, `"mountain"`, `"indoor"` |
 | `border` | GID of the tile filling unconnected edges on a seamless map |
-| `heal_point` | JSON `{"map": "id", "tile": [x, y]}` — whiteout respawn for this map |
+| `heal_point` | JSON `{"map": "id", "tile": [x, y]}` — whiteout respawn for this map (beats the manifest's `whiteout`) |
+| `cave_encounters` | `true` — every step (not just grass) rolls the map's `cave` table |
 | `escape_point` | JSON `{"map": "id", "tile": [x, y]}` — Escape Rope destination |
 | `dark_cave` | `true` — pitch-black overlay with lit radius; `can_flash` lifts it and halves encounter rate |
 | `fly_name` | Display name in the Fly / Town Map scene. Only maps with this appear as Fly destinations. |
@@ -132,6 +133,7 @@ A tile with no flags is plain walkable ground.
 | `cuttable` | Cleared by Cut (`can_cut`), then walkable for the session |
 | `rock_smash` | Cleared by Rock Smash (`can_rock_smash`), then walkable |
 | `waterfall` | Surf tile that blocks upward movement without `can_waterfall` |
+| `counter` | Solid; pressing A at it talks to the NPC standing on the far side (nurses, clerks) |
 | `headbutt_tree` | Rolls the map's `headbutt` encounter table when A is pressed with `can_headbutt` |
 | `ledge_down / _up / _left / _right` | One-way ledge: hop two tiles in that direction; blocked from any other side |
 | `block_down / _up / _left / _right` | Directional partial passability: blocks only the edge on that side |
@@ -164,13 +166,18 @@ Ledges need no capability — they are pure tile behavior.
 |--------|---------------------|
 | `spawn` | — (default player start position) |
 | `warp` | `to_map`, `to_x`, `to_y`, `facing` |
-| `npc` | `display`, `facing`; one of `dialog` (`"line\|next page"`) or `script`; optional: `heal`, `visible_unless`, `sprite` |
+| `npc` | `display`, `facing`; one of `dialog` (`"line\|next page"`) or `script`; optional: `heal`, `visible_if`, `visible_unless`, `sprite` |
 | `sign` | `dialog` or `script` |
 | `trigger` | `script`, optional: `unless_flag`, `when` (`"step"` or `"enter"`), `time` (phase list e.g. `"night,evening"`) |
-| `trainer` | `display`, `facing`, `sight`, `party` (`"krabby:7\|wingull:7@oran-berry"`), `prize`, `flag`, optional: `before`, `after`, `sprite` |
+| `trainer` | `display`, `facing`, `sight`, `party` (`"krabby:7\|wingull:7@oran-berry"`), `prize`, `flag`, optional: `before`, `after`, `sprite`, `visible_if`, `visible_unless` |
 
 Trainers spot the player along their facing within `sight` tiles, walk over, and battle.
-`flag` is set on defeat to gate rematches.
+`flag` is set on defeat to gate rematches. A trainer's `party` may also be
+a JSON list (see *Rich trainer parties*).
+
+`visible_if` / `visible_unless` name a flag: the object only appears while
+that flag is set / unset. Visibility is decided when the map loads, so a
+script that changes it should `hide_npc` (or warp) to update the current view.
 
 `sprite` (npc and trainer) names a character sheet in the game folder —
 `"npc-nurse"` loads `npc-nurse.png` (sub-folders allowed, `.png` assumed).
@@ -202,7 +209,8 @@ Scripts are command lists run by a compiled VM. All state persists in saves.
 `say`, `choice {prompt, options: [{label, then}]}`, `shop {items, prices?}`, `pc`, `wait`
 
 **State mutation**
-`heal`, `give_item {item, qty}`, `give_money`, `take_money`, `give_pokemon {species, level, moves?, item?}`,
+`heal`, `give_item {item, qty}`, `give_money`, `take_money`,
+`give_pokemon {species, level, moves?, item?, nature?, ability?, ivs?, evs?, gender?, shiny?, nickname?}`,
 `set_flag`, `clear_flag`, `give_badge`, `set_var`, `add_var`, `set_self_switch`, `clear_self_switch`
 
 **Control flow**
@@ -211,9 +219,19 @@ Scripts are command lists run by a compiled VM. All state persists in saves.
 
 **World / NPC**
 `warp {map, x, y, facing}`, `move_npc {name, to}`, `face_npc {name, facing}`, `hide_npc`,
-`move_route`, `screen`, `battle {trainer, party, prize, flag}`
+`move_route`, `screen {kind, color, frames, alpha}`, `battle {trainer, party, prize, flag, format?}`
 
-Steps after a `battle` command run only on victory.
+**Player**
+`set_player {name?, sprite?}` — renames the player and swaps the walking
+sheet (`"hero-wren"` loads `hero-wren.png`; a missing sheet falls back to
+`player.png`). Both are saved. Any dialog text may use `{player}`.
+
+Steps after a `battle` command run only on victory. `format: "double"`
+starts a double battle (the player needs two able Pokémon).
+
+`screen` kinds: `flash` starts at full colour and fades out (lightning, a
+bell), `fade` dims to the colour and back (time passing), `tint` holds it
+for the duration. The script waits `frames` frames (default 12).
 
 ---
 
@@ -328,6 +346,9 @@ The `party` field accepts a compact string or a full per-Pokémon list:
 ```
 
 Compact: `"krabby:7|wingull:7@oran-berry"` — `species:level@held-item`, `|` separates slots.
+
+A `trainer` map object's `party` property may hold the same list as a JSON
+string; `nickname` is honoured in both places.
 
 ---
 

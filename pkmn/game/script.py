@@ -31,6 +31,8 @@ commands without forking the engine; fn(runner, payload) -> None|WAIT|DONE.
 """
 from __future__ import annotations
 
+import json
+
 import operator
 
 from ..core.pokemon import PokemonState
@@ -198,6 +200,8 @@ def parse_party(spec, data, rng) -> list:
       "moves", "item", "gender"}, ...] for full per-mon control (EVs/IVs/
       nature/ability/moveset/held item), the Tier-3 trainer spec.
     """
+    if isinstance(spec, str) and spec.lstrip().startswith("["):
+        spec = json.loads(spec)          # a rich party written on a map object
     if isinstance(spec, list):
         out = []
         for m in spec:
@@ -208,6 +212,8 @@ def parse_party(spec, data, rng) -> list:
                 gender=m.get("gender"), shiny=m.get("shiny"), rng=rng)
             if m.get("item"):
                 mon.held_item = m["item"]
+            if m.get("nickname"):
+                mon.nickname = m["nickname"]
             out.append(mon)
         return out
     out = []
@@ -338,7 +344,8 @@ class ScriptRunner:
                        if getattr(self.ow, "map", None) is not None else None)
             self.game.push(BattleScene(self.game, party, wild=False,
                                        trainer_name=b.get("trainer"),
-                                       weather=weather))
+                                       weather=weather,
+                                       format=b.get("format", "single")))
             return WAIT
         if key == "shop":
             if self.parallel:
@@ -392,10 +399,20 @@ class ScriptRunner:
             g = step["give_pokemon"]
             mon = PokemonState.generate(
                 st.data, g["species"], int(g.get("level", 5)),
-                rng=st.rng, moves=g.get("moves"))
+                rng=st.rng, moves=g.get("moves"), nature=g.get("nature"),
+                ability=g.get("ability"), ivs=g.get("ivs"), evs=g.get("evs"),
+                gender=g.get("gender"), shiny=g.get("shiny"))
             if g.get("item"):
                 mon.held_item = g["item"]
+            if g.get("nickname"):
+                mon.nickname = g["nickname"]
             (st.party if len(st.party) < 6 else st.pc).append(mon)
+            st.register_caught(mon.species_id)
+        elif key == "set_player":
+            p = step["set_player"]
+            st.player_name = p.get("name", st.player_name)
+            st.player_sprite = p.get("sprite", st.player_sprite)
+            self.game.assets.use_player(st.player_sprite)
         elif key == "screen":
             return self._screen(step["screen"])
         elif key in _COMMANDS:                        # extension command
@@ -405,8 +422,8 @@ class ScriptRunner:
         return None
 
     def _screen(self, spec):
-        """Minimal screen effect: a brief tint/flash overlay then continue.
-        (Full tint/shake/picture pipeline is a documented follow-up.)"""
+        """Screen overlay for `frames` frames: kind flash | fade | tint,
+        with color [r, g, b] and peak alpha (drawn by the overworld)."""
         if self.parallel:
             return None
         self.ow.screen_fx = dict(spec)

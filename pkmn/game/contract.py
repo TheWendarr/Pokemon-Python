@@ -55,6 +55,7 @@ TILE_FLAGS: set[str] = {
     "rock_smash",      # boulder removed by Rock Smash (needs can_rock_smash); then walkable
     "waterfall",       # surf tile that blocks upward movement without can_waterfall
     "headbutt_tree",   # tree that rolls a headbutt encounter when bumped (A)
+    "counter",         # A at it talks to the NPC standing behind it
     "z_up",            # integer: absolute Z level the player moves TO (top end of staircase)
     "z_down",          # integer: absolute Z level the player moves TO (bottom end of staircase)
     *LEDGE_FLAGS.values(),   # one-way ledges: jumped over in that direction
@@ -103,6 +104,7 @@ MAP_PROPS: set[str] = (
      "escape_point",    # JSON {map, tile}: Escape Rope destination for this map
      "dark_cave",       # bool: cave is pitch-black without Flash
      "fly_name",        # display name shown in the Town Map / Fly list
+     "cave_encounters",  # bool: every step rolls the map's `cave` table
      }
     | {f"connect_{d}" for d in DIRECTIONS}
     | {f"offset_{d}" for d in DIRECTIONS}
@@ -126,9 +128,9 @@ OPPOSITE: dict[str, str] = {"north": "south", "south": "north",
 OBJECT_TYPES: dict[str, set[str]] = {
     "warp":    {"to_map", "to_x", "to_y", "facing"},
     "npc":     {"display", "facing", "dialog", "heal", "script",
-                "visible_unless", "sprite"},
+                "visible_unless", "visible_if", "sprite"},
     "trainer": {"display", "facing", "sight", "party", "prize", "flag",
-                "before", "after", "sprite"},
+                "before", "after", "sprite", "visible_if", "visible_unless"},
     "trigger": {"script", "unless_flag", "when", "time"},
     "sign":    {"dialog", "script"},
     "spawn":   set(),
@@ -153,6 +155,8 @@ SCRIPT_COMMANDS: set[str] = {
     "while", "label", "goto",
     # world / npcs
     "warp", "move_npc", "move_route", "face_npc", "hide_npc", "screen",
+    # player
+    "set_player",
 }
 
 # ── manifest features / settings ─────────────────────────────────────

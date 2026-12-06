@@ -32,6 +32,7 @@ class NpcSpawn:
     script: str = ""               # id in scripts.json (preferred)
     visible_unless: str = ""       # hide NPC when this flag is set
     sprite: str = ""               # character sheet file; "" -> npc.png
+    visible_if: str = ""           # show NPC only while this flag is set
 
 
 @dataclass
@@ -46,6 +47,8 @@ class TrainerSpawn:
     before: list
     after: list
     sprite: str = ""               # character sheet file; "" -> npc.png
+    visible_if: str = ""           # stand here only while this flag is set
+    visible_unless: str = ""       # ...and not once this flag is set
 
 
 @dataclass
@@ -124,7 +127,7 @@ class TileMap:
                     [s for s in p.get("dialog", "...").split("|")],
                     bool(p.get("heal", False)),
                     p.get("script", ""), p.get("visible_unless", ""),
-                    p.get("sprite", "")))
+                    p.get("sprite", ""), p.get("visible_if", "")))
             elif obj.name == "trainer":
                 self.trainers.append(TrainerSpawn(
                     t, p.get("display", "Trainer"), p.get("facing", "down"),
@@ -132,7 +135,8 @@ class TileMap:
                     int(p.get("prize", 100)), p.get("flag", f"beat_{t[0]}_{t[1]}"),
                     p.get("before", "...").split("|"),
                     p.get("after", "...").split("|"),
-                    p.get("sprite", "")))
+                    p.get("sprite", ""), p.get("visible_if", ""),
+                    p.get("visible_unless", "")))
             elif obj.name == "trigger":
                 self.triggers.append(TriggerSpawn(
                     t, p.get("script", ""), p.get("unless_flag", ""),

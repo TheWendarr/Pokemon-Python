@@ -31,6 +31,8 @@ class GameState:
     repel_steps: int = 0                      # remaining steps of repel
     badges: set = field(default_factory=set)  # earned badge ids (strings)
     visited_maps: set = field(default_factory=set)  # map ids seen (for Fly)
+    player_name: str = ""     # chosen with set_player; fills {player} in text
+    player_sprite: str = ""   # character sheet; "" -> the game's player.png
 
     @classmethod
     def new_game(cls, data: GameData, *, manifest: dict | None = None,
@@ -129,7 +131,9 @@ class GameState:
                 "regiondex": list(self.regiondex),
                 "repel_steps": self.repel_steps,
                 "badges": sorted(self.badges),
-                "visited_maps": sorted(self.visited_maps)}
+                "visited_maps": sorted(self.visited_maps),
+                "player_name": self.player_name,
+                "player_sprite": self.player_sprite}
 
     @classmethod
     def from_dict(cls, data: GameData, d: dict,
@@ -152,4 +156,6 @@ class GameState:
         st.repel_steps = int(d.get("repel_steps", 0))
         st.badges = set(d.get("badges", []))
         st.visited_maps = set(d.get("visited_maps", []))
+        st.player_name = d.get("player_name", "")
+        st.player_sprite = d.get("player_sprite", "")
         return st

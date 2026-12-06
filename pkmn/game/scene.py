@@ -7,6 +7,7 @@ only feeds it, which keeps the whole client headless-testable.
 """
 from __future__ import annotations
 
+import json
 import os
 
 import pygame
@@ -149,9 +150,23 @@ class Game:
     def whiteout_location(self):
         """Where the player reappears after whiting out: the manifest's
         'whiteout' location, else the start location. Tile None -> spawn."""
-        w = self.manifest.get("whiteout") or self.manifest.get("start", {})
+        w = self._map_heal_point() or self.manifest.get("whiteout") \
+            or self.manifest.get("start", {})
         tile = tuple(w["tile"]) if w.get("tile") else None
         return w.get("map") or self.state.map_id, tile, w.get("facing", "down")
+
+    def _map_heal_point(self):
+        """The current map's `heal_point` property (JSON {map, tile}), so
+        each area can send a beaten player to its nearest clinic."""
+        for sc in self.scenes:
+            tm = getattr(sc, "map", None)
+            hp = tm.props.get("heal_point") if tm is not None else None
+            if hp:
+                try:
+                    return json.loads(hp) if isinstance(hp, str) else dict(hp)
+                except (ValueError, TypeError):
+                    return None
+        return None
 
     @staticmethod
     def _load_manifest(game_dir: str) -> dict:

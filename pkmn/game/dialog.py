@@ -141,6 +141,15 @@ def wrap_text(font, text, width) -> list:
     return lines or [""]
 
 
+def fill_text(game, text: str) -> str:
+    """Substitute {player} with the chosen player name (set_player)."""
+    if "{" not in text:
+        return text
+    st = getattr(game, "state", None)
+    name = (getattr(st, "player_name", "") or "you") if st else "you"
+    return text.replace("{player}", name)
+
+
 class DialogScene(Scene):
     """Modal message box. A advances; closes after the last page."""
     translucent = True
@@ -149,6 +158,7 @@ class DialogScene(Scene):
         super().__init__(game)
         self.pages: list = []
         font = game.assets.font
+        lines = [fill_text(game, line) for line in lines]
         for line in lines:
             self.pages.extend(wrap_chunks(font, line, LOGICAL_W - 28 * S))
         self.idx = 0

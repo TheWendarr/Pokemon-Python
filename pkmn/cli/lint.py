@@ -68,6 +68,12 @@ class Lint:
             self.err(where, f"bad level {level} for {sid}")
 
     def check_party_spec(self, where, spec):
+        if isinstance(spec, str) and spec.lstrip().startswith("["):
+            try:                                  # rich party on a map object
+                spec = json.loads(spec)
+            except ValueError as e:
+                self.err(where, f"party is not valid JSON ({e})")
+                return
         if isinstance(spec, list):                # rich per-mon party
             for m in spec:
                 self.check_species(where, m.get("species", "?"),

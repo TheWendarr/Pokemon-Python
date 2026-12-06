@@ -20,6 +20,8 @@ class Assets:
         self.root = root
         self.player, self.player_h = self._char_sheet(
             os.path.join(root, "player.png"))
+        self._default_player = (self.player, self.player_h)
+        self.player_sprite = ""
         self.npc, self.npc_h = self._char_sheet(os.path.join(root, "npc.png"))
         self._sheets: dict[str, tuple] = {}
         self.font, self.font_big = self._load_fonts(root, font)
@@ -49,6 +51,21 @@ class Assets:
         sub-folders; a missing extension defaults to .png."""
         name = sprite if os.path.splitext(sprite)[1] else sprite + ".png"
         return os.path.join(root, name)
+
+    def use_player(self, sprite: str = "") -> None:
+        """Draw the player with a named sheet from the game folder ("" or
+        a missing file -> the game's player.png)."""
+        if sprite == self.player_sprite:
+            return
+        self.player_sprite = sprite
+        if not sprite:
+            self.player, self.player_h = self._default_player
+            return
+        try:
+            self.player, self.player_h = self._char_sheet(
+                self.sheet_path(self.root, sprite))
+        except (pygame.error, FileNotFoundError):
+            self.player, self.player_h = self._default_player
 
     def character(self, sprite: str = "") -> tuple:
         """(frames by facing, frame height) for a named NPC sheet.

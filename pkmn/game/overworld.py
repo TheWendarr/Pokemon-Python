@@ -30,6 +30,14 @@ FADE_OUT = 12                   # frames the screen darkens before a warp
 FADE_IN = 14                    # frames it takes to clear after a map load
 
 
+def visible(spawn, flags) -> bool:
+    """Whether a map object stands on the map given the current flags:
+    `visible_if` must be set (when given) and `visible_unless` must not."""
+    vi = getattr(spawn, "visible_if", "")
+    vu = getattr(spawn, "visible_unless", "")
+    return (not vi or vi in flags) and not (vu and vu in flags)
+
+
 class Npc:
     def __init__(self, spawn):
         self.tile = spawn.tile
@@ -83,6 +91,7 @@ class OverworldScene(Scene):
         self.script: ScriptRunner | None = None
         self.cutscene: dict | None = None   # {'npc', 'pause', 'then'}
         self.world = World(game.game_dir)   # caches maps; stitches neighbours
+        game.assets.use_player(game.state.player_sprite)
         self.surfing = False                # riding water (Surf)
         self.jump = False                   # mid ledge-hop
         self._move_dist = TILE              # px for the current step (2x on a jump)
@@ -99,9 +108,8 @@ class OverworldScene(Scene):
         self.map = self.world.get(map_id)
         self.game.state.map_id = map_id
         self.game.state.tile = tuple(tile if tile is not None else self.map.spawn)
-        self.npcs = [Npc(s) for s in self.map.npcs
-                     if not (s.visible_unless and s.visible_unless in flags)]
-        self.npcs += [Trainer(s) for s in self.map.trainers]
+        self.npcs = [Npc(s) for s in self.map.npcs if visible(s, flags)]
+        self.npcs += [Trainer(s) for s in self.map.trainers if visible(s, flags)]
         self.moving = False
         self.move_px = 0
         self.jump = False
@@ -208,6 +216,15 @@ class OverworldScene(Scene):
             return bool(r) and r[0].is_headbutt_tree(r[1], r[2], z)
         return self.map.is_headbutt_tree(x, y, z)
 
+    def _is_counter(self, x, y) -> bool:
+        """A `counter` tile: pressing A at it talks to whoever stands
+        behind it (shopkeepers, nurses)."""
+        z = self.game.state.z
+        if self.map.is_seamless:
+            r = self.world.resolve(self.map.id, x, y)
+            return bool(r) and bool(r[0]._merged(r[1], r[2], z).get("counter"))
+        return bool(self.map._merged(x, y, z).get("counter"))
+
     def _walkable(self, x, y) -> bool:
         if self._occupied(x, y):
             return False
@@ -234,9 +251,8 @@ class OverworldScene(Scene):
         self.map = tm
         st.map_id = tm.id
         st.tile = tuple(tile)
-        self.npcs = [Npc(s) for s in tm.npcs
-                     if not (s.visible_unless and s.visible_unless in flags)]
-        self.npcs += [Trainer(s) for s in tm.trainers]
+        self.npcs = [Npc(s) for s in tm.npcs if visible(s, flags)]
+        self.npcs += [Trainer(s) for s in tm.trainers if visible(s, flags)]
         self.surfing = tm.is_surf(*tile)
 
     # ── scripts & cutscenes ──────────────────────────────────────────
@@ -261,7 +277,13 @@ class OverworldScene(Scene):
                 self.parallel.remove(runner)
             return
         self.script = runner
-        if self.script.advance() == DONE:
+        if runner.advance() == DONE:
+            self._script_done(runner)
+
+    def _script_done(self, runner) -> None:
+        """Forget a finished script, unless it warped and the new map
+        already started its own entry event in its place."""
+        if self.script is runner:
             self.script = None
 
     def start_npc_route(self, npc, route) -> None:
@@ -282,9 +304,9 @@ class OverworldScene(Scene):
         if self.map is not None and self.map.id != st.map_id:
             self.load_map(st.map_id, st.tile)   # whiteout teleported us
             return
-        if self.script is not None:
-            if self.script.resume() == DONE:
-                self.script = None
+        s = self.script
+        if s is not None and s.resume() == DONE:
+            self._script_done(s)
         if self.map is not None:              # resume the field track after battle
             self.game.audio.play_music(self.map.props.get("music", "route"))
 
@@ -393,6 +415,10 @@ class OverworldScene(Scene):
         st = self.game.state
         dx, dy = DIRS[st.facing]
         front = (st.tile[0] + dx, st.tile[1] + dy)
+        if self._is_counter(*front):                # talk across a counter
+            beyond = (front[0] + dx, front[1] + dy)
+            if any(n.tile == beyond and not n.hidden for n in self.npcs):
+                front = beyond
         for npc in self.npcs:
             if npc.tile != front or npc.hidden:
                 continue
@@ -503,7 +529,7 @@ class OverworldScene(Scene):
             if s.wait_frames == 0:
                 self.screen_fx = None
                 if s.resume() == DONE:
-                    self.script = None
+                    self._script_done(s)
         for r in list(self.parallel):
             if r.wait_frames > 0:
                 r.wait_frames -= 1
@@ -525,10 +551,10 @@ class OverworldScene(Scene):
                 npc.move_px = 0
                 if not npc.path:
                     npc.walk_t = 0.0
-                if not npc.path and self.cutscene is None \
-                        and self.script is not None:
-                    if self.script.resume() == DONE:  # move_npc finished
-                        self.script = None
+                s = self.script
+                if not npc.path and self.cutscene is None and s is not None:
+                    if s.resume() == DONE:            # move_npc finished
+                        self._script_done(s)
 
     def _on_arrive(self) -> None:
         st = self.game.state
@@ -563,6 +589,7 @@ class OverworldScene(Scene):
         if self.game.feature("encounters") and st.first_able() and not repel:
             method = ("land" if self.map.is_grass(*st.tile)
                       else "surf" if self.surfing and self._is_surf(*st.tile)
+                      else "cave" if self.map.props.get("cave_encounters")
                       else None)
             if method:
                 chance = int(self.map.props.get(
@@ -732,7 +759,31 @@ class OverworldScene(Scene):
         if self.map.props.get("dark_cave") and not self.game.state.can_flash:
             self._draw_dark_cave(surf, px - (cam_x if not self.map.is_seamless else cx),
                                  py - (cam_y if not self.map.is_seamless else cy))
+        self._draw_screen_fx(surf)
         self._draw_fade(surf)
+
+    def _draw_screen_fx(self, surf) -> None:
+        """The `screen` script command's overlay. kind "flash" starts at
+        full colour and fades out (lightning, a bell striking), "fade"
+        dims to the colour and back (time passing), "tint" holds it."""
+        fx = self.screen_fx
+        if not fx:
+            return
+        total = max(1, int(fx.get("frames", 12)))
+        t = fx["_t"] = fx.get("_t", 0) + 1
+        k = min(1.0, t / total)
+        kind = fx.get("kind", "flash")
+        peak = int(fx.get("alpha", 255))
+        if kind == "fade":
+            a = peak * (1 - abs(2 * k - 1))
+        elif kind == "tint":
+            a = peak
+        else:
+            a = peak * (1 - k)
+        color = tuple(fx.get("color", (255, 255, 255)))[:3]
+        overlay = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
+        overlay.fill((*color, max(0, min(255, int(a)))))
+        surf.blit(overlay, (0, 0))
 
     def _draw_alert(self, surf, cx: int, bottom: int, t: int) -> None:
         """'!' speech bubble over a trainer who has spotted the player.
