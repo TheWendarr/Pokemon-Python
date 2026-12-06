@@ -35,6 +35,13 @@ All user-visible changes are documented here.
 - Five more NPC sheets (ranger, fisher, bug catcher, lass, backpacker), so every person in triad has a role-specific look.
 - The generator now writes the region's sprite tags, `engine_version` and the shoreline's `battle_bg`, so rerunning it no longer drops hand edits.
 
+### Battle presentation
+- **Painted battle backdrops.** Each biome (`field`, `forest`, `cave`, `water`, `sand`, `snow`, `mountain`, `indoor`) now has a pixel-art scene with a stepped sky, clouds, a horizon layer and banded ground, instead of two flat colour bands. Weather still recolours the sky. Games can supply `battle/<biome>.png`.
+- **Battler platforms.** Both creatures stand on oval platforms (foam rings on water).
+- **Battlers at full pixel size.** Sprites are cropped to their visible pixels and shown at the canvas's 4× pixel scale, matching the DS. Before, they filled about a sixth of their frame and looked tiny, and the player's creature sat half-hidden behind the panel.
+- **Move effects.** After the lunge, a short animation in the move type's colour plays: slashes and an impact burst for physical moves, a projectile with a trail for special moves, and rising sparkles for status moves. `MOVE_USED` events now carry `move_id`, `type`, `category` and `self`.
+- The summary screen, Pokédex and evolution scene use the same cropped, pixel-scaled sprites, so creatures there are larger and crisp.
+
 ### Packaging and docs
 - `pkmn-lint` no longer rejects the documented `audio_volume`, `music_volume`, `sfx_volume` and `midi` settings.
 - New `pkmn-audio` command (list, export MIDI, render WAV) — previously documented only as `python -m pkmn.cli.audio`.

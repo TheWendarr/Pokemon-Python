@@ -377,7 +377,10 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
         drive_type = passives.techno_blast_type(user)
         if drive_type:
             move = _dc.replace(move, type=drive_type)
-    events.append(Event(E.MOVE_USED, side, {"pokemon": user.name, "move": move.name}))
+    events.append(Event(E.MOVE_USED, side, {
+        "pokemon": user.name, "move": move.name, "move_id": move.id,
+        "type": move.type, "category": move.category,
+        "self": move.targets_user}))
 
     targets_foe = not move.targets_user
 

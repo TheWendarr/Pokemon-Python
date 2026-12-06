@@ -223,3 +223,91 @@ def test_map_fade_in_clears_while_a_dialog_covers_it():
         g.draw()
     assert ow.fade_in == 0
     pygame.quit()
+
+
+# ── battle presentation ──────────────────────────────────────────────
+
+def test_backdrops_paint_every_biome_and_accept_overrides(tmp_path):
+    from pkmn.game import battle_fx
+    from pkmn.game.battle_scene import _BACKDROPS
+    from pkmn.game.config import LOGICAL_H, LOGICAL_W
+    for biome, (sky, ground) in _BACKDROPS.items():
+        img = battle_fx.backdrop(biome, sky, ground)
+        assert img.get_size() == (LOGICAL_W, LOGICAL_H)
+        assert img.get_at((5, 5))[:3] != img.get_at((5, LOGICAL_H - 5))[:3]
+    (tmp_path / "battle").mkdir()
+    pic = pygame.Surface((256, 192))
+    pic.fill((10, 200, 30))
+    pygame.image.save(pic, str(tmp_path / "battle" / "forest.png"))
+    sky, ground = _BACKDROPS["forest"]
+    img = battle_fx.backdrop("forest", sky, ground, game_dir=str(tmp_path),
+                             platforms=False)
+    assert img.get_at((40, 40))[:3] == (10, 200, 30)
+
+
+def test_battler_fit_is_crisp_cropped_and_capped(tmp_path):
+    from pkmn.game.assets import Assets
+    from pkmn.game.config import SCALE, SPRITE_PX
+    pygame.display.set_mode((1, 1))
+    a = Assets("examples/triad")
+    real = pygame.Surface((SPRITE_PX, SPRITE_PX), pygame.SRCALPHA)
+    real.fill((200, 50, 50), (60, 80, 40, 60))        # 20x30 native pixels
+    a._battlers[("mon", False)] = real
+    a._real.add(("mon", False))
+    big = a.battler_fit("mon", "Mon", (400, 400))
+    assert big.get_size() == (40 * SCALE // 2, 60 * SCALE // 2)  # capped
+    small = a.battler_fit("mon", "Mon", (60, 70))
+    assert small.get_size() == (40, 60)                # half-step down
+    assert small.get_bounding_rect() == small.get_rect()   # cropped tight
+
+
+def test_move_effects_draw_for_each_category():
+    from pkmn.game import battle_fx
+    for cat, me in (("physical", False), ("special", False),
+                    ("status", True)):
+        surf = pygame.Surface((400, 300))
+        surf.fill((0, 0, 0))
+        fx = {"type": "fire", "category": cat, "self": me}
+        for t in range(0, battle_fx.FX_DUR + 1, 3):
+            battle_fx.draw_move_fx(surf, fx, t, (80, 220), (300, 80))
+        assert surf.get_at((0, 0))[:3] == (0, 0, 0)
+        assert any(surf.get_at((x, y))[:3] != (0, 0, 0)
+                   for x in range(0, 400, 4) for y in range(0, 300, 4)), cat
+
+
+@needs_data
+def test_move_used_event_carries_type_for_the_effect():
+    from pkmn.battle.events import E
+    from pkmn.core.pokemon import PokemonState
+    from pkmn.game.battle_scene import BattleScene
+    from pkmn.game.scene import Game
+    pygame.display.set_mode((1, 1))
+    g = Game(headless=True, seed=4, mute=True)
+    wild = PokemonState.generate(g.data, "patrat", 3, rng=g.state.rng)
+    g.push(BattleScene(g, [wild], wild=True))
+    bs = g.top
+    moves = bs._move_actions()
+    events = bs.eng.submit_turn(moves[0], bs.ai.choose_action(bs.eng))
+    used = [e for e in events if e.type == E.MOVE_USED]
+    assert used
+    for e in used:
+        assert e.data["type"] and e.data["category"] in (
+            "physical", "special", "status")
+    pygame.quit()
+
+
+@needs_data
+def test_evolution_scene_draws_every_phase():
+    from pkmn.game.evolution import EvolutionScene
+    from pkmn.game.scene import Game
+    pygame.display.set_mode((1, 1))
+    g = Game(headless=True, seed=6, mute=True)
+    mon = g.state.party[0]
+    g.push(EvolutionScene(g, mon, mon.species_id))
+    ev = g.top
+    for phase in ("text1", "flash", "whiteout", "emerge", "text2"):
+        ev._phase, ev._timer = phase, 5
+        g.draw()
+        x, y = ev._at(ev._old_sprite)
+        assert y + ev._old_sprite.get_height() < g.canvas.get_height()
+    pygame.quit()

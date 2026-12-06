@@ -54,7 +54,8 @@ from .dialog import (BOX_BORDER, PANEL_DARK, PANEL_MID, PANEL_SEL, TEXT,
                       TYPE_PALETTE, draw_box, draw_panel, draw_status_badge,
                       TextReveal, draw_more_marker, draw_type_badge,
                       fit_text, hp_color, text_speed, wrap_chunks)
-from . import ui
+from . import battle_fx, ui
+from .battle_fx import FX_DUR
 from .scene import Scene
 
 GREEN = (88, 200, 96)
@@ -83,6 +84,8 @@ CATCH_SHAKE_DUR = 26    # one visual wobble (no text)
 CATCH_CLICK_DUR = 18    # the "click" on a successful catch
 CATCH_BREAK_DUR = 18    # the ball bursting open on a failed catch
 BALL_D = 12 * S         # pokeball diameter
+FOE_BOX = (88 * S, 72 * S)      # most room a foe battler may take
+PLAYER_BOX = (116 * S, 88 * S)  # ...and the player's (back) battler
 
 
 class BattleScene(Scene):
@@ -179,7 +182,11 @@ class BattleScene(Scene):
             if t in (E.TURN_START, E.BATTLE_END):
                 continue
             if t == E.MOVE_USED:
-                self._say(format_event(ev), anim=("lunge", side))
+                fx = {"type": d.get("type", "normal"),
+                      "category": d.get("category", "physical"),
+                      "self": bool(d.get("self")),
+                      "seed": len(self.steps)}
+                self._say(format_event(ev), anim=("lunge", side, fx))
             elif t == E.DAMAGE:
                 self.steps.append({"kind": "hp", "side": side,
                                    "to": d["remaining_hp"]})
@@ -803,9 +810,11 @@ class BattleScene(Scene):
                 self.message = step["lines"]
                 self.text_hold = self._hold(step["lines"])
                 if step.get("anim"):
-                    atype, aside = step["anim"]
-                    self.anim = {"type": atype, "side": aside,
-                                 "t": 0, "dur": LUNGE_DUR}
+                    atype, aside, *rest = step["anim"]
+                    fx = rest[0] if rest else None
+                    self.anim = {"type": atype, "side": aside, "t": 0,
+                                 "dur": LUNGE_DUR + (FX_DUR if fx else 0),
+                                 "fx": fx}
             elif kind == "hp":
                 s = step["side"]
                 if step["to"] < self.disp_hp[s] - 0.5:
@@ -858,14 +867,14 @@ class BattleScene(Scene):
 
     # ── render ───────────────────────────────────────────────────────
     def _draw_backdrop(self, surf) -> None:
-        """A simple sky-over-ground backdrop, tinted by the weather, in
-        place of a flat fill (the platform band sits on the ground)."""
+        """The painted biome backdrop (battle_fx), sky recoloured by the
+        weather, with platforms in singles, under the day/night wash."""
         sky, ground = _BACKDROPS.get(self.backdrop, _BACKDROPS["field"])
         sky = _WEATHER_SKY.get(self.eng.weather, sky)   # weather recolours sky
-        surf.fill(sky)
-        pygame.draw.rect(surf, ground, (0, LOGICAL_H - 84 * S, LOGICAL_W, 84 * S))
-        pygame.draw.rect(surf, tuple(max(0, c - 16) for c in ground),
-                         (0, LOGICAL_H - 76 * S, LOGICAL_W, 6 * S))
+        biome = self.backdrop if self.backdrop in _BACKDROPS else "field"
+        surf.blit(battle_fx.backdrop(
+            biome, sky, ground, game_dir=getattr(self.game, "game_dir", None),
+            platforms=not self.doubles), (0, 0))
         day = daytime.tint(self.game.time_phase())     # dusk/night wash
         if day[3]:
             dov = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
@@ -919,6 +928,7 @@ class BattleScene(Scene):
         self._draw_backdrop(surf)
         self._draw_battler(surf, P2, self._pos(P2))
         self._draw_battler(surf, P1, self._pos(P1))      # just above the box
+        self._draw_move_fx(surf)
         self._draw_ball_overlay(surf)
         self._draw_info(surf, P2, pygame.Rect(6 * S, 6 * S, 110 * S, 30 * S))
         self._draw_info(surf, P1,
@@ -1084,13 +1094,29 @@ class BattleScene(Scene):
                       (bx + 12 * S, by + (bh - FH) // 2))
 
     # ── pokeball helpers (send-out + catch animations) ───────────────
+    def _anchor(self, side):
+        """Screen point where a battler's feet rest (its platform)."""
+        cx, cy, _w, _h = battle_fx.PLATFORM["player" if side == P1 else "foe"]
+        return (cx * S, (cy + (4 if side == P1 else 2)) * S)
+
+    def _sprite(self, side):
+        """The battler image for `side`, fitted at native pixel scale."""
+        bp = self.display_mon[side] or self.eng.active(side)
+        dex = getattr(self.game.data.species(bp.state.species_id), "dex", None)
+        box = PLAYER_BOX if side == P1 else FOE_BOX
+        return self.game.assets.battler_fit(bp.state.species_id, bp.name, box,
+                                            dex=dex, back=(side == P1))
+
     def _pos(self, side):
-        """Top-left of a battler's sprite frame."""
-        return (16 * S, 90 * S) if side == P1 else (LOGICAL_W - 72 * S, 28 * S)
+        """Top-left of a battler's sprite (feet on its platform)."""
+        w, h = self._sprite(side).get_size()
+        ax, ay = self._anchor(side)
+        return (ax - w // 2, ay - h)
 
     def _battler_center(self, side):
-        x, y = self._pos(side)
-        return (x + SPRITE_PX // 2, y + int(SPRITE_PX * 0.55))
+        w, h = self._sprite(side).get_size()
+        ax, ay = self._anchor(side)
+        return (ax, ay - int(h * 0.45))
 
     def _throw_origin(self, side):
         """Where a thrown ball starts (the off-screen trainer's hand)."""
@@ -1099,8 +1125,8 @@ class BattleScene(Scene):
 
     def _ball_rest(self):
         """Where a ball settles after sucking the foe in."""
-        x, y = self._pos(P2)
-        return (x + SPRITE_PX * 0.34, y + SPRITE_PX * 0.55)
+        ax, ay = self._anchor(P2)
+        return (ax - 6 * S, ay - BALL_D // 2)
 
     def _pokeball(self):
         if self._ball_img is None:
@@ -1217,27 +1243,26 @@ class BattleScene(Scene):
             return
         if not self.revealed[side]:
             return
-        bp = self.display_mon[side]
-        dex = getattr(self.game.data.species(bp.state.species_id), "dex", None)
-        img = self.game.assets.battler(bp.state.species_id, bp.name,
-                                       dex=dex, back=(side == P1))
+        img = self._sprite(side)
+        sw, sh = img.get_size()
         x, y = pos
-        if a and a.get("type") == "lunge" and a.get("side") == side:
-            amp = math.sin(math.pi * a["t"] / a["dur"]) * LUNGE_AMP
+        if (a and a.get("type") == "lunge" and a.get("side") == side
+                and a["t"] < LUNGE_DUR):
+            amp = math.sin(math.pi * a["t"] / LUNGE_DUR) * LUNGE_AMP
             x += int(amp if side == P1 else -amp)    # toward the opponent
             y += int(-amp if side == P1 else amp)
         if prog > 0:                                 # sink + fade out
             img = img.copy()
             img.fill((255, 255, 255, int(255 * (1 - prog))),
                      special_flags=pygame.BLEND_RGBA_MULT)
-            y += int(prog * SPRITE_PX)
+            y += int(prog * sh)
         elif self.flash[side] > 0 and (self.flash[side] // 3) % 2 == 1:
             return                                   # blink off this frame
         if scale != 1.0:                             # materialise / absorb
-            w = max(1, int(SPRITE_PX * scale))
-            img = pygame.transform.scale(img, (w, w))
-            x += (SPRITE_PX - w) // 2                 # keep centred
-            y += (SPRITE_PX - w)                      # keep feet planted
+            w, h = max(1, int(sw * scale)), max(1, int(sh * scale))
+            img = pygame.transform.scale(img, (w, h))
+            x += (sw - w) // 2                        # keep centred
+            y += (sh - h)                             # keep feet planted
         if alpha < 255:
             img = img.copy()
             img.fill((255, 255, 255, alpha), special_flags=pygame.BLEND_RGBA_MULT)
@@ -1246,18 +1271,34 @@ class BattleScene(Scene):
             progress = a["t"] / max(1, a["dur"])
             glow_alpha = int(200 * math.sin(math.pi * progress))
             if glow_alpha > 0:
-                cx = x + SPRITE_PX // 2
-                cy = y + SPRITE_PX // 2
-                glow_w = SPRITE_PX * 3
+                size = max(sw, sh, 48 * S)
+                cx = x + sw // 2
+                cy = y + sh // 2
+                glow_w = size * 3
                 glow = pygame.Surface((glow_w, glow_w), pygame.SRCALPHA)
                 gc = glow_w // 2
                 for i, r_frac in enumerate((0.65, 0.85, 1.05)):
-                    radius = int(SPRITE_PX * r_frac)
+                    radius = int(size * r_frac)
                     ring_a = max(0, glow_alpha >> i)   # halve alpha each ring out
                     pygame.draw.circle(glow, (80, 150, 255, ring_a),
                                        (gc, gc), radius, max(1, 3 * S))
                 surf.blit(glow, (cx - gc, cy - gc))
         surf.blit(img, (x, y))
+
+    def _draw_move_fx(self, surf) -> None:
+        """The move effect that follows an attacker's lunge."""
+        a = self.anim
+        if not (a and a.get("type") == "lunge" and a.get("fx")):
+            return
+        t = a["t"] - LUNGE_DUR // 2               # starts at the lunge's peak
+        if not 0 <= t <= FX_DUR:
+            return
+        user = a["side"]
+        foe = P2 if user == P1 else P1
+        if not (self.revealed[user] and self.revealed[foe]):
+            return
+        battle_fx.draw_move_fx(surf, a["fx"], t, self._battler_center(user),
+                               self._battler_center(foe))
 
     def _draw_info(self, surf, side, rect, *, numbers: bool = False) -> None:
         if not self.revealed[side]:

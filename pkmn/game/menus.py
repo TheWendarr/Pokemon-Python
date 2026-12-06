@@ -389,11 +389,11 @@ class SummaryScene(Scene):
     # ── page 0 : INFO ──────────────────────────────────────────────────
     def _draw_info(self, surf, font, big, m, sp, body) -> None:
         from ..core.experience import exp_total
-        img = self.game.assets.battler(
-            m.species_id, m.nickname or sp.name, dex=getattr(sp, "dex", None))
-        iw = min(img.get_width(), 56 * S)
-        img_s = pygame.transform.scale(img, (iw, iw))
-        surf.blit(img_s, (body.right - iw - 8 * S, body.y + 6 * S))
+        img = self.game.assets.battler_fit(
+            m.species_id, m.nickname or sp.name, (64 * S, 60 * S),
+            dex=getattr(sp, "dex", None))
+        surf.blit(img, (body.right - 40 * S - img.get_width() // 2,
+                        body.y + 66 * S - img.get_height()))
         y = body.y + 8 * S
         x = body.x + 8 * S
         # metadata lines
@@ -613,11 +613,12 @@ class PokedexScene(Scene):
 
         if seen:
             # Sprite (scaled to fit)
-            img = self.game.assets.battler(sid, sp.name, dex=getattr(sp, "dex", None))
             sprite_size = min(52 * S, DETAIL_W - 12 * S)
-            img_s = pygame.transform.scale(img, (sprite_size, sprite_size))
-            sx = drect.x + (drect.width - sprite_size) // 2
-            surf.blit(img_s, (sx, drect.y + 6 * S))
+            img = self.game.assets.battler_fit(
+                sid, sp.name, (DETAIL_W - 12 * S, sprite_size),
+                dex=getattr(sp, "dex", None))
+            sx = drect.x + (drect.width - img.get_width()) // 2
+            surf.blit(img, (sx, drect.y + 6 * S + sprite_size - img.get_height()))
             dy = drect.y + sprite_size + 10 * S
             # Dex # + name
             surf.blit(big.render(f"#{no:03d}  {sp.name}", True, (255, 255, 255)),

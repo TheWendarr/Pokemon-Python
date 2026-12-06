@@ -29,6 +29,7 @@ yourgame/
   audio/music/       .ogg/.mp3/.wav files override the procedural synth tracks
   ui/box.png         optional 9-slice art for text boxes (see "UI skin")
   ui/panel.png       optional 9-slice art for dark menu / battle panels
+  battle/<biome>.png optional battle backdrop art (see "Battle presentation")
 ```
 
 ---
@@ -364,6 +365,23 @@ Every window, panel and button is drawn as a pixel-art frame on the same
 A 9-slice image is a 3×3 grid of equal cells (e.g. 24×24 with 8px cells),
 drawn at art scale. Corners are used as-is; edges and the centre tile to
 fill any size. Frames you don't supply keep the built-in style.
+
+## Battle presentation
+
+Battles are drawn on a painted backdrop chosen by the map's `battle_bg`
+(`pkmn/game/battle_fx.py`): a sky, a horizon layer (hills, tree line,
+open water, dunes, peaks, cave rock or an indoor wall) and banded ground,
+with a platform under each battler. Weather recolours the sky and the
+day/night tint washes over it. To use your own art for a biome, add
+`battle/<biome>.png` (256×192 at art scale, or 1024×768); the platforms
+are drawn on top in single battles.
+
+Battlers are cropped to their visible pixels and drawn at the canvas's
+pixel scale (one sprite pixel = 4 screen pixels, as on the DS), stepping
+down only for creatures too large for their slot. When a move is used, the
+attacker lunges and a short effect in the move type's colour plays:
+physical moves slash and burst on the target, special moves fly across as
+a projectile, and status moves ring the user (or target) with sparkles.
 
 ## Audio
 

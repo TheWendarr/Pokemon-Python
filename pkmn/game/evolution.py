@@ -13,10 +13,11 @@ from __future__ import annotations
 import pygame
 
 from ..core.pokemon import evolve
-from .config import A, B, LOGICAL_H, LOGICAL_W, SCALE as S, SPRITE_PX
+from .config import A, B, LOGICAL_H, LOGICAL_W, SCALE as S
 from .dialog import BOX_BORDER, TEXT, draw_box, wrap_chunks
 from .scene import Scene
 
+EVO_BOX = (120 * S, 110 * S)    # most room the evolving creature may take
 _TEXT1_HOLD  = 160   # frames before auto-advancing from "What? …" text
 _FLASH_DUR   = 180   # frames of colour/white flicker  (≈ 3 s at 60 fps)
 _FLASH_RATE  = 6     # frames per colour↔white toggle
@@ -46,12 +47,12 @@ class EvolutionScene(Scene):
         old_dex = getattr(old_sp, "dex", None)
         new_dex = getattr(new_sp, "dex", None)
         self._new_dex = new_dex or 0
-        self._old_sprite = game.assets.battler(
-            state.species_id, self._old_name, dex=old_dex, back=False)
-        self._new_sprite = game.assets.battler(
+        self._old_sprite = game.assets.battler_fit(
+            state.species_id, self._old_name, EVO_BOX, dex=old_dex)
+        self._new_sprite = game.assets.battler_fit(
             target_species,
-            target_species.replace("-", " ").title(),
-            dex=new_dex, back=False)
+            target_species.replace("-", " ").title(), EVO_BOX,
+            dex=new_dex)
         self._white_old = _white_surface(self._old_sprite)
 
         self._phase     = "text1"
@@ -110,19 +111,16 @@ class EvolutionScene(Scene):
     # ── draw ─────────────────────────────────────────────────────────
 
     def draw(self, surf) -> None:
-        cx = LOGICAL_W // 2
-        sy = LOGICAL_H // 2 - SPRITE_PX // 2 - 12 * S
-
         if self._phase == "text1":
             surf.fill(_BG)
-            surf.blit(self._old_sprite, (cx - SPRITE_PX // 2, sy))
+            surf.blit(self._old_sprite, self._at(self._old_sprite))
             self._draw_dialog(surf, f"What? {self._old_name} is evolving!")
 
         elif self._phase == "flash":
             surf.fill(_BG)
             show_white = (self._timer // _FLASH_RATE) % 2 == 1
             sp = self._white_old if show_white else self._old_sprite
-            surf.blit(sp, (cx - SPRITE_PX // 2, sy))
+            surf.blit(sp, self._at(sp))
             hint = self.game.assets.font.render("(B) Cancel", True, (140, 140, 140))
             surf.blit(hint, (LOGICAL_W - hint.get_width() - 8 * S, 8 * S))
 
@@ -134,25 +132,31 @@ class EvolutionScene(Scene):
             if alpha > 0:
                 sp = self._white_old.copy()
                 sp.set_alpha(alpha)
-                surf.blit(sp, (cx - SPRITE_PX // 2, sy))
+                surf.blit(sp, self._at(sp))
 
         elif self._phase == "emerge":
             k = min(1.0, self._timer / _EMERGE_DUR)
             surf.fill((255, 255, 255))
             sp = self._new_sprite.copy()
             sp.set_alpha(int(255 * k))
-            surf.blit(sp, (cx - SPRITE_PX // 2, sy))
+            surf.blit(sp, self._at(sp))
 
         elif self._phase == "text2":
             surf.fill(_BG)
             if self._cancelled:
                 self._draw_dialog(surf, f"{self._old_name} did not evolve.")
             else:
-                surf.blit(self._new_sprite, (cx - SPRITE_PX // 2, sy))
+                surf.blit(self._new_sprite, self._at(self._new_sprite))
                 self._draw_dialog(
                     surf,
                     f"Congratulations! {self._old_name} evolved "
                     f"into {self._new_name}!")
+
+    @staticmethod
+    def _at(sprite) -> tuple:
+        """Top-left that stands `sprite` centred above the dialog box."""
+        w, h = sprite.get_size()
+        return (LOGICAL_W // 2 - w // 2, LOGICAL_H - 60 * S - h)
 
     def _draw_dialog(self, surf, text: str) -> None:
         font = self.game.assets.font

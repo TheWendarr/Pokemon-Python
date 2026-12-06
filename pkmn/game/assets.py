@@ -25,6 +25,8 @@ class Assets:
         self.font, self.font_big = self._load_fonts(root, font)
         self._battlers: dict[tuple, pygame.Surface] = {}
         self._icons: dict[tuple, pygame.Surface] = {}
+        self._fitted: dict[tuple, pygame.Surface] = {}
+        self._real: set = set()
 
     @staticmethod
     def _load_fonts(root: str, font: str | None) -> tuple:
@@ -99,8 +101,40 @@ class Assets:
         surf = self._real_sprite(dex, back) if dex else None
         if surf is None:
             surf = self._placeholder(species_id, name)
+        else:
+            self._real.add(key)
         self._battlers[key] = surf
         return surf
+
+    def battler_fit(self, species_id: str, name: str, box: tuple, *,
+                    dex: int | None = None,
+                    back: bool = False) -> pygame.Surface:
+        """The battler cropped to its visible pixels and scaled to sit on
+        the canvas's pixel grid: a real Gen 5 sprite pixel becomes SCALE
+        screen pixels (the DS's 1:1 size on this 256x192 canvas), stepping
+        down in half-steps only when the creature would overflow `box`
+        (w, h). Placeholders keep their drawn size."""
+        key = (species_id, back, tuple(box))
+        hit = self._fitted.get(key)
+        if hit is not None:
+            return hit
+        src = self.battler(species_id, name, dex=dex, back=back)
+        crop_r = src.get_bounding_rect(min_alpha=1)
+        if crop_r.width == 0 or crop_r.height == 0:
+            crop_r = src.get_rect()
+        crop = src.subsurface(crop_r)
+        fit = min(box[0] / crop_r.width, box[1] / crop_r.height)
+        if (species_id, back) in self._real:
+            # the cached image is 2x native, so half-steps stay crisp
+            k = min(SCALE / 2, max(0.5, int(fit * 2) / 2))
+            out = pygame.transform.scale(
+                crop, (int(crop_r.width * k), int(crop_r.height * k)))
+        else:
+            k = min(1.0, fit)
+            out = crop if k == 1.0 else pygame.transform.smoothscale(
+                crop, (int(crop_r.width * k), int(crop_r.height * k)))
+        self._fitted[key] = out
+        return out
 
     def icon(self, species_id: str, name: str, size: int, *,
              dex: int | None = None) -> pygame.Surface:
