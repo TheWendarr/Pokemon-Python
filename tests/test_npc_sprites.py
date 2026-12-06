@@ -54,3 +54,26 @@ def test_lint_reports_missing_sprite_sheet(tmp_path):
     lint = Lint(str(broken), GameData("game/data"))
     assert lint.run() == 1
     assert any("npc-nurse" in e for e in lint.errors)
+
+
+def test_triad_buildings_water_and_sheets(game):
+    """The regenerated triad region: every NPC and trainer has a role
+    sheet, buildings block movement with the door above each nurse and
+    clerk, and the water tiles animate."""
+    game.push(OverworldScene(game))
+    ow = game.top
+    world = ow.world
+    for map_id in ("verdant", "mistral", "duston"):
+        m = world.get(map_id)
+        for s in m.npcs:
+            if s.name.startswith(("Nurse", "Clerk")):
+                x, y = s.tile
+                assert m.blocked(x, y - 1)              # the door
+                assert m.blocked(x, y - 3)              # the roof ridge
+                assert not m.blocked(x, y)
+    for map_id in ("verdant", "mistral", "duston", "route_canopy",
+                   "route_shoreline", "route_mirage"):
+        m = world.get(map_id)
+        assert all(s.sprite for s in list(m.npcs) + list(m.trainers)), map_id
+    assert world.get("mistral").anim                     # animated lake
+    assert world.get("route_shoreline").anim

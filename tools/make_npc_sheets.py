@@ -29,6 +29,16 @@ SHEETS = {
                       shirt=(196, 120, 52), pants=(96, 84, 60)),
     "npc-ace":   dict(skin=(236, 200, 166), hair=(30, 30, 38),
                       shirt=(52, 52, 66), pants=(30, 30, 40)),
+    "npc-ranger": dict(skin=(218, 176, 138), hair=(70, 50, 36),
+                       shirt=(96, 124, 70), pants=(170, 150, 104)),
+    "npc-fisher": dict(skin=(214, 168, 128), hair=(60, 60, 70),
+                       shirt=(52, 88, 140), pants=(186, 164, 120)),
+    "npc-bug":    dict(skin=(240, 208, 170), hair=(120, 80, 40),
+                       shirt=(226, 196, 70), pants=(90, 120, 70)),
+    "npc-lass":   dict(skin=(246, 214, 186), hair=(214, 120, 60),
+                       shirt=(234, 150, 180), pants=(120, 96, 160)),
+    "npc-backpacker": dict(skin=(200, 150, 110), hair=(40, 34, 30),
+                           shirt=(176, 84, 52), pants=(70, 90, 110)),
 }
 
 

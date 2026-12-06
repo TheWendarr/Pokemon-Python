@@ -26,6 +26,15 @@ All user-visible changes are documented here.
 - Fix: the move menu's PP line overflowed its panel.
 - Fix: a map's fade-in stalled while an entry or autorun dialog covered it, leaving the dialog over a black screen.
 
+### Triad tileset and maps
+- **Soft terrain edges.** Paths and water now blend into the surrounding grass or sand with wavy edges, rounded corners and inside-corner notches (autotiled by `tools/make_triad_region.py`), instead of hard square tiles. Water has a light foam line at the shore; paths have a darker kerb.
+- **Animated water.** Lake and shoreline tiles cycle through three ripple frames using Tiled tile animations.
+- **Real buildings.** Each city's Pokémon centre (red roof) and shop (blue roof) is a 4×3 building with a ridged roof, eaves, windows and a door, replacing the one-row roof-and-wall strip. The nurse and clerk stand in front of the door.
+- Desert maps use a darker packed-earth path and dry scrub grass so both stand out from the sand; signs sit on sand or pier planks to match the map.
+- Mistral's reeds now grow in the lake rather than on dry land.
+- Five more NPC sheets (ranger, fisher, bug catcher, lass, backpacker), so every person in triad has a role-specific look.
+- The generator now writes the region's sprite tags, `engine_version` and the shoreline's `battle_bg`, so rerunning it no longer drops hand edits.
+
 ### Packaging and docs
 - `pkmn-lint` no longer rejects the documented `audio_volume`, `music_volume`, `sfx_volume` and `midi` settings.
 - New `pkmn-audio` command (list, export MIDI, render WAV) — previously documented only as `python -m pkmn.cli.audio`.

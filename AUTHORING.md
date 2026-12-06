@@ -345,7 +345,8 @@ Overworld sprites (`player.png`, `npc-*.png`) are your own art. Format: a grid o
 4 rows (down, up, left, right) × N walk-frames, cells 16 wide × 24 tall. The legacy
 single-row 64×16 strip still works. `tools/art.py` generates both sheets from palette
 parameters — copy a `tools/make_*` script as a starting point, or run
-`tools/make_npc_sheets.py` for a set of role sheets (nurse, clerk, elder, hiker, ace).
+`tools/make_npc_sheets.py` for a set of role sheets (nurse, clerk, elder, hiker, ace,
+ranger, fisher, bug, lass, backpacker).
 
 ---
 

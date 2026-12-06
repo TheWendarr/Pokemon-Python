@@ -350,3 +350,158 @@ def character_sheet(skin, hair, shirt, pants, shoe=(64, 64, 78),
             _char_cell(sheet, frame * FW, r * FH, facing, frame,
                        skin, hair, shirt, pants, shoe, outline)
     return sheet
+
+
+# ── terrain transitions (autotiling) ─────────────────────────────────
+# Edge masks: bit set = that neighbour is a *different* terrain.
+N, E, S_, W = 1, 2, 4, 8                    # sides
+NE, SE, SW, NW = 16, 32, 64, 128            # diagonal-only corners
+
+
+def _wobble(phase: float, lo: int, hi: int) -> list:
+    """Edge depth along one tile side, in [lo, hi]. It repeats every tile
+    (period T), so the same edge on neighbouring tiles joins seamlessly."""
+    import math
+    out = []
+    for u in range(T):
+        t = 2 * math.pi * u / T
+        k = 0.5 + 0.3 * math.sin(t + phase) + 0.2 * math.sin(2 * t + 2 * phase)
+        out.append(lo + round((hi - lo) * k))
+    return out
+
+
+def blend_edges(s, inner, outer, mask, *, depth=(2, 4),
+                rim=None, foam=None) -> None:
+    """Compose a transition tile into `s`.
+
+    `inner` is the terrain this tile belongs to (path, water...), `outer`
+    the neighbouring terrain that creeps in from each masked side with a
+    wavy edge. `rim` draws a 1px line on the inner side of the boundary
+    (e.g. a darker path kerb); `foam` a lighter line (shoreline). Convex
+    corners where two masked sides meet are rounded; diagonal-only bits
+    add a small notch of `outer` in that corner."""
+    s.blit(inner, (0, 0))
+    lo, hi = depth
+    # each side's depth along its length (stable per side via seed)
+    # horizontal edges share one profile, vertical edges another
+    horiz, vert = _wobble(0.6, lo, hi), _wobble(2.3, lo, hi)
+    prof = {N: horiz, S_: horiz[::-1], W: vert, E: vert[::-1]}
+
+    def inside_dist(x, y):
+        """How far (x, y) is from the nearest masked edge, minus that
+        edge's local depth (<0: outer terrain, 0: boundary)."""
+        best = None
+        for side, d, along in ((N, y, x), (S_, T - 1 - y, x),
+                               (W, x, y), (E, T - 1 - x, y)):
+            if mask & side:
+                v = d - prof[side][along]
+                best = v if best is None else min(best, v)
+        for bit, cx, cy in ((NW, 0, 0), (NE, T - 1, 0),
+                            (SW, 0, T - 1), (SE, T - 1, T - 1)):
+            if mask & bit:
+                r = hi + 1
+                v = int(((x - cx) ** 2 + (y - cy) ** 2) ** 0.5) - r
+                best = v if best is None else min(best, v)
+        # round convex corners where two masked sides meet: inside the
+        # corner square, pixels beyond a circle of radius r are outer
+        for a_, b_, ox, oy in ((N, W, 0, 0), (N, E, T - 1, 0),
+                               (S_, W, 0, T - 1), (S_, E, T - 1, T - 1)):
+            if mask & a_ and mask & b_:
+                r = hi + 2
+                dx, dy = abs(x - ox), abs(y - oy)
+                if dx < r and dy < r:
+                    v = int(r - ((r - dx) ** 2 + (r - dy) ** 2) ** 0.5)
+                    best = v if best is None else min(best, v)
+        return best
+
+    for y in range(T):
+        for x in range(T):
+            d = inside_dist(x, y)
+            if d is None:
+                continue
+            if d < 0:
+                s.set_at((x, y), outer.get_at((x, y)))
+            elif d == 0 and foam is not None:
+                s.set_at((x, y), foam)
+            elif d == 0 and rim is not None:
+                s.set_at((x, y), rim)
+
+
+def water_frame(s, base, phase: int, *, seed=4):
+    """Animated water: the ripple bands drift by `phase` (0..2)."""
+    dark, light = shade(base, -0.20), shade(base, 0.30)
+    s.fill(base)
+    for y in (3, 4, 9, 10, 14):
+        for x in range(T):
+            if (x + y + phase * 2) % 6 < 3:
+                s.set_at((x, y), dark if y % 2 else shade(base, -0.08))
+    rng = _rng(seed + phase)
+    for _ in range(6):
+        s.set_at((rng.randrange(T), rng.randrange(T)), light)
+
+
+# ── buildings ────────────────────────────────────────────────────────
+# A building is a grid of pieces: two roof rows (top, eave) over one
+# wall row. `building_piece(s, part, roof=..., wall=...)` paints one.
+
+OUTLINE = (52, 44, 56)
+
+
+def _shingles(s, base, rows):
+    dark, light = shade(base, -0.22), shade(base, 0.18)
+    s.fill(base, (0, 0, T, rows))
+    for y in range(0, rows, 4):
+        pygame.draw.line(s, dark, (0, y + 3), (T - 1, y + 3))
+        for x in range((y // 4 % 2) * 4, T, 8):
+            pygame.draw.line(s, light, (x, y), (x, y + 2))
+            s.set_at((x + 3, y + 2), dark)
+
+
+def building_piece(s, part: str, *, roof=(196, 74, 64),
+                   wall=(236, 222, 196), ground=None) -> None:
+    """Paint one building tile.
+
+    part: roof_tl/roof_t/roof_tr (ridge row), roof_bl/roof_b/roof_br
+    (eave row), wall_l/wall/wall_r, window, door, door_l/door_r (a door
+    at a wall end)."""
+    side = part.rsplit("_", 1)[-1] if "_" in part else ""
+    if part.startswith("roof_t"):
+        _shingles(s, roof, T)
+        s.fill(shade(roof, 0.35), (0, 1, T, 1))            # ridge highlight
+        s.fill(OUTLINE, (0, 0, T, 1))
+    elif part.startswith("roof_b"):
+        _shingles(s, roof, 12)
+        s.fill(shade(roof, -0.45), (0, 12, T, 2))          # eave underside
+        s.fill(shade(wall, -0.35), (0, 14, T, 2))          # shadow on wall
+        s.fill(OUTLINE, (0, 13, T, 1))
+    else:
+        s.fill(wall)
+        line = shade(wall, -0.10)
+        for y in (4, 8, 12):                                # siding
+            pygame.draw.line(s, line, (0, y), (T - 1, y))
+        s.fill(shade(wall, -0.30), (0, T - 2, T, 2))        # foundation
+        if part.startswith("window"):
+            glass, frame = (120, 170, 220), shade(wall, -0.45)
+            pygame.draw.rect(s, frame, (3, 3, 10, 8))
+            pygame.draw.rect(s, glass, (4, 4, 8, 6))
+            pygame.draw.line(s, frame, (8, 4), (8, 9))
+            s.fill(shade(glass, 0.45), (5, 5, 2, 1))
+            s.fill(shade(glass, 0.45), (5, 6, 1, 1))
+            s.fill(shade(wall, 0.2), (3, 11, 10, 1))        # sill
+        if part.startswith("door"):
+            wood = (132, 88, 56)
+            pygame.draw.rect(s, OUTLINE, (3, 2, 10, 14))
+            pygame.draw.rect(s, wood, (4, 3, 8, 13))
+            pygame.draw.line(s, shade(wood, -0.25), (8, 3), (8, 15))
+            s.fill(shade(wood, 0.25), (4, 3, 8, 1))
+            s.set_at((10, 10), (236, 204, 96))              # knob
+            s.set_at((6, 10), (236, 204, 96))
+    # outline the building's silhouette on its outer sides
+    if side in ("tl", "bl", "l") or part in ("wall_l", "door_l"):
+        s.fill(OUTLINE, (0, 0, 1, T))
+    if side in ("tr", "br", "r") or part in ("wall_r", "door_r"):
+        s.fill(OUTLINE, (T - 1, 0, 1, T))
+    if part in ("wall", "wall_l", "wall_r", "window", "door",
+                "door_l", "door_r", "window_l", "window_r"):
+        s.fill(OUTLINE, (0, T - 1, T, 1))
+

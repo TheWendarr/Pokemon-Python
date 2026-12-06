@@ -3,21 +3,21 @@
  <tileset firstgid="1" source="../tiles.tsx"/>
  <layer id="1" name="ground" width="26" height="15">
   <data encoding="csv">
-5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,
-5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,
-5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,
-5,1,1,1,1,1,1,5,1,1,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,5,
-5,1,1,1,1,1,1,1,1,1,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,5,
-5,1,1,1,2,2,2,2,2,2,1,3,3,1,1,1,1,1,1,1,1,1,1,3,3,5,
-5,1,1,1,2,2,2,2,2,2,1,3,3,1,1,1,5,1,1,1,1,1,1,3,3,5,
-5,1,3,3,3,3,3,3,3,3,3,3,3,1,1,1,1,1,1,1,1,1,1,3,3,3,
-5,1,3,3,3,3,3,3,3,3,3,3,3,1,1,1,1,1,1,1,1,1,1,3,3,3,
-5,1,3,3,1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,1,1,1,1,5,
-5,1,3,3,1,1,10,1,1,1,1,1,1,1,2,2,2,2,2,2,2,1,1,1,1,5,
-5,1,3,3,1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,1,1,1,1,5,
-5,1,3,3,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,5,
-5,1,3,3,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,
-5,5,3,3,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,1,
+1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,1,
+1,4,4,4,4,4,4,1,4,4,4,11,60,60,60,60,60,60,60,60,60,60,60,60,12,1,
+1,4,4,4,4,4,4,4,4,4,4,19,89,62,62,62,62,62,62,62,62,62,62,63,20,1,
+1,4,4,4,90,90,90,90,90,90,4,19,20,4,4,4,4,4,4,4,4,4,4,19,20,1,
+1,4,4,4,90,90,90,90,90,90,4,19,20,4,4,4,1,4,4,4,4,4,4,19,20,1,
+1,4,11,60,60,60,60,60,60,60,60,61,20,4,4,4,4,4,4,4,4,4,4,19,91,60,
+1,4,19,89,62,62,62,62,62,62,62,62,3,4,4,4,4,4,4,4,4,4,4,2,62,62,
+1,4,19,20,4,4,4,4,4,4,4,4,4,4,90,90,90,90,90,90,90,4,4,4,4,1,
+1,4,19,20,4,4,29,4,4,4,4,4,4,4,90,90,90,90,90,90,90,4,4,4,4,1,
+1,4,19,20,4,4,4,4,4,4,4,4,4,4,90,90,90,90,90,90,90,4,4,4,4,1,
+1,4,19,20,4,4,1,4,4,4,4,4,4,4,4,4,4,4,4,4,1,4,4,4,4,1,
+1,4,19,20,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,1,
+1,1,19,20,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
 </data>
  </layer>
  <objectgroup id="2" name="objects">
@@ -28,7 +28,7 @@
   <object id="5" name="spawn" x="32" y="208" width="16" height="16"><properties></properties></object>
   <object id="6" name="sign" x="192" y="80" width="16" height="16"><properties><property name="dialog" value="CANOPY PATH - Watch for falling caterpillars."/></properties></object>
   <object id="7" name="trigger" x="96" y="160" width="16" height="16"><properties><property name="script" value="canopy_item"/><property name="unless_flag" value="got_canopy_potion"/></properties></object>
-  <object id="8" name="trainer" x="128" y="80" width="16" height="16"><properties><property name="display" value="Bug Catcher Nino"/><property name="facing" value="down"/><property name="sight" type="int" value="2"/><property name="party" value="sewaddle:8|venipede:8"/><property name="prize" type="int" value="160"/><property name="flag" value="beat_nino"/><property name="before" value="Nino: My bugs never bug out!"/><property name="after" value="Nino: Back to the long grass..."/></properties></object>
-  <object id="9" name="trainer" x="288" y="64" width="16" height="16"><properties><property name="display" value="Pokefan Lila"/><property name="facing" value="down"/><property name="sight" type="int" value="3"/><property name="party" value="lillipup:10@oran-berry"/><property name="prize" type="int" value="240"/><property name="flag" value="beat_lila"/><property name="before" value="Lila: My precious pup is undefeated!"/><property name="after" value="Lila: Such good sportsmanship!"/></properties></object>
+  <object id="8" name="trainer" x="128" y="80" width="16" height="16"><properties><property name="sprite" value="npc-bug"/><property name="display" value="Bug Catcher Nino"/><property name="facing" value="down"/><property name="sight" type="int" value="2"/><property name="party" value="sewaddle:8|venipede:8"/><property name="prize" type="int" value="160"/><property name="flag" value="beat_nino"/><property name="before" value="Nino: My bugs never bug out!"/><property name="after" value="Nino: Back to the long grass..."/></properties></object>
+  <object id="9" name="trainer" x="288" y="64" width="16" height="16"><properties><property name="sprite" value="npc-lass"/><property name="display" value="Pokefan Lila"/><property name="facing" value="down"/><property name="sight" type="int" value="3"/><property name="party" value="lillipup:10@oran-berry"/><property name="prize" type="int" value="240"/><property name="flag" value="beat_lila"/><property name="before" value="Lila: My precious pup is undefeated!"/><property name="after" value="Lila: Such good sportsmanship!"/></properties></object>
  </objectgroup>
 </map>
