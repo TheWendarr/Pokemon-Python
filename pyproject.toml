@@ -36,6 +36,9 @@ pkmn-audio    = "pkmn.cli.audio:main"
 where = ["."]
 include = ["pkmn*"]
 
+[tool.setuptools.package-data]
+"pkmn.game" = ["fx/*.png", "fx/*.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q --tb=short"

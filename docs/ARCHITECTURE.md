@@ -99,7 +99,7 @@ Grid movement with pixel interpolation (so motion looks smooth at any frame rate
 | `battle_draw.py` | `DrawMixin`: backdrop, intro wipe, battlers, balls, move effects, info boxes, panels |
 | `battle_doubles.py` | `DoublesMixin`: double-battle input, turn flow and layout |
 | `battle_timing.py` | palettes, colours, animation timings and layout boxes |
-| `battle_fx.py` | painted backdrops, platforms and move-effect art |
+| `battle_fx.py` | painted backdrops, platforms, and the effect-sheet player (`fx/` sheets, with procedural fallbacks) |
 
 It is a state machine (msg / menu / moves / bag / party) over the pure engine. The engine resolves a whole turn and returns an ordered Event list; `_enqueue` translates events into timed steps:
 - `text` — message page, auto-advances; A/B skips
@@ -144,6 +144,8 @@ Art is authored at 16 px on disk (no regeneration when `SCALE` changes). `TileMa
 `tools/make_assets.py`, `tools/make_example_region.py` — procedurally generate tilesets and maps; the repo ships no third-party art.
 
 `tools/make_npc_sheets.py` — renders role-specific NPC sheets (nurse, clerk, elder, hiker, ace) that map objects select with the `sprite` property.
+
+`tools/make_battle_fx.js` — renders the battle effect sheets and `fx.json` in `pkmn/game/fx/` with the vendored codixel library (`tools/vendor/codixel/`, MIT). Needs Node 18+; see `docs/ANIMATIONS.md`.
 
 An RMXP / Essentials importer is not in the repository yet; it is planned for 1.x as `pkmn-import` (see [PLANNED.md](../PLANNED.md)).
 

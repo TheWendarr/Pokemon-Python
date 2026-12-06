@@ -42,6 +42,16 @@ All user-visible changes are documented here.
 - **Move effects.** After the lunge, a short animation in the move type's colour plays: slashes and an impact burst for physical moves, a projectile with a trail for special moves, and rising sparkles for status moves. `MOVE_USED` events now carry `move_id`, `type`, `category` and `self`.
 - The summary screen, Pokédex and evolution scene use the same cropped, pixel-scaled sprites, so creatures there are larger and crisp.
 
+### Battle animations
+- **Animation spec.** New `docs/ANIMATIONS.md` describes, beat by beat, how every battle, overworld and interface animation should look, and marks which ones exist, need rework or are still to do.
+- **Generated effect sheets.** `tools/make_battle_fx.js` (built on a vendored copy of [codixel](https://github.com/mankidev/codixel), MIT) renders 77 pixel-art animations into `pkmn/game/fx/`. Each of the 18 types gets its own impact burst, projectile and charge-up. Water, ice, dragon and electric special moves fire beams, and there are sheets for status conditions, stat changes, heals, the send-out burst and the faint dust puff.
+- **Special moves** now charge on the user, fly a type-shaped projectile along an arc (or fire a beam), and burst on the target. **Physical moves** burst on the target at the moment the attacker makes contact.
+- **Three-beat lunge:** a wind-up, a fast strike, a short hold at contact, then an eased return. Special and status moves use a smaller push.
+- **Hit reactions:** the target is knocked back and shakes when the effect lands. A critical hit shakes the battlefield (the HUD stays still). A missed projectile flies on past its target with no burst.
+- **Status, stat and heal animations:** burn flames, poison bubbles, paralysis sparks, sleep Z's, ice glints, confusion stars, rising and falling stat arrows, and a healing spiral play on the battler when the event happens.
+- **Send-out and faint:** a white burst plays where the ball opens, and a dust puff where a fainting creature sinks.
+- If the sheets are missing, battles fall back to the procedural effects.
+
 ### Code structure
 - **`menus.py` split into a `pkmn/game/menus/` package** with one module per screen group (`pause`, `party`, `summary`, `dex`, `bag`, `shop`, `choice`). The package re-exports every scene, so existing imports keep working.
 - **`battle_scene.py` split into mixins:** `battle_timeline.py` (event → step timeline), `battle_draw.py` (rendering), `battle_doubles.py` (double battles) and `battle_timing.py` (constants). `BattleScene` and every constant still import from `battle_scene`.

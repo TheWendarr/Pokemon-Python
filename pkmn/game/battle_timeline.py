@@ -8,13 +8,37 @@ from ..battle.state import P1, P2
 from ..cli.battle_demo import format_event
 from ..core.experience import battle_exp, exp_total
 from ..core.pokemon import gain_exp
-from .battle_fx import FX_DUR
+from .battle_fx import fx_timing
 from .battle_timing import (CATCH_BREAK_DUR, CATCH_CLICK_DUR,
                             CATCH_SHAKE_DUR, CATCH_THROW_DUR, EXP_FILL_DUR,
-                            FAINT_DUR, FLASH_DUR, HP_LERP, HP_SNAP,
-                            INTRO_DUR, LEVELUP_DUR, LUNGE_DUR, THROW_DUR)
+                            FAINT_DUR, FLASH_DUR, FX_STEP_DUR, HP_LERP,
+                            HP_SNAP, INTRO_DUR, LEVELUP_DUR, LUNGE_DUR,
+                            LUNGE_HIT, THROW_DUR)
 from .config import LOGICAL_W, SCALE as S
 from .dialog import wrap_chunks
+
+# Sheet animation played on a battler for each status condition.
+STATUS_FX = {"burn": "burn", "poison": "poison_bubbles",
+             "toxic": "poison_bubbles", "paralysis": "para_sparks",
+             "sleep": "sleep_z", "freeze": "ice_glint",
+             "confusion": "confusion", "curse": "cloud_dark"}
+EVENT_FX = {E.ASLEEP: "sleep_z", E.FROZEN: "ice_glint",
+            E.FULLY_PARALYZED: "para_sparks", E.CONFUSED: "confusion"}
+
+
+def _move_outcome(events, i, side) -> dict:
+    """Look ahead from the MOVE_USED at events[i] (up to the next move) to
+    see whether it missed, landed or crit, so the effect can show it."""
+    out = {"miss": False, "hit": False, "crit": False}
+    for ev in events[i + 1:]:
+        if ev.type == E.MOVE_USED:
+            break
+        if ev.type == E.MOVE_MISSED:
+            out["miss"] = True
+        elif ev.type == E.DAMAGE and ev.side != side:
+            out["hit"] = True
+            out["crit"] = out["crit"] or bool(ev.data.get("crit"))
+    return out
 
 
 class TimelineMixin:
@@ -34,8 +58,12 @@ class TimelineMixin:
     def _say_page(self, lines, anim=None) -> None:
         self.steps.append({"kind": "text", "lines": list(lines), "anim": anim})
 
+    def _fx_step(self, side, name) -> None:
+        if side in (P1, P2) and name:
+            self.steps.append({"kind": "fx", "side": side, "name": name})
+
     def _enqueue(self, events) -> None:
-        for ev in events:
+        for i, ev in enumerate(events):
             t, d, side = ev.type, ev.data, ev.side
             if t in (E.TURN_START, E.BATTLE_END):
                 continue
@@ -43,8 +71,30 @@ class TimelineMixin:
                 fx = {"type": d.get("type", "normal"),
                       "category": d.get("category", "physical"),
                       "self": bool(d.get("self")),
-                      "seed": len(self.steps)}
+                      "seed": len(self.steps),
+                      **_move_outcome(events, i, side)}
                 self._say(format_event(ev), anim=("lunge", side, fx))
+            elif t in (E.STATUS_APPLIED, E.STATUS_DAMAGE):
+                self._fx_step(side, STATUS_FX.get(d.get("status")))
+                self._say(format_event(ev))
+                if "remaining_hp" in d and side in (P1, P2):
+                    self.steps.append({"kind": "hp", "side": side,
+                                       "to": d["remaining_hp"]})
+            elif t in EVENT_FX:
+                if t != E.CONFUSED or d.get("start", True) is not False:
+                    self._fx_step(side, EVENT_FX[t])
+                self._say(format_event(ev))
+            elif t == E.STAT_CHANGE:
+                ch = d.get("change", 0)
+                if ch:
+                    self._fx_step(side, "stat_up" if ch > 0 else "stat_down")
+                self._say(format_event(ev))
+            elif t == E.HEAL:
+                self._fx_step(side, "heal")
+                self._say(format_event(ev))
+                if "remaining_hp" in d and side in (P1, P2):
+                    self.steps.append({"kind": "hp", "side": side,
+                                       "to": d["remaining_hp"]})
             elif t == E.DAMAGE:
                 self.steps.append({"kind": "hp", "side": side,
                                    "to": d["remaining_hp"]})
@@ -267,7 +317,7 @@ class TimelineMixin:
             s = self.cur["side"]
             self.disp_hp[s] = self.hp_target[s]
             self.flash[s] = 0
-        elif k == "faint":
+        elif k in ("faint", "fx"):
             if self.anim:
                 self.anim["t"] = self.anim["dur"]
 
@@ -328,7 +378,7 @@ class TimelineMixin:
             s = self.cur["side"]
             return (abs(self.disp_hp[s] - self.hp_target[s]) < HP_SNAP
                     and self.flash[s] == 0)
-        if k in ("faint", "throw", "exp", "levelup", "catch_throw",
+        if k in ("faint", "fx", "throw", "exp", "levelup", "catch_throw",
                  "catch_shake", "catch_click", "catch_break"):
             return self.anim is None
         return True
@@ -355,9 +405,11 @@ class TimelineMixin:
                 if step.get("anim"):
                     atype, aside, *rest = step["anim"]
                     fx = rest[0] if rest else None
+                    dur = LUNGE_DUR
+                    if fx:
+                        dur = max(dur, LUNGE_HIT + fx_timing(fx)[0])
                     self.anim = {"type": atype, "side": aside, "t": 0,
-                                 "dur": LUNGE_DUR + (FX_DUR if fx else 0),
-                                 "fx": fx}
+                                 "dur": dur, "fx": fx}
             elif kind == "hp":
                 s = step["side"]
                 if step["to"] < self.disp_hp[s] - 0.5:
@@ -367,6 +419,13 @@ class TimelineMixin:
             elif kind == "faint":
                 self.anim = {"type": "faint", "side": step["side"],
                              "t": 0, "dur": FAINT_DUR}
+            elif kind == "fx":
+                if not self.revealed.get(step["side"]):
+                    self.cur = None
+                    continue
+                self.anim = {"type": "fx", "side": step["side"],
+                             "name": step["name"], "t": 0,
+                             "dur": FX_STEP_DUR}
             elif kind == "send":
                 s = step["side"]
                 self.revealed[s] = True

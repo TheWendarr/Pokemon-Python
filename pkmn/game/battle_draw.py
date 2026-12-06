@@ -8,15 +8,46 @@ import pygame
 
 from ..battle.state import P1, P2
 from . import battle_fx, daytime, ui
-from .battle_fx import FX_DUR
 from .battle_timing import (_BACKDROPS, _WEATHER_SKY, BALL_D, CATCH_ABSORB,
-                            CATCH_DROP, CATCH_FLY, FOE_BOX, GRID_TEXT,
-                            INTRO_CLOSE, INTRO_DUR, INTRO_FLASH, INTRO_OPEN,
-                            LUNGE_AMP, LUNGE_DUR, PLAYER_BOX, THROW_ARC)
+                            CATCH_DROP, CATCH_FLY, CRIT_SHAKE, FAINT_DUR,
+                            FOE_BOX, GRID_TEXT, HIT_SHAKE, INTRO_CLOSE,
+                            INTRO_DUR, INTRO_FLASH, INTRO_OPEN, LUNGE_AMP,
+                            LUNGE_DUR, LUNGE_HIT, PLAYER_BOX, THROW_ARC)
 from .config import LOGICAL_H, LOGICAL_W, SCALE as S
 from .dialog import (BOX_BORDER, draw_more_marker, draw_panel,
                      draw_status_badge, draw_type_badge, fit_text,
                      PANEL_DARK, PANEL_SEL, TYPE_PALETTE)
+
+
+def _out(u):
+    return 1 - (1 - u) ** 3
+
+
+def lunge_offset(t: int) -> float:
+    """Fraction of LUNGE_AMP an attacker has moved toward its foe at frame
+    t: a small wind-up back (0-5), a fast strike (5-9), a short hold at
+    contact (9-11), then an eased return (11-20)."""
+    if t < 5:
+        return -0.25 * _out(t / 5)
+    if t < LUNGE_HIT:
+        return -0.25 + 1.25 * _out((t - 5) / (LUNGE_HIT - 5))
+    if t < 11:
+        return 1.0
+    if t < LUNGE_DUR:
+        u = (t - 11) / (LUNGE_DUR - 11)
+        return 1 - (4 * u ** 3 if u < 0.5 else 1 - (-2 * u + 2) ** 3 / 2)
+    return 0.0
+
+
+# Where a status / stat / heal sheet sits on a battler, as fractions of
+# the sprite box from its top-left (the sheet's anchor goes there).
+_FX_PLACE = {"burn": (0.5, 0.95), "poison_bubbles": (0.5, 0.9),
+             "para_sparks": (0.5, 0.5), "sleep_z": (0.7, 0.3),
+             "ice_glint": (0.5, 0.5), "confusion": (0.5, 0.05),
+             "cloud_dark": (0.5, 0.5), "heal": (0.5, 1.0),
+             "stat_up": (0.5, 0.9), "stat_down": (0.5, 0.9)}
+_FX_LOOP = {"burn", "confusion", "ice_glint", "para_sparks", "stat_up",
+            "stat_down", "poison_bubbles", "sleep_z"}
 
 
 class DrawMixin:
@@ -87,6 +118,8 @@ class DrawMixin:
         self._draw_battler(surf, P1, self._pos(P1))      # just above the box
         self._draw_move_fx(surf)
         self._draw_ball_overlay(surf)
+        self._draw_faint_dust(surf)
+        self._crit_shake(surf)
         self._draw_info(surf, P2, pygame.Rect(6 * S, 6 * S, 110 * S, 30 * S))
         self._draw_info(surf, P1,
                         pygame.Rect(LOGICAL_W - 122 * S, 98 * S, 116 * S, 41 * S),
@@ -343,6 +376,9 @@ class DrawMixin:
                                  self._battler_center(a["side"]),
                                  a["t"] / THROW_ARC, 24 * S)
                 self._draw_ball(surf, x, y, tilt=a["t"] * 30)
+            else:                                    # ball bursts open
+                battle_fx.draw_sheet(surf, "burst_white", a["t"] - THROW_ARC,
+                                     self._battler_center(a["side"]))
             return
         if a and a["type"] == "catch_throw":
             t, c = a["t"], self._battler_center(P2)
@@ -410,11 +446,19 @@ class DrawMixin:
         img = self._sprite(side)
         sw, sh = img.get_size()
         x, y = pos
-        if (a and a.get("type") == "lunge" and a.get("side") == side
-                and a["t"] < LUNGE_DUR):
-            amp = math.sin(math.pi * a["t"] / LUNGE_DUR) * LUNGE_AMP
-            x += int(amp if side == P1 else -amp)    # toward the opponent
-            y += int(-amp if side == P1 else amp)
+        if a and a.get("type") == "lunge":
+            fx = a.get("fx") or {}
+            if a.get("side") == side and a["t"] < LUNGE_DUR:
+                k = 0.35 if fx.get("category") in ("special", "status") else 1
+                amp = lunge_offset(a["t"]) * LUNGE_AMP * k
+                x += int(amp if side == P1 else -amp)    # toward the opponent
+                y += int(-amp * 0.5 if side == P1 else amp * 0.5)
+            elif a.get("side") != side and fx.get("hit"):
+                since = a["t"] - LUNGE_HIT - battle_fx.fx_timing(fx)[1]
+                if 0 <= since < HIT_SHAKE:           # knocked back, shaking
+                    away = -1 if side == P2 else 1
+                    x += (away * 3 if since < 3 else
+                          (2, -2, 1, -1, 1, 0, 0)[min(6, since - 3)]) * S
         if prog > 0:                                 # sink + fade out
             img = img.copy()
             img.fill((255, 255, 255, int(255 * (1 - prog))),
@@ -450,12 +494,16 @@ class DrawMixin:
         surf.blit(img, (x, y))
 
     def _draw_move_fx(self, surf) -> None:
-        """The move effect that follows an attacker's lunge."""
+        """The move effect that starts at the attacker's contact frame, or
+        a status / stat / heal animation on one battler."""
         a = self.anim
+        if a and a.get("type") == "fx":
+            self._draw_fx_step(surf, a)
+            return
         if not (a and a.get("type") == "lunge" and a.get("fx")):
             return
-        t = a["t"] - LUNGE_DUR // 2               # starts at the lunge's peak
-        if not 0 <= t <= FX_DUR:
+        t = a["t"] - LUNGE_HIT
+        if not 0 <= t <= battle_fx.fx_timing(a["fx"])[0]:
             return
         user = a["side"]
         foe = P2 if user == P1 else P1
@@ -463,6 +511,41 @@ class DrawMixin:
             return
         battle_fx.draw_move_fx(surf, a["fx"], t, self._battler_center(user),
                                self._battler_center(foe))
+
+    def _draw_fx_step(self, surf, a) -> None:
+        side, name = a["side"], a["name"]
+        if not self.revealed[side] or self.faint[side] >= 1.0:
+            return
+        x, y = self._pos(side)
+        w, h = self._sprite(side).get_size()
+        fx_, fy = _FX_PLACE.get(name, (0.5, 0.5))
+        at = (x + w * fx_, y + h * fy)
+        loop = name in _FX_LOOP
+        if name in ("stat_up", "stat_down"):         # a column on each side
+            for dx, dt in ((-0.3, 0), (0, 6), (0.3, 3)):
+                battle_fx.draw_sheet(surf, name, a["t"] + dt,
+                                     (at[0] + w * dx, at[1]), loop=True)
+            return
+        battle_fx.draw_sheet(surf, name, a["t"], at, loop=loop)
+
+    def _draw_faint_dust(self, surf) -> None:
+        """A dust puff where a fainting battler sinks into its platform."""
+        a = self.anim
+        if a and a.get("type") == "faint" and self.revealed[a["side"]]:
+            battle_fx.draw_sheet(surf, "dust_puff", a["t"] - FAINT_DUR // 3,
+                                 self._anchor(a["side"]))
+
+    def _crit_shake(self, surf) -> None:
+        """Shake the battlefield (not the HUD) when a critical hit lands."""
+        a = self.anim
+        if not (a and a.get("type") == "lunge" and (a.get("fx") or {}).get("crit")):
+            return
+        since = a["t"] - LUNGE_HIT - battle_fx.fx_timing(a["fx"])[1]
+        if 0 <= since < CRIT_SHAKE:
+            amp = int(3 * (1 - since / CRIT_SHAKE) + 0.999)
+            dx = (amp if since % 4 < 2 else -amp) * S
+            dy = (amp // 2 if since % 3 == 0 else 0) * S
+            surf.scroll(dx, dy)
 
     def _draw_info(self, surf, side, rect, *, numbers: bool = False) -> None:
         if not self.revealed[side]:

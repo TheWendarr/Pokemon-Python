@@ -1,0 +1,1086 @@
+{
+ "version": 1,
+ "source": "tools/make_battle_fx.js",
+ "anims": {
+  "impact_normal": {
+   "file": "type_normal.png",
+   "x": 0,
+   "y": 0,
+   "w": 48,
+   "h": 48,
+   "frames": 12,
+   "anchor": [
+    24,
+    24
+   ],
+   "rate": 2,
+   "impact": 1
+  },
+  "proj_normal": {
+   "file": "type_normal.png",
+   "x": 0,
+   "y": 48,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 3,
+   "loop": true
+  },
+  "charge_normal": {
+   "file": "type_normal.png",
+   "x": 0,
+   "y": 80,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 2
+  },
+  "impact_fighting": {
+   "file": "type_fighting.png",
+   "x": 0,
+   "y": 0,
+   "w": 48,
+   "h": 48,
+   "frames": 12,
+   "anchor": [
+    24,
+    24
+   ],
+   "rate": 2,
+   "impact": 1
+  },
+  "proj_fighting": {
+   "file": "type_fighting.png",
+   "x": 0,
+   "y": 48,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 3,
+   "loop": true
+  },
+  "charge_fighting": {
+   "file": "type_fighting.png",
+   "x": 0,
+   "y": 80,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 2
+  },
+  "impact_flying": {
+   "file": "type_flying.png",
+   "x": 0,
+   "y": 0,
+   "w": 48,
+   "h": 48,
+   "frames": 12,
+   "anchor": [
+    24,
+    24
+   ],
+   "rate": 2,
+   "impact": 1
+  },
+  "proj_flying": {
+   "file": "type_flying.png",
+   "x": 0,
+   "y": 48,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 3,
+   "loop": true
+  },
+  "charge_flying": {
+   "file": "type_flying.png",
+   "x": 0,
+   "y": 80,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 2
+  },
+  "impact_poison": {
+   "file": "type_poison.png",
+   "x": 0,
+   "y": 0,
+   "w": 48,
+   "h": 48,
+   "frames": 12,
+   "anchor": [
+    24,
+    24
+   ],
+   "rate": 2,
+   "impact": 1
+  },
+  "proj_poison": {
+   "file": "type_poison.png",
+   "x": 0,
+   "y": 48,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 3,
+   "loop": true
+  },
+  "charge_poison": {
+   "file": "type_poison.png",
+   "x": 0,
+   "y": 80,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 2
+  },
+  "impact_ground": {
+   "file": "type_ground.png",
+   "x": 0,
+   "y": 0,
+   "w": 48,
+   "h": 48,
+   "frames": 12,
+   "anchor": [
+    24,
+    24
+   ],
+   "rate": 2,
+   "impact": 1
+  },
+  "proj_ground": {
+   "file": "type_ground.png",
+   "x": 0,
+   "y": 48,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 3,
+   "loop": true
+  },
+  "charge_ground": {
+   "file": "type_ground.png",
+   "x": 0,
+   "y": 80,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 2
+  },
+  "impact_rock": {
+   "file": "type_rock.png",
+   "x": 0,
+   "y": 0,
+   "w": 48,
+   "h": 48,
+   "frames": 12,
+   "anchor": [
+    24,
+    24
+   ],
+   "rate": 2,
+   "impact": 1
+  },
+  "proj_rock": {
+   "file": "type_rock.png",
+   "x": 0,
+   "y": 48,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 3,
+   "loop": true
+  },
+  "charge_rock": {
+   "file": "type_rock.png",
+   "x": 0,
+   "y": 80,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 2
+  },
+  "impact_bug": {
+   "file": "type_bug.png",
+   "x": 0,
+   "y": 0,
+   "w": 48,
+   "h": 48,
+   "frames": 12,
+   "anchor": [
+    24,
+    24
+   ],
+   "rate": 2,
+   "impact": 1
+  },
+  "proj_bug": {
+   "file": "type_bug.png",
+   "x": 0,
+   "y": 48,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 3,
+   "loop": true
+  },
+  "charge_bug": {
+   "file": "type_bug.png",
+   "x": 0,
+   "y": 80,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 2
+  },
+  "impact_ghost": {
+   "file": "type_ghost.png",
+   "x": 0,
+   "y": 0,
+   "w": 48,
+   "h": 48,
+   "frames": 12,
+   "anchor": [
+    24,
+    24
+   ],
+   "rate": 2,
+   "impact": 1
+  },
+  "proj_ghost": {
+   "file": "type_ghost.png",
+   "x": 0,
+   "y": 48,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 3,
+   "loop": true
+  },
+  "charge_ghost": {
+   "file": "type_ghost.png",
+   "x": 0,
+   "y": 80,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 2
+  },
+  "impact_steel": {
+   "file": "type_steel.png",
+   "x": 0,
+   "y": 0,
+   "w": 48,
+   "h": 48,
+   "frames": 12,
+   "anchor": [
+    24,
+    24
+   ],
+   "rate": 2,
+   "impact": 1
+  },
+  "proj_steel": {
+   "file": "type_steel.png",
+   "x": 0,
+   "y": 48,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 3,
+   "loop": true
+  },
+  "charge_steel": {
+   "file": "type_steel.png",
+   "x": 0,
+   "y": 80,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 2
+  },
+  "impact_fire": {
+   "file": "type_fire.png",
+   "x": 0,
+   "y": 0,
+   "w": 48,
+   "h": 48,
+   "frames": 12,
+   "anchor": [
+    24,
+    24
+   ],
+   "rate": 2,
+   "impact": 1
+  },
+  "proj_fire": {
+   "file": "type_fire.png",
+   "x": 0,
+   "y": 48,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 3,
+   "loop": true
+  },
+  "charge_fire": {
+   "file": "type_fire.png",
+   "x": 0,
+   "y": 80,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 2
+  },
+  "impact_water": {
+   "file": "type_water.png",
+   "x": 0,
+   "y": 0,
+   "w": 48,
+   "h": 48,
+   "frames": 12,
+   "anchor": [
+    24,
+    24
+   ],
+   "rate": 2,
+   "impact": 1
+  },
+  "proj_water": {
+   "file": "type_water.png",
+   "x": 0,
+   "y": 48,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 3,
+   "loop": true
+  },
+  "charge_water": {
+   "file": "type_water.png",
+   "x": 0,
+   "y": 80,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 2
+  },
+  "impact_grass": {
+   "file": "type_grass.png",
+   "x": 0,
+   "y": 0,
+   "w": 48,
+   "h": 48,
+   "frames": 12,
+   "anchor": [
+    24,
+    24
+   ],
+   "rate": 2,
+   "impact": 1
+  },
+  "proj_grass": {
+   "file": "type_grass.png",
+   "x": 0,
+   "y": 48,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 3,
+   "loop": true
+  },
+  "charge_grass": {
+   "file": "type_grass.png",
+   "x": 0,
+   "y": 80,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 2
+  },
+  "impact_electric": {
+   "file": "type_electric.png",
+   "x": 0,
+   "y": 0,
+   "w": 48,
+   "h": 48,
+   "frames": 12,
+   "anchor": [
+    24,
+    24
+   ],
+   "rate": 2,
+   "impact": 1
+  },
+  "proj_electric": {
+   "file": "type_electric.png",
+   "x": 0,
+   "y": 48,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 3,
+   "loop": true
+  },
+  "charge_electric": {
+   "file": "type_electric.png",
+   "x": 0,
+   "y": 80,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 2
+  },
+  "impact_psychic": {
+   "file": "type_psychic.png",
+   "x": 0,
+   "y": 0,
+   "w": 48,
+   "h": 48,
+   "frames": 12,
+   "anchor": [
+    24,
+    24
+   ],
+   "rate": 2,
+   "impact": 1
+  },
+  "proj_psychic": {
+   "file": "type_psychic.png",
+   "x": 0,
+   "y": 48,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 3,
+   "loop": true
+  },
+  "charge_psychic": {
+   "file": "type_psychic.png",
+   "x": 0,
+   "y": 80,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 2
+  },
+  "impact_ice": {
+   "file": "type_ice.png",
+   "x": 0,
+   "y": 0,
+   "w": 48,
+   "h": 48,
+   "frames": 12,
+   "anchor": [
+    24,
+    24
+   ],
+   "rate": 2,
+   "impact": 1
+  },
+  "proj_ice": {
+   "file": "type_ice.png",
+   "x": 0,
+   "y": 48,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 3,
+   "loop": true
+  },
+  "charge_ice": {
+   "file": "type_ice.png",
+   "x": 0,
+   "y": 80,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 2
+  },
+  "impact_dragon": {
+   "file": "type_dragon.png",
+   "x": 0,
+   "y": 0,
+   "w": 48,
+   "h": 48,
+   "frames": 12,
+   "anchor": [
+    24,
+    24
+   ],
+   "rate": 2,
+   "impact": 1
+  },
+  "proj_dragon": {
+   "file": "type_dragon.png",
+   "x": 0,
+   "y": 48,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 3,
+   "loop": true
+  },
+  "charge_dragon": {
+   "file": "type_dragon.png",
+   "x": 0,
+   "y": 80,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 2
+  },
+  "impact_dark": {
+   "file": "type_dark.png",
+   "x": 0,
+   "y": 0,
+   "w": 48,
+   "h": 48,
+   "frames": 12,
+   "anchor": [
+    24,
+    24
+   ],
+   "rate": 2,
+   "impact": 1
+  },
+  "proj_dark": {
+   "file": "type_dark.png",
+   "x": 0,
+   "y": 48,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 3,
+   "loop": true
+  },
+  "charge_dark": {
+   "file": "type_dark.png",
+   "x": 0,
+   "y": 80,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 2
+  },
+  "impact_fairy": {
+   "file": "type_fairy.png",
+   "x": 0,
+   "y": 0,
+   "w": 48,
+   "h": 48,
+   "frames": 12,
+   "anchor": [
+    24,
+    24
+   ],
+   "rate": 2,
+   "impact": 1
+  },
+  "proj_fairy": {
+   "file": "type_fairy.png",
+   "x": 0,
+   "y": 48,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 3,
+   "loop": true
+  },
+  "charge_fairy": {
+   "file": "type_fairy.png",
+   "x": 0,
+   "y": 80,
+   "w": 32,
+   "h": 32,
+   "frames": 6,
+   "anchor": [
+    16,
+    16
+   ],
+   "rate": 2
+  },
+  "beam_water_up": {
+   "file": "beam_water_up.png",
+   "x": 0,
+   "y": 0,
+   "w": 256,
+   "h": 192,
+   "frames": 16,
+   "anchor": [
+    84,
+    100
+   ],
+   "to": [
+    190,
+    62
+   ],
+   "rate": 2,
+   "impact": 6
+  },
+  "beam_water_down": {
+   "file": "beam_water_down.png",
+   "x": 0,
+   "y": 0,
+   "w": 256,
+   "h": 192,
+   "frames": 16,
+   "anchor": [
+    176,
+    66
+   ],
+   "to": [
+    68,
+    102
+   ],
+   "rate": 2,
+   "impact": 6
+  },
+  "beam_ice_up": {
+   "file": "beam_ice_up.png",
+   "x": 0,
+   "y": 0,
+   "w": 256,
+   "h": 192,
+   "frames": 16,
+   "anchor": [
+    84,
+    100
+   ],
+   "to": [
+    190,
+    62
+   ],
+   "rate": 2,
+   "impact": 6
+  },
+  "beam_ice_down": {
+   "file": "beam_ice_down.png",
+   "x": 0,
+   "y": 0,
+   "w": 256,
+   "h": 192,
+   "frames": 16,
+   "anchor": [
+    176,
+    66
+   ],
+   "to": [
+    68,
+    102
+   ],
+   "rate": 2,
+   "impact": 6
+  },
+  "beam_dragon_up": {
+   "file": "beam_dragon_up.png",
+   "x": 0,
+   "y": 0,
+   "w": 256,
+   "h": 192,
+   "frames": 16,
+   "anchor": [
+    84,
+    100
+   ],
+   "to": [
+    190,
+    62
+   ],
+   "rate": 2,
+   "impact": 6
+  },
+  "beam_dragon_down": {
+   "file": "beam_dragon_down.png",
+   "x": 0,
+   "y": 0,
+   "w": 256,
+   "h": 192,
+   "frames": 16,
+   "anchor": [
+    176,
+    66
+   ],
+   "to": [
+    68,
+    102
+   ],
+   "rate": 2,
+   "impact": 6
+  },
+  "beam_electric_up": {
+   "file": "beam_electric_up.png",
+   "x": 0,
+   "y": 0,
+   "w": 256,
+   "h": 192,
+   "frames": 16,
+   "anchor": [
+    84,
+    100
+   ],
+   "to": [
+    190,
+    62
+   ],
+   "rate": 2,
+   "impact": 4
+  },
+  "beam_electric_down": {
+   "file": "beam_electric_down.png",
+   "x": 0,
+   "y": 0,
+   "w": 256,
+   "h": 192,
+   "frames": 16,
+   "anchor": [
+    176,
+    66
+   ],
+   "to": [
+    68,
+    102
+   ],
+   "rate": 2,
+   "impact": 4
+  },
+  "burst_white": {
+   "file": "common.png",
+   "x": 0,
+   "y": 0,
+   "w": 48,
+   "h": 48,
+   "frames": 10,
+   "anchor": [
+    24,
+    24
+   ],
+   "rate": 2
+  },
+  "dust_puff": {
+   "file": "common.png",
+   "x": 0,
+   "y": 48,
+   "w": 32,
+   "h": 24,
+   "frames": 8,
+   "anchor": [
+    16,
+    22
+   ],
+   "rate": 2
+  },
+  "burn": {
+   "file": "common.png",
+   "x": 0,
+   "y": 72,
+   "w": 32,
+   "h": 32,
+   "frames": 8,
+   "anchor": [
+    16,
+    30
+   ],
+   "rate": 3,
+   "loop": true
+  },
+  "poison_bubbles": {
+   "file": "common.png",
+   "x": 0,
+   "y": 104,
+   "w": 32,
+   "h": 40,
+   "frames": 14,
+   "anchor": [
+    16,
+    38
+   ],
+   "rate": 2
+  },
+  "para_sparks": {
+   "file": "common.png",
+   "x": 0,
+   "y": 144,
+   "w": 40,
+   "h": 40,
+   "frames": 8,
+   "anchor": [
+    20,
+    20
+   ],
+   "rate": 3
+  },
+  "sleep_z": {
+   "file": "common.png",
+   "x": 0,
+   "y": 184,
+   "w": 32,
+   "h": 40,
+   "frames": 24,
+   "anchor": [
+    6,
+    36
+   ],
+   "rate": 2
+  },
+  "confusion": {
+   "file": "common.png",
+   "x": 0,
+   "y": 224,
+   "w": 40,
+   "h": 16,
+   "frames": 8,
+   "anchor": [
+    20,
+    8
+   ],
+   "rate": 3,
+   "loop": true
+  },
+  "stat_up": {
+   "file": "common.png",
+   "x": 0,
+   "y": 240,
+   "w": 16,
+   "h": 48,
+   "frames": 12,
+   "anchor": [
+    8,
+    48
+   ],
+   "rate": 2
+  },
+  "stat_down": {
+   "file": "common.png",
+   "x": 0,
+   "y": 288,
+   "w": 16,
+   "h": 48,
+   "frames": 12,
+   "anchor": [
+    8,
+    48
+   ],
+   "rate": 2
+  },
+  "sparkle": {
+   "file": "common.png",
+   "x": 0,
+   "y": 336,
+   "w": 11,
+   "h": 11,
+   "frames": 6,
+   "anchor": [
+    5,
+    5
+   ],
+   "rate": 2
+  },
+  "heal": {
+   "file": "common.png",
+   "x": 0,
+   "y": 347,
+   "w": 48,
+   "h": 64,
+   "frames": 16,
+   "anchor": [
+    24,
+    62
+   ],
+   "rate": 2
+  },
+  "cloud_poison": {
+   "file": "common.png",
+   "x": 0,
+   "y": 411,
+   "w": 48,
+   "h": 40,
+   "frames": 16,
+   "anchor": [
+    24,
+    24
+   ],
+   "rate": 2
+  },
+  "cloud_spore": {
+   "file": "common.png",
+   "x": 0,
+   "y": 451,
+   "w": 48,
+   "h": 40,
+   "frames": 16,
+   "anchor": [
+    24,
+    24
+   ],
+   "rate": 2
+  },
+  "cloud_dark": {
+   "file": "common.png",
+   "x": 0,
+   "y": 491,
+   "w": 48,
+   "h": 40,
+   "frames": 16,
+   "anchor": [
+    24,
+    24
+   ],
+   "rate": 2
+  },
+  "ice_glint": {
+   "file": "common.png",
+   "x": 0,
+   "y": 531,
+   "w": 48,
+   "h": 48,
+   "frames": 8,
+   "anchor": [
+    24,
+    24
+   ],
+   "rate": 3,
+   "loop": true
+  }
+ }
+}

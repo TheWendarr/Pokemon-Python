@@ -28,12 +28,16 @@ RED = (216, 72, 64)
 GRID_TEXT = (196, 202, 216)   # unselected rows on the dark panel
 
 # Animation timings (frames at 60 fps) and battler layout
-LUNGE_DUR = 14          # frames for an attack lunge (out + back)
+LUNGE_DUR = 20          # attack lunge: wind-up 0-5, strike 5-9, hold, return
+LUNGE_HIT = 9           # ...the contact frame, where the move effect starts
+HIT_SHAKE = 10          # frames the target shakes when the effect lands
+CRIT_SHAKE = 14         # frames the screen shakes on a critical hit
+FX_STEP_DUR = 48        # status / stat / heal sheet animations
 INTRO_FLASH = 14        # intro: overworld flashes white twice
 INTRO_CLOSE = 24        # intro: wipe closes over the overworld
 INTRO_OPEN = 18         # intro: wipe opens onto the battlefield
 INTRO_DUR = INTRO_FLASH + INTRO_CLOSE + INTRO_OPEN
-LUNGE_AMP = 9 * S       # pixels of lunge travel
+LUNGE_AMP = 10 * S      # pixels of lunge travel (the strike)
 FAINT_DUR = 26          # frames for a fainting sprite to sink + fade
 FLASH_DUR = 15          # frames a struck sprite blinks
 HP_LERP = 0.2           # HP bar easing factor per frame
@@ -41,7 +45,7 @@ HP_SNAP = 0.6           # close enough to call the drain finished
 EXP_FILL_DUR = 60       # frames for a full EXP bar sweep (scales by distance)
 LEVELUP_DUR  = 48       # frames for the blue level-up glow (sine pulse)
 THROW_ARC = 14          # frames a thrown ball is in flight (send-out)
-THROW_DUR = 26          # send-out: ball flight + materialise
+THROW_DUR = 34          # send-out: ball flight, burst + materialise
 CATCH_FLY = 14          # catch: ball flying at the foe
 CATCH_ABSORB = 10       # catch: foe sucked into the ball
 CATCH_DROP = 8          # catch: ball drops to the ground

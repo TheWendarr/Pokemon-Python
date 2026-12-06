@@ -9,13 +9,18 @@ and a banded ground. A game can replace any biome with its own picture:
 
     battle/<biome>.png     e.g. battle/forest.png (256x192 or 1024x768)
 
-Move effects are short type-coloured animations that play on the target
-right after the attacker lunges: physical moves burst on impact,
-special moves fly from user to target as a trail of particles, and
-status moves ring the user (or the target) with sparkles.
+Move effects follow docs/ANIMATIONS.md. They are drawn from the sprite
+sheets in pkmn/game/fx/ (rendered by tools/make_battle_fx.js with
+codixel): physical moves burst on the target at the lunge's contact
+frame; special moves charge on the user, then fly a projectile (or fire
+a beam: water, ice, dragon, electric) and burst on the target; status
+moves ring the user (or the target) with sparkles. Status conditions,
+stat changes and heals have their own sheets (see `draw_sheet`). If the
+sheets are missing, the procedural fallbacks below are drawn instead.
 """
 from __future__ import annotations
 
+import json
 import math
 import os
 import random
@@ -278,6 +283,133 @@ def _platforms(s, biome, ground, layout="single") -> None:
         pygame.draw.ellipse(s, shade(ground, 0.04), r.inflate(-w // 3, -h // 3))
 
 
+# ── effect sheets (pkmn/game/fx) ─────────────────────────────────────
+
+FX_DIR = os.path.join(os.path.dirname(__file__), "fx")
+BEAM_TYPES = ("water", "ice", "dragon", "electric")
+CHARGE = 12          # special moves: frames the user charges up
+TRAVEL = 16          # ...and frames the projectile flies
+
+
+class Sheets:
+    """Lazily loaded effect sheets. Frames are cut from the PNG strips the
+    manifest (fx.json) describes, scaled up to the S grid and cached."""
+
+    def __init__(self, folder: str = FX_DIR):
+        self.folder = folder
+        self.anims: dict | None = None
+        self._img: dict[str, pygame.Surface] = {}
+        self._frames: dict[tuple, tuple] = {}
+
+    def _manifest(self) -> dict:
+        if self.anims is None:
+            try:
+                with open(os.path.join(self.folder, "fx.json")) as f:
+                    self.anims = json.load(f)["anims"]
+            except (OSError, ValueError, KeyError):
+                self.anims = {}
+        return self.anims
+
+    def has(self, name: str) -> bool:
+        return name in self._manifest()
+
+    def meta(self, name: str) -> dict:
+        return self._manifest()[name]
+
+    def length(self, name: str) -> int:
+        """Game frames one pass of the animation takes."""
+        a = self.meta(name)
+        return a["frames"] * a["rate"]
+
+    def frame(self, name: str, i: int, flip: tuple = (False, False)):
+        """(surface, offset) of sheet frame i: the surface is cropped to its
+        visible pixels and scaled by S; offset is where its top-left sits
+        relative to the animation's anchor, in screen pixels."""
+        key = (name, i, flip)
+        hit = self._frames.get(key)
+        if hit is not None:
+            return hit
+        a = self.meta(name)
+        img = self._img.get(a["file"])
+        if img is None:
+            img = pygame.image.load(os.path.join(self.folder, a["file"]))
+            if pygame.display.get_init() and pygame.display.get_surface():
+                img = img.convert_alpha()
+            self._img[a["file"]] = img
+        w, h = a["w"], a["h"]
+        sub = img.subsurface((a["x"] + i * w, a["y"], w, h))
+        if flip[0] or flip[1]:
+            sub = pygame.transform.flip(sub, *flip)
+        box = sub.get_bounding_rect()
+        ax, ay = a["anchor"]
+        if flip[0]:
+            ax = w - 1 - ax
+        if flip[1]:
+            ay = h - 1 - ay
+        if box.w == 0:
+            out = (None, (0, 0))
+        else:
+            crop = sub.subsurface(box)
+            out = (pygame.transform.scale(crop, (box.w * S, box.h * S)),
+                   ((box.x - ax) * S, (box.y - ay) * S))
+        self._frames[key] = out
+        return out
+
+
+_sheets = Sheets()
+
+
+def sheets() -> Sheets:
+    return _sheets
+
+
+def draw_sheet(surf, name: str, t: int, at, *, flip=(False, False),
+               loop: bool = False) -> bool:
+    """Draw game frame `t` of sheet animation `name` with its anchor on the
+    screen point `at`. Returns False once a non-looping animation is over
+    (or when the sheet is missing)."""
+    sh = _sheets
+    if t < 0 or not sh.has(name):
+        return False
+    a = sh.meta(name)
+    i = t // a["rate"]
+    if i >= a["frames"]:
+        if not loop:
+            return False
+        i %= a["frames"]
+    img, (ox, oy) = sh.frame(name, i, tuple(flip))
+    if img is not None:
+        surf.blit(img, (int(at[0]) // S * S + ox, int(at[1]) // S * S + oy))
+    return True
+
+
+def _uses_beam(fx: dict) -> bool:
+    return (fx.get("category") == "special" and fx.get("beam", True)
+            and fx.get("type") in BEAM_TYPES
+            and _sheets.has(f"beam_{fx['type']}_up"))
+
+
+def fx_timing(fx: dict) -> tuple[int, int]:
+    """(duration, impact frame) of a move effect, in game frames counted
+    from the lunge's contact frame. Without sheets this is the procedural
+    effect's FX_DUR."""
+    t = fx.get("type", "normal")
+    if not _sheets.has(f"impact_{t}"):
+        return FX_DUR, FX_DUR // 3
+    imp = _sheets.length(f"impact_{t}")
+    cat = fx.get("category", "physical")
+    if cat == "status" or fx.get("self"):
+        return FX_DUR, -1
+    if cat == "special":
+        if _uses_beam(fx):
+            name = f"beam_{t}_up"
+            hit = CHARGE + _sheets.meta(name)["impact"] * _sheets.meta(name)["rate"]
+            return max(CHARGE + _sheets.length(name), hit + imp), hit
+        hit = CHARGE + TRAVEL
+        return (hit + 8 if fx.get("miss") else hit + imp), hit
+    return imp + 4, 0
+
+
 # ── move effects ─────────────────────────────────────────────────────
 
 def type_color(type_id: str) -> tuple:
@@ -314,8 +446,39 @@ def _orb(surf, col, hi, x, y, r) -> None:
 
 
 def draw_move_fx(surf, fx: dict, t: int, src, dst) -> None:
-    """Draw frame `t` (0..FX_DUR) of a move effect from the user's centre
-    `src` to the target's centre `dst`. fx = {type, category, self}."""
+    """Draw frame `t` (0..fx_timing(fx)[0]) of a move effect from the
+    user's centre `src` to the target's centre `dst`.
+    fx = {type, category, self, miss?, beam?}."""
+    typ = fx.get("type", "normal")
+    cat = fx.get("category", "physical")
+    if (_sheets.has(f"impact_{typ}") and cat != "status"
+            and not fx.get("self")):
+        _sheet_move_fx(surf, fx, t, src, dst)
+        return
+    _procedural_move_fx(surf, fx, t, src, dst)
+
+
+def _sheet_move_fx(surf, fx, t, src, dst) -> None:
+    typ, cat = fx.get("type", "normal"), fx.get("category", "physical")
+    leftward = dst[0] < src[0]          # the foe attacking the player
+    _dur, hit = fx_timing(fx)
+    if cat == "special":
+        draw_sheet(surf, f"charge_{typ}", t, src)
+        if _uses_beam(fx):
+            name = f"beam_{typ}_{'down' if leftward else 'up'}"
+            if t >= CHARGE:
+                draw_sheet(surf, name, t - CHARGE, src)
+        elif CHARGE <= t < hit + (8 if fx.get("miss") else 0):
+            k = (t - CHARGE) / TRAVEL   # > 1 on a miss: flies on past
+            x = src[0] + (dst[0] - src[0]) * k
+            y = src[1] + (dst[1] - src[1]) * k - math.sin(math.pi * min(1, k)) * 10 * S
+            draw_sheet(surf, f"proj_{typ}", t - CHARGE, (x, y),
+                       flip=(leftward, leftward), loop=True)
+    if not fx.get("miss") and t >= hit:
+        draw_sheet(surf, f"impact_{typ}", t - hit, dst, flip=(leftward, False))
+
+
+def _procedural_move_fx(surf, fx: dict, t: int, src, dst) -> None:
     col = type_color(fx.get("type", "normal"))
     hi = shade(col, 0.55)
     k = t / FX_DUR

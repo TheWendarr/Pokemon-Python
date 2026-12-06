@@ -358,3 +358,121 @@ def test_doubles_battlers_stand_on_their_platforms():
             assert (x + w // 2, y + h) == (ax, ay)       # feet on the anchor
             assert ay % SCALE == 0
     pygame.quit()
+
+
+# ── effect sheets (pkmn/game/fx, made by tools/make_battle_fx.js) ────
+
+TYPES = ("normal", "fighting", "flying", "poison", "ground", "rock", "bug",
+         "ghost", "steel", "fire", "water", "grass", "electric", "psychic",
+         "ice", "dragon", "dark", "fairy")
+
+
+def test_fx_sheets_cover_every_type_and_fit_their_images():
+    from pkmn.game import battle_fx
+    sh = battle_fx.Sheets()
+    names = [f"{k}_{t}" for t in TYPES for k in ("impact", "proj", "charge")]
+    names += [f"beam_{t}_{d}" for t in battle_fx.BEAM_TYPES
+              for d in ("up", "down")]
+    names += ["burst_white", "dust_puff", "burn", "poison_bubbles",
+              "para_sparks", "sleep_z", "confusion", "stat_up", "stat_down",
+              "sparkle", "heal", "cloud_poison", "cloud_spore", "cloud_dark",
+              "ice_glint"]
+    for n in names:
+        assert sh.has(n), n
+        a = sh.meta(n)
+        img = pygame.image.load(os.path.join(battle_fx.FX_DIR, a["file"]))
+        assert a["x"] + a["w"] * a["frames"] <= img.get_width(), n
+        assert a["y"] + a["h"] <= img.get_height(), n
+        # every animation shows something in its first frames
+        assert any(sh.frame(n, i)[0] is not None for i in range(3)), n
+
+
+def test_move_fx_timing_and_sheet_drawing():
+    from pkmn.game import battle_fx
+    phys = {"type": "fighting", "category": "physical"}
+    spec = {"type": "fire", "category": "special"}
+    beam = {"type": "water", "category": "special"}
+    miss = {"type": "fire", "category": "special", "miss": True}
+    assert battle_fx.fx_timing(phys)[1] == 0          # bursts on contact
+    d, hit = battle_fx.fx_timing(spec)
+    assert hit == battle_fx.CHARGE + battle_fx.TRAVEL and d > hit
+    assert battle_fx.fx_timing(miss)[0] < d            # no impact burst
+    assert battle_fx.fx_timing(beam)[1] > battle_fx.CHARGE
+    for fx in (phys, spec, beam, miss):
+        dur, hit = battle_fx.fx_timing(fx)
+        lit = []
+        for t in range(0, dur, 2):
+            surf = pygame.Surface((1024, 768))
+            surf.fill((0, 0, 0))
+            battle_fx.draw_move_fx(surf, fx, t, (260, 400), (760, 250))
+            lit.append(any(surf.get_at((x, y))[:3] != (0, 0, 0)
+                           for x in range(0, 1024, 4)
+                           for y in range(0, 768, 4)))
+        assert sum(lit) > len(lit) // 2, fx
+
+
+def test_missing_sheets_fall_back_to_procedural(tmp_path, monkeypatch):
+    from pkmn.game import battle_fx
+    monkeypatch.setattr(battle_fx, "_sheets", battle_fx.Sheets(str(tmp_path)))
+    fx = {"type": "fire", "category": "special"}
+    assert battle_fx.fx_timing(fx) == (battle_fx.FX_DUR, battle_fx.FX_DUR // 3)
+    surf = pygame.Surface((400, 300))
+    surf.fill((0, 0, 0))
+    battle_fx.draw_move_fx(surf, fx, 6, (80, 220), (300, 80))
+    assert any(surf.get_at((x, y))[:3] != (0, 0, 0)
+               for x in range(0, 400, 4) for y in range(0, 300, 4))
+    assert not battle_fx.draw_sheet(surf, "burn", 0, (10, 10))
+
+
+def test_lunge_has_wind_up_strike_and_return():
+    from pkmn.game.battle_draw import lunge_offset
+    from pkmn.game.battle_timing import LUNGE_DUR, LUNGE_HIT
+    assert lunge_offset(3) < 0                  # pulls back first
+    assert lunge_offset(LUNGE_HIT) == 1.0       # full reach at contact
+    assert lunge_offset(LUNGE_HIT + 1) == 1.0   # ...and holds there
+    assert 0 < lunge_offset(LUNGE_HIT + 5) < 1
+    assert lunge_offset(LUNGE_DUR) == 0.0
+
+
+def test_move_outcome_looks_ahead_to_the_result():
+    from pkmn.battle.events import E, Event
+    from pkmn.battle.state import P1, P2
+    from pkmn.game.battle_timeline import _move_outcome
+    evs = [Event(E.MOVE_USED, P1, {}),
+           Event(E.DAMAGE, P2, {"crit": True, "remaining_hp": 3}),
+           Event(E.MOVE_USED, P2, {}),
+           Event(E.MOVE_MISSED, P2, {})]
+    assert _move_outcome(evs, 0, P1) == {"miss": False, "hit": True,
+                                         "crit": True}
+    assert _move_outcome(evs, 2, P2) == {"miss": True, "hit": False,
+                                         "crit": False}
+
+
+@needs_data
+def test_status_and_stat_events_queue_sheet_animations():
+    from pkmn.battle.events import E, Event
+    from pkmn.battle.state import P1, P2
+    from pkmn.core.pokemon import PokemonState
+    from pkmn.game.battle_scene import BattleScene
+    from pkmn.game.scene import Game
+    pygame.display.set_mode((1, 1))
+    g = Game(headless=True, seed=4, mute=True)
+    wild = PokemonState.generate(g.data, "patrat", 3, rng=g.state.rng)
+    g.push(BattleScene(g, [wild], wild=True))
+    bs = g.top
+    bs.steps = []
+    bs._enqueue([
+        Event(E.STATUS_APPLIED, P2, {"status": "burn", "pokemon": "Patrat"}),
+        Event(E.STAT_CHANGE, P1, {"pokemon": "X", "stat": "attack",
+                                  "change": -1, "stage": -1}),
+        Event(E.ASLEEP, P2, {"pokemon": "Patrat"})])
+    fx = [(s["side"], s["name"]) for s in bs.steps if s["kind"] == "fx"]
+    assert fx == [(P2, "burn"), (P1, "stat_down"), (P2, "sleep_z")]
+    # each plays as an animation the timeline waits for, and draws
+    bs.revealed = {P1: True, P2: True}
+    bs.mode, bs.cur = "anim", None
+    bs._advance_steps()
+    assert bs.anim and bs.anim["type"] == "fx" and bs.anim["name"] == "burn"
+    bs.anim["t"] = 10
+    g.draw()
+    pygame.quit()
