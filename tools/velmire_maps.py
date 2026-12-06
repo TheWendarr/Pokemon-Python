@@ -1,0 +1,606 @@
+"""Map toolkit for the Velmire region: a tileset that collects tiles on
+demand, ASCII map layouts with object markers, auto-linked doors, and
+the TMX writer.
+
+Layout conventions (outdoor maps):
+    uppercase letters and symbols are tiles (see OUTDOOR legend);
+    lowercase letters and digits are *markers*: an object (NPC, warp,
+    sign, trigger...) stands there, on the tile named in its spec
+    (default: the map's ground). '%' cells are building footprints; the
+    building is drawn around the door marker inside it.
+
+Interior maps use the ROOM legend instead.
+"""
+from __future__ import annotations
+
+import json
+import os
+from xml.sax.saxutils import quoteattr
+
+import pygame
+
+import art
+import velmire_art as V
+
+T = 16
+FRAMES, FRAME_MS = 3, 320
+
+# ── tile definitions ─────────────────────────────────────────────────
+# name -> (painter(s, ground_painter, phase), flags, animated)
+GROUNDS = {
+    "grass": V.grass, "peat": V.peat, "moss": V.moss, "salt": V.salt,
+    "sand": V.sand, "cobble": V.cobble, "dirt": V.dirt, "cave": V.cave_floor,
+    "wood": V.floor_wood, "tile": V.floor_tile, "stone": V.floor_stone,
+    "deck": lambda s: V.boardwalk(s, True),
+}
+WATERS = {"sea": V.water, "bog": V.bog_water, "flood": V.water_inside}
+
+
+def _g(f):
+    """Painter that ignores ground and phase."""
+    return lambda s, g, p: f(s)
+
+
+def _on(f, *a, **k):
+    """Painter drawn on the map's ground."""
+    return lambda s, g, p: f(s, g, *a, **k)
+
+
+def _anim(f, *a):
+    return lambda s, g, p: f(s, p, *a)
+
+
+TILES = {
+    # walkable decoration
+    "flowers": (_on(V.flowers), {}, False),
+    "flowers_w": (_on(V.flowers, petal=(236, 236, 246)), {}, False),
+    "small_caps": (_g(V.small_caps), {}, False),
+    "board_v": (_g(V.boardwalk), {}, False),
+    "board_h": (_g(lambda s: V.boardwalk(s, True)), {}, False),
+    "rails": (_on(V.rails), {}, False),
+    "nets": (_on(V.nets), {}, False),
+    "dark": (_g(lambda s: s.fill((20, 16, 22))), {}, False),
+    # tall grass (wild encounters)
+    "sedge": (_g(V.sedge), {"grass": True}, False),
+    "glowgrass": (_g(V.glowgrass), {"grass": True}, False),
+    "saltgrass": (_g(V.salt_grass), {"grass": True}, False),
+    "beachgrass": (_g(V.beach_grass), {"grass": True}, False),
+    "tall": (_g(V.tall_grass), {"grass": True}, False),
+    # water
+    "lily": (_anim(V.lily), {"surf": True}, True),
+    "waterfall": (_anim(V.waterfall), {"surf": True, "waterfall": True}, True),
+    "sea_rock": (_anim(V.sea_rock), {"blocked": True}, True),
+    "punt": (_anim(V.punt), {"blocked": True}, True),
+    "chimney": (_anim(V.chimney), {"blocked": True}, True),
+    "sunk_l": (_anim(lambda s, p: V.sunken_roof(s, "l", p)), {"blocked": True}, True),
+    "sunk_m": (_anim(lambda s, p: V.sunken_roof(s, "", p)), {"blocked": True}, True),
+    "sunk_r": (_anim(lambda s, p: V.sunken_roof(s, "r", p)), {"blocked": True}, True),
+    # solid
+    "conifer": (_on(V.conifer), {"blocked": True}, False),
+    "broadleaf": (_on(V.broadleaf), {"blocked": True}, False),
+    "glowcap": (lambda s, g, p: V.glowcap(s, p, g), {"blocked": True}, True),
+    "headbutt": (_on(V.headbutt_tree), {"blocked": True, "headbutt_tree": True}, False),
+    "cattail": (_g(V.cattail), {"blocked": True}, False),
+    "stump": (_on(V.stump), {"blocked": True}, False),
+    "boulder": (_on(V.boulder), {"blocked": True}, False),
+    "salt_pile": (_g(V.salt_pile), {"blocked": True}, False),
+    "cliff": (_g(V.cliff), {"blocked": True}, False),
+    "cliff_salt": (_g(lambda s: V.cliff(s, (200, 194, 184))), {"blocked": True}, False),
+    "cliff_top": (_on(V.cliff_top), {"blocked": True}, False),
+    "cave_wall": (_g(V.cave_wall), {"blocked": True}, False),
+    "cave_mouth": (_g(V.cave_entrance), {}, False),
+    "mine_beam": (_g(V.mine_beam), {"blocked": True}, False),
+    "minecart": (_g(V.minecart), {"blocked": True}, False),
+    "ladder": (_g(V.ladder), {}, False),
+    "sign": (_on(V.sign), {"blocked": True}, False),
+    "lamp": (lambda s, g, p: V.lamp_post(s, g, p), {"blocked": True}, True),
+    "fence": (_on(V.fence), {"blocked": True}, False),
+    "pen": (_on(V.pen_fence), {"blocked": True}, False),
+    "barricade": (_on(V.barricade), {"blocked": True}, False),
+    "crate": (_on(V.crate), {"blocked": True}, False),
+    "barrel": (_on(V.barrel), {"blocked": True}, False),
+    # one-way ledges
+    "ledge_down": (_on(V.ledge, "down"), {"ledge_down": True}, False),
+    "ledge_left": (_on(V.ledge, "left"), {"ledge_left": True}, False),
+    "ledge_right": (_on(V.ledge, "right"), {"ledge_right": True}, False),
+    # field-move obstacles: drawn on an upper layer over the ground
+    "bramble": (_on(V.bramble), {"blocked": True, "cuttable": True}, False),
+    "rubble": (_on(V.rubble), {"blocked": True, "rock_smash": True}, False),
+    # interiors
+    "wall": (_g(V.int_wall), {"blocked": True}, False),
+    "wall_win": (_g(V.int_wall_window), {"blocked": True}, False),
+    "wall_clinic": (_g(lambda s: V.int_wall(s, (236, 228, 228), (176, 90, 90))), {"blocked": True}, False),
+    "wall_stone": (_g(lambda s: V.int_wall(s, (150, 146, 150), (96, 90, 96))), {"blocked": True}, False),
+    "wall_mine": (_g(V.cave_wall), {"blocked": True}, False),
+    "stained": (_g(V.stained_glass), {"blocked": True}, False),
+    "void": (_g(V.void), {"blocked": True}, False),
+    "wall_cap": (_g(V.wall_cap), {"blocked": True}, False),
+    "counter": (_on(V.counter), {"blocked": True, "counter": True}, False),
+    "bed_t": (lambda s, g, p: V.bed(s, "top", g), {"blocked": True}, False),
+    "bed_b": (lambda s, g, p: V.bed(s, "bottom", g), {"blocked": True}, False),
+    "table": (_on(V.table), {"blocked": True}, False),
+    "chair": (_on(V.chair), {}, False),
+    "books": (_g(V.shelf), {"blocked": True}, False),
+    "jars": (_g(lambda s: V.shelf(s, False)), {"blocked": True}, False),
+    "plant": (_on(V.plant), {"blocked": True}, False),
+    "rug": (_on(V.rug), {}, False),
+    "rug_blue": (_on(V.rug, color=(60, 80, 140)), {}, False),
+    "mat": (_on(V.mat), {}, False),
+    "pc": (_g(V.pc_terminal), {"blocked": True}, False),
+    "healer": (_g(V.heal_machine), {"blocked": True}, False),
+    "fireplace": (_g(V.fireplace), {"blocked": True}, False),
+    "pew": (_g(V.pew), {"blocked": True}, False),
+    "altar": (_g(V.altar), {"blocked": True}, False),
+    "stairs_up": (lambda s, g, p: V.stairs(s, True), {}, False),
+    "stairs_down": (lambda s, g, p: V.stairs(s, False), {}, False),
+    "bell_tl": (_g(lambda s: V.bell_great(s, "tl")), {"blocked": True}, False),
+    "bell_tr": (_g(lambda s: V.bell_great(s, "tr")), {"blocked": True}, False),
+    "bell_bl": (_g(lambda s: V.bell_great(s, "bl")), {"blocked": True}, False),
+    "bell_br": (_g(lambda s: V.bell_great(s, "br")), {"blocked": True}, False),
+}
+UPPER = {"bramble", "rubble"}           # live on the upper layer
+
+# map-relative roles a legend char can name
+ROLES = {".": "@ground", ":": "@path", "~": "@water", ",": "@tall",
+         "T": "@tree"}
+
+OUTDOOR = {
+    "=": "board_v", "-": "board_h", "O": "lily", "W": "waterfall",
+    "Q": "sea_rock", "Y": "headbutt", "G": "glowcap", "*": "@deco",
+    "B": "bramble", "R": "rubble", "K": "boulder", "^": "@cliff",
+    "_": "cliff_top", "V": "ledge_down", "<": "ledge_left",
+    ">": "ledge_right", "#": "cave_wall", "|": "fence", "F": "pen",
+    "X": "barricade", "L": "lamp", "C": "crate", "U": "barrel",
+    "J": "nets", "P": "punt", "S": "salt_pile", "I": "cattail",
+    "H": "rails", "M": "minecart", "Z": "mine_beam", "E": "stump",
+    "&": "chimney", "(": "sunk_l", "+": "sunk_m", ")": "sunk_r",
+    "N": "sign", "A": "small_caps", "D": "cave_mouth", "!": "dark",
+    "%": "@bldg",
+}
+ROOM = {
+    "#": "@wall", "Y": "wall_win", "K": "books", "J": "jars", "C": "counter",
+    "B": "bed_t", "E": "bed_b", "T": "table", "H": "chair", "P": "plant",
+    "R": "rug", "Q": "pc", "+": "healer", "F": "fireplace", "=": "pew",
+    "A": "altar", "S": "stained", "U": "stairs_up", "D": "stairs_down",
+    " ": "void", "~": "@water", "G": "@bell", "!": "crate", "?": "barrel",
+    "Z": "mine_beam", "M": "minecart", "L": "ladder", "O": "rug_blue",
+    "X": "rubble", "^": "@wall",
+}
+for _c in ROLES:
+    OUTDOOR.setdefault(_c, ROLES[_c])
+    ROOM.setdefault(_c, ROLES[_c])
+ROOM.pop("T", None)
+ROOM["T"] = "table"
+ROOM["R"] = "rug"
+
+
+def is_marker(ch: str) -> bool:
+    return ch.isdigit() or (ch.isalpha() and ch.islower())
+
+
+# ── tileset ──────────────────────────────────────────────────────────
+
+class Tileset:
+    COLS = 16
+
+    def __init__(self):
+        self.keys: list = []
+        self.index: dict = {}
+        self.flags: dict = {}                 # id -> {flag: value}
+        self.anim: dict = {}                  # first id -> [ids]
+
+    def _add(self, key, flags) -> int:
+        if key not in self.index:
+            self.index[key] = len(self.keys)
+            self.keys.append(key)
+            if flags:
+                self.flags[self.index[key]] = dict(flags)
+        return self.index[key]
+
+    def get(self, key, flags=None, animated=False) -> int:
+        """Tile id for `key` (a tuple whose last element is the frame when
+        animated); animated keys register all frames and the animation."""
+        if not animated:
+            return self._add(key, flags)
+        ids = [self._add(key + (f,), flags) for f in range(FRAMES)]
+        self.anim[ids[0]] = ids
+        return ids[0]
+
+    def _paint(self, s, key):
+        kind = key[0]
+        if kind == "ground":
+            GROUNDS[key[1]](s)
+        elif kind == "water":
+            WATERS[key[1]](s, key[-1])
+        elif kind == "tile":
+            _, name, ground = key[:3]
+            phase = key[3] if len(key) > 3 else 0
+            paint = TILES[name][0]
+            paint(s, GROUNDS[ground], phase)
+        elif kind == "edge":
+            _, inner_kind, inner, outer, mask = key[:5]
+            phase = key[5] if len(key) > 5 else 0
+            a = pygame.Surface((T, T))
+            if inner_kind == "water":
+                WATERS[inner](a, phase)
+            else:
+                GROUNDS[inner](a)
+            b = pygame.Surface((T, T))
+            GROUNDS[outer](b)
+            if inner_kind == "water":
+                art.blend_edges(s, a, b, mask, depth=(2, 4),
+                                foam=(222, 238, 250) if inner == "sea" else None)
+            else:
+                art.blend_edges(s, a, b, mask, depth=(1, 3),
+                                rim=art.shade(a.get_at((8, 8))[:3], -0.22))
+        elif kind == "bldg":
+            _, style, part, ground = key
+            GROUNDS[ground](s)
+            top = pygame.Surface((T, T), pygame.SRCALPHA)
+            if style == "lighthouse":
+                V.lighthouse(top, part)
+            elif style == "steeple":
+                V.steeple(top, part)
+            else:
+                V.building(top, style, part)
+            s.blit(top, (0, 0))
+
+    def write(self, out: str, name: str) -> None:
+        n = len(self.keys)
+        rows = -(-n // self.COLS)
+        sheet = pygame.Surface((self.COLS * T, rows * T), pygame.SRCALPHA)
+        for i, key in enumerate(self.keys):
+            cell = pygame.Surface((T, T), pygame.SRCALPHA)
+            self._paint(cell, key)
+            sheet.blit(cell, ((i % self.COLS) * T, (i // self.COLS) * T))
+        pygame.image.save(sheet, f"{out}/tiles.png")
+        out_tiles = []
+        for i in range(n):
+            fl = self.flags.get(i, {})
+            props = "".join(
+                f'<property name="{k}" type="bool" value="true"/>'
+                for k, v in sorted(fl.items()) if v is True)
+            anim = self.anim.get(i)
+            if not props and not anim:
+                continue
+            body = f"<properties>{props}</properties>" if props else ""
+            if anim:
+                body += "<animation>" + "".join(
+                    f'<frame tileid="{f}" duration="{FRAME_MS}"/>'
+                    for f in anim) + "</animation>"
+            out_tiles.append(f'  <tile id="{i}">{body}</tile>')
+        with open(f"{out}/tiles.tsx", "w") as f:
+            f.write(
+                f'<?xml version="1.0" encoding="UTF-8"?>\n'
+                f'<tileset version="1.10" name="{name}" tilewidth="{T}"'
+                f' tileheight="{T}" tilecount="{n}" columns="{self.COLS}">\n'
+                f' <image source="tiles.png" width="{self.COLS * T}"'
+                f' height="{rows * T}"/>\n' + "\n".join(out_tiles)
+                + "\n</tileset>\n")
+
+
+# ── maps ─────────────────────────────────────────────────────────────
+
+class Map:
+    """One map: an ASCII layout plus how its roles resolve, its marker
+    objects and its properties. `build` turns it into tile ids."""
+
+    def __init__(self, name, rows, *, room=False, ground="grass",
+                 path=None, water="sea", tall="tall", tree="conifer",
+                 deco="flowers", cliff="cliff", wall="wall", props=None,
+                 markers=None, objects=None):
+        self.name = name
+        w = max(len(r) for r in rows)
+        bad = [i for i, r in enumerate(rows) if len(r) != w]
+        if bad:
+            raise ValueError(f"{name}: rows {bad} are not {w} wide")
+        self.rows = [list(r) for r in rows]
+        self.w, self.h = w, len(rows)
+        self.room = room
+        self.ground, self.path, self.water = ground, path or ground, water
+        self.tall, self.tree, self.deco = tall, tree, deco
+        self.cliff, self.wall = cliff, wall
+        self.props = dict(props or {})
+        self.markers = markers or {}
+        self.extra = objects or []          # (kind, x, y, props)
+        self.legend = ROOM if room else OUTDOOR
+        self.pos: dict = {}                 # marker -> [(x, y)]
+        for y, row in enumerate(self.rows):
+            for x, ch in enumerate(row):
+                if is_marker(ch):
+                    self.pos.setdefault(ch, []).append((x, y))
+        self.markers = {k: v for k, v in self.markers.items()}
+        missing = set(self.pos) - set(self.markers)
+        if missing:
+            raise ValueError(f"{name}: markers without specs: {sorted(missing)}")
+        self.buildings: dict = {}           # (x, y) -> (style, part)
+        self.doors: set = set()
+
+    def at(self, m):
+        return self.pos[m][0]
+
+    # cell -> tile name or role, with markers replaced by their tile
+    def cell(self, x, y) -> str:
+        ch = self.rows[y][x]
+        if is_marker(ch):
+            spec = self.markers[ch]
+            return spec.get("tile", "@ground")
+        if ch not in self.legend:
+            raise ValueError(f"{self.name}: unknown char {ch!r} at {x},{y}")
+        return self.legend[ch]
+
+    def kind(self, x, y) -> str:
+        """Terrain class used for autotiling: 'water', 'path' or 'other'."""
+        if not (0 <= x < self.w and 0 <= y < self.h):
+            return None
+        if (x, y) in self.buildings:
+            return "other"
+        c = self.cell(x, y)
+        if c == "@water":
+            return "water"
+        if c in ("lily", "waterfall", "sea_rock", "punt", "chimney",
+                 "sunk_l", "sunk_m", "sunk_r"):
+            return "water"
+        if c in ("@path", "board_v", "board_h", "mat"):
+            return "path"
+        return "other"
+
+    def mask(self, x, y, kind) -> int:
+        def out(xx, yy):
+            k = self.kind(xx, yy)
+            return k is not None and k != kind
+
+        m = 0
+        for bit, dx, dy in ((art.N, 0, -1), (art.E, 1, 0),
+                            (art.S_, 0, 1), (art.W, -1, 0)):
+            if out(x + dx, y + dy):
+                m |= bit
+        for bit, dx, dy, a, b in ((art.NE, 1, -1, art.N, art.E),
+                                  (art.SE, 1, 1, art.S_, art.E),
+                                  (art.SW, -1, 1, art.S_, art.W),
+                                  (art.NW, -1, -1, art.N, art.W)):
+            if not (m & a) and not (m & b) and out(x + dx, y + dy):
+                m |= bit
+        return m
+
+    def place_buildings(self, specs):
+        """Draw each door marker's building over its '%' footprint."""
+        seen = set()
+        for m, spec in specs.items():
+            if "bldg" not in spec:
+                continue
+            for (dx, dy) in self.pos[m]:
+                cells = self._footprint(dx, dy)
+                seen |= cells
+                xs = [c[0] for c in cells]
+                ys = [c[1] for c in cells]
+                x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+                style = spec["bldg"]
+                for y in range(y0, y1 + 1):
+                    for x in range(x0, x1 + 1):
+                        if (x, y) not in cells:
+                            raise ValueError(f"{self.name}: footprint of {m!r} not a rectangle")
+                        side = "l" if x == x0 else "r" if x == x1 else ""
+                        if style == "lighthouse":
+                            part = f"r{y - y0}c{x - x0}"
+                        elif y == y0:
+                            part = f"roof_t{side}"
+                        elif y == y0 + 1:
+                            part = f"roof_b{side}"
+                        elif (x, y) == (dx, dy):
+                            part = f"door_{side}" if side else "door"
+                        elif side:
+                            part = f"wall_{side}"
+                        else:
+                            part = "window" if (x - x0) % 2 == 1 else "wall"
+                        self.buildings[(x, y)] = (style, part)
+                self.doors.add((dx, dy))
+        for y, row in enumerate(self.rows):
+            for x, ch in enumerate(row):
+                if ch == "%" and (x, y) not in seen:
+                    raise ValueError(f"{self.name}: stray building cell at {x},{y}")
+        for (x, y), part in specs.get("_steeples", {}).items():
+            self.buildings[(x, y)] = ("steeple", part)
+
+    def _footprint(self, x, y):
+        cells, todo = set(), [(x, y)]
+        while todo:
+            c = todo.pop()
+            if c in cells:
+                continue
+            cx, cy = c
+            if not (0 <= cx < self.w and 0 <= cy < self.h):
+                continue
+            if c != (x, y) and self.rows[cy][cx] != "%":
+                continue
+            cells.add(c)
+            todo += [(cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)]
+        return cells
+
+    def resolve(self, ts: Tileset, x, y):
+        """(ground_id, upper_id or None) for one cell."""
+        g = self.ground
+        if (x, y) in self.buildings:
+            style, part = self.buildings[(x, y)]
+            flags = {} if (x, y) in self.doors else {"blocked": True}
+            return ts.get(("bldg", style, part, g), flags), None
+        c = self.cell(x, y)
+        if c == "@ground":
+            return ts.get(("ground", g)), None
+        if c == "@path":
+            if self.path != g and not self.room:
+                m = self.mask(x, y, "path")
+                if m:
+                    return ts.get(("edge", "ground", self.path, g, m)), None
+            return ts.get(("ground", self.path)), None
+        if c == "@water":
+            m = self.mask(x, y, "water")
+            surf = {"surf": True}
+            if m:
+                return ts.get(("edge", "water", self.water, g, m), surf, True), None
+            return ts.get(("water", self.water), surf, True), None
+        if c == "@tall":
+            c = self.tall
+        elif c == "@tree":
+            c = self.tree
+        elif c == "@deco":
+            c = self.deco
+        elif c == "@cliff":
+            c = self.cliff
+        elif c == "@wall":
+            below = self.rows[y + 1][x] if y + 1 < self.h else "#"
+            face = below not in ("#", " ", "^") and self.legend.get(below) != "@wall"
+            c = self.wall if face or self.wall == "wall_mine" else "wall_cap"
+        elif c == "@bell":
+            left = self.rows[y][x - 1] == "G" if x else False
+            up = self.rows[y - 1][x] == "G" if y else False
+            c = "bell_" + ("b" if up else "t") + ("r" if left else "l")
+        elif c == "@bldg":
+            raise ValueError(f"{self.name}: building cell {x},{y} has no door")
+        if c in GROUNDS:
+            return ts.get(("ground", c)), None
+        paint, flags, animated = TILES[c]
+        tid = ts.get(("tile", c, g), flags, animated)
+        if c in UPPER:
+            return ts.get(("ground", g)), tid
+        return tid, None
+
+
+def _attr(v) -> str:
+    if isinstance(v, bool):
+        return f'type="bool" value="{str(v).lower()}"'
+    if isinstance(v, int):
+        return f'type="int" value="{v}"'
+    if isinstance(v, (list, dict)):
+        v = json.dumps(v)
+    return f"value={quoteattr(str(v))}"
+
+
+def write_tmx(out, m: Map, ts: Tileset, objects) -> None:
+    ground, upper = [], []
+    for y in range(m.h):
+        gr, up = [], []
+        for x in range(m.w):
+            a, b = m.resolve(ts, x, y)
+            gr.append(a + 1)
+            up.append(0 if b is None else b + 1)
+        ground.append(gr)
+        upper.append(up)
+
+    def csv(grid):
+        return ",\n".join(",".join(str(c) for c in row) for row in grid)
+
+    props = ""
+    if m.props:
+        props = " <properties>" + "".join(
+            f'<property name="{k}" {_attr(v)}/>' for k, v in m.props.items()) \
+            + "</properties>\n"
+    layers = (f' <layer id="1" name="ground" width="{m.w}" height="{m.h}">\n'
+              f'  <data encoding="csv">\n{csv(ground)}\n</data>\n </layer>\n')
+    if any(any(r) for r in upper):
+        layers += (f' <layer id="3" name="obstacles" width="{m.w}" height="{m.h}">\n'
+                   f'  <data encoding="csv">\n{csv(upper)}\n</data>\n </layer>\n')
+    objs = []
+    for i, (kind, x, y, p) in enumerate(objects, 1):
+        ps = "".join(f'<property name="{k}" {_attr(v)}/>' for k, v in p.items())
+        objs.append(f'  <object id="{i}" name="{kind}" x="{x * T}" y="{y * T}"'
+                    f' width="{T}" height="{T}"><properties>{ps}</properties>'
+                    f'</object>')
+    with open(f"{out}/maps/{m.name}.tmx", "w") as f:
+        f.write(
+            f'<?xml version="1.0" encoding="UTF-8"?>\n'
+            f'<map version="1.10" orientation="orthogonal" renderorder="right-down"'
+            f' width="{m.w}" height="{m.h}" tilewidth="{T}" tileheight="{T}"'
+            f' infinite="0" nextobjectid="{len(objects) + 1}">\n{props}'
+            f' <tileset firstgid="1" source="../tiles.tsx"/>\n{layers}'
+            f' <objectgroup id="2" name="objects">\n' + "\n".join(objs)
+            + "\n </objectgroup>\n</map>\n")
+
+
+# ── region assembly ──────────────────────────────────────────────────
+
+OBJ_KEYS = ("npc", "trainer", "sign", "trigger", "spawn")
+
+
+class Region:
+    def __init__(self, out):
+        self.out = out
+        self.maps: dict[str, Map] = {}
+        self.ts = Tileset()
+
+    def add(self, m: Map) -> Map:
+        self.maps[m.name] = m
+        return m
+
+    def connect(self, a, d, b, a_at, b_at):
+        """Seamlessly join map `a`'s edge `d` to map `b`, aligning the
+        column (north/south) or row (east/west) `a_at` in a with `b_at`
+        in b; writes the reciprocal connection too."""
+        rev = {"north": "south", "south": "north", "east": "west", "west": "east"}[d]
+        A, B = self.maps[a], self.maps[b]
+        A.props[f"connect_{d}"] = b
+        A.props[f"offset_{d}"] = a_at - b_at
+        B.props[f"connect_{rev}"] = a
+        B.props[f"offset_{rev}"] = b_at - a_at
+
+    def _landing(self, target_map, marker):
+        """Where a warp into `target_map` at `marker` puts the player."""
+        tm = self.maps[target_map]
+        spec = tm.markers[marker]
+        x, y = tm.at(marker)
+        if "bldg" in spec:
+            return x, y + 1, "down"
+        land = spec.get("land")
+        if land:
+            return x + land[0], y + land[1], land[2]
+        return x, y - 1, "up"                       # mats and cave mouths
+
+    def objects_for(self, m: Map) -> list:
+        objs = []
+        for mk, spec in m.markers.items():
+            for (x, y) in m.pos.get(mk, []):
+                if "to" in spec:
+                    tmap, tmk = spec["to"]
+                    tx, ty, facing = self._landing(tmap, tmk)
+                    objs.append(("warp", x, y, {"to_map": tmap, "to_x": tx,
+                                                "to_y": ty, "facing": facing}))
+                for kind in OBJ_KEYS:
+                    if kind in spec:
+                        objs.append((kind, x, y, dict(spec[kind])))
+        for kind, x, y, p in m.extra:
+            objs.append((kind, x, y, dict(p)))
+        if not any(o[0] == "spawn" for o in objs):
+            objs.append(("spawn", *self._default_spawn(m), {}))
+        return objs
+
+    def _default_spawn(self, m: Map):
+        """Where the map starts the player when no tile is given: the
+        first door or ladder landing into it, else its first path cell."""
+        for other in self.maps.values():
+            for mk, spec in other.markers.items():
+                if "to" in spec and spec["to"][0] == m.name:
+                    x, y, _ = self._landing(*spec["to"])
+                    return x, y
+        for y in range(m.h):
+            for x in range(m.w):
+                if m.cell(x, y) in ("@path", "board_v", "board_h"):
+                    return x, y
+        return 1, 1
+
+    def build(self, tileset_name="velmire"):
+        os.makedirs(f"{self.out}/maps", exist_ok=True)
+        for m in self.maps.values():
+            m.place_buildings(m.markers)
+        # validate warps both ways before writing anything
+        for m in self.maps.values():
+            for mk, spec in m.markers.items():
+                if "to" in spec:
+                    tmap, tmk = spec["to"]
+                    if tmap not in self.maps or tmk not in self.maps[tmap].pos:
+                        raise ValueError(f"{m.name}:{mk} warps to missing {spec['to']}")
+        for m in self.maps.values():
+            write_tmx(self.out, m, self.ts, self.objects_for(m))
+        self.ts.write(self.out, tileset_name)
+
+    def gid(self, key, flags=None, animated=False) -> int:
+        return self.ts.get(key, flags, animated) + 1

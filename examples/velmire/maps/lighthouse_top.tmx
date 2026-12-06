@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" orientation="orthogonal" renderorder="right-down" width="10" height="8" tilewidth="16" tileheight="16" infinite="0" nextobjectid="6">
+ <properties><property name="music" value="town"/><property name="heal_point" value='{"map": "lamplight_clinic", "tile": [5, 6]}'/><property name="battle_bg" value="indoor"/></properties>
+ <tileset firstgid="1" source="../tiles.tsx"/>
+ <layer id="1" name="ground" width="10" height="8">
+  <data encoding="csv">
+519,519,519,519,519,519,519,519,519,519,
+519,157,166,166,166,166,166,166,157,519,
+519,157,171,167,161,520,167,160,157,519,
+519,157,173,161,161,161,161,161,157,519,
+519,157,161,161,164,161,161,161,157,519,
+519,157,521,161,161,161,162,161,157,519,
+519,157,157,157,157,157,157,157,157,519,
+519,519,519,519,519,519,519,519,519,519
+</data>
+ </layer>
+ <objectgroup id="2" name="objects">
+  <object id="1" name="warp" x="80" y="32" width="16" height="16"><properties><property name="to_map" value="lighthouse"/><property name="to_x" type="int" value="5"/><property name="to_y" type="int" value="3"/><property name="facing" value="down"/></properties></object>
+  <object id="2" name="npc" x="96" y="64" width="16" height="16"><properties><property name="display" value="Ilse"/><property name="sprite" value="npc-ilse"/><property name="facing" value="down"/><property name="script" value="ilse_gift"/><property name="visible_if" value="dawn"/></properties></object>
+  <object id="3" name="sign" x="64" y="64" width="16" height="16"><properties><property name="script" value="ilse_drawings"/></properties></object>
+  <object id="4" name="sign" x="32" y="48" width="16" height="16"><properties><property name="dialog" value="Ilse's bed. Made neatly, not slept in. A Musharna-shaped dent in the pillow."/></properties></object>
+  <object id="5" name="spawn" x="80" y="48" width="16" height="16"><properties></properties></object>
+ </objectgroup>
+</map>

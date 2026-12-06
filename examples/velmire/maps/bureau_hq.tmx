@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" orientation="orthogonal" renderorder="right-down" width="16" height="10" tilewidth="16" tileheight="16" infinite="0" nextobjectid="6">
+ <properties><property name="music" value="town"/><property name="heal_point" value='{"map": "saltreach_clinic", "tile": [5, 6]}'/><property name="battle_bg" value="indoor"/></properties>
+ <tileset firstgid="1" source="../tiles.tsx"/>
+ <layer id="1" name="ground" width="16" height="10">
+  <data encoding="csv">
+157,166,166,166,166,166,166,166,166,166,166,166,166,166,166,157,
+157,160,160,167,161,160,160,161,167,160,160,161,161,168,162,157,
+157,161,161,161,161,161,161,161,161,161,161,161,161,161,161,157,
+157,161,161,161,161,163,163,163,163,163,163,161,161,161,161,157,
+157,161,161,161,161,161,161,161,161,161,161,161,161,161,161,157,
+157,161,164,161,161,161,161,161,161,161,161,161,161,164,161,157,
+157,161,169,161,161,161,161,161,161,161,161,161,161,169,161,157,
+157,161,161,161,161,161,161,161,161,161,161,161,161,161,161,157,
+157,161,170,170,161,161,161,161,161,161,161,161,170,170,161,157,
+157,161,161,161,161,161,161,161,165,161,161,161,161,161,161,157
+</data>
+ </layer>
+ <objectgroup id="2" name="objects">
+  <object id="1" name="warp" x="128" y="144" width="16" height="16"><properties><property name="to_map" value="saltreach"/><property name="to_x" type="int" value="10"/><property name="to_y" type="int" value="7"/><property name="facing" value="down"/></properties></object>
+  <object id="2" name="npc" x="128" y="32" width="16" height="16"><properties><property name="display" value="Director Kade"/><property name="sprite" value="npc-kade"/><property name="facing" value="down"/><property name="script" value="kade"/></properties></object>
+  <object id="3" name="npc" x="32" y="64" width="16" height="16"><properties><property name="display" value="Officer"/><property name="sprite" value="npc-officer"/><property name="facing" value="right"/><property name="script" value="hq_officer"/></properties></object>
+  <object id="4" name="npc" x="208" y="64" width="16" height="16"><properties><property name="display" value="Archivist"/><property name="sprite" value="npc-officer2"/><property name="facing" value="left"/><property name="script" value="hq_archivist"/></properties></object>
+  <object id="5" name="spawn" x="128" y="128" width="16" height="16"><properties></properties></object>
+ </objectgroup>
+</map>

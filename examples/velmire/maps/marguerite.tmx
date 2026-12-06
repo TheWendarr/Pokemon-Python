@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" orientation="orthogonal" renderorder="right-down" width="18" height="12" tilewidth="16" tileheight="16" infinite="0" nextobjectid="7">
+ <properties><property name="music" value="title"/><property name="heal_point" value='{"map": "landing_clinic", "tile": [5, 6]}'/><property name="weather" value="rain"/><property name="battle_bg" value="water"/></properties>
+ <tileset firstgid="1" source="../tiles.tsx"/>
+ <layer id="1" name="ground" width="18" height="12">
+  <data encoding="csv">
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,7,10,10,10,10,10,10,10,10,10,10,10,10,10,10,13,1,
+1,16,19,19,19,19,19,19,19,19,19,19,19,19,19,19,20,1,
+1,16,19,23,24,25,25,25,25,25,25,25,23,23,25,19,20,1,
+1,16,19,25,25,25,25,25,25,25,25,25,25,25,25,19,20,1,
+1,16,19,25,25,25,25,25,25,25,25,25,25,25,25,19,20,1,
+1,16,19,25,25,25,25,25,25,25,25,25,25,25,25,19,20,1,
+1,16,19,24,25,25,25,25,25,25,25,25,25,25,23,19,20,1,
+1,16,19,25,25,25,23,25,25,25,25,25,25,25,25,19,20,1,
+1,16,19,19,19,19,19,19,19,19,19,19,19,19,19,19,20,1,
+1,26,29,29,29,29,29,29,29,29,29,29,29,29,29,29,32,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
+</data>
+ </layer>
+ <objectgroup id="2" name="objects">
+  <object id="1" name="spawn" x="128" y="80" width="16" height="16"><properties></properties></object>
+  <object id="2" name="npc" x="128" y="48" width="16" height="16"><properties><property name="display" value="Capt. Brask"/><property name="facing" value="down"/><property name="sprite" value="npc-brask"/><property name="script" value="brask_deck"/></properties></object>
+  <object id="3" name="npc" x="96" y="80" width="16" height="16"><properties><property name="display" value="Wren"/><property name="facing" value="up"/><property name="sprite" value="hero-wren"/><property name="script" value="deck_wren"/><property name="visible_unless" value="hero_wren"/></properties></object>
+  <object id="4" name="npc" x="128" y="96" width="16" height="16"><properties><property name="display" value="Tamsin"/><property name="facing" value="up"/><property name="sprite" value="hero-tamsin"/><property name="script" value="deck_tamsin"/><property name="visible_unless" value="hero_tamsin"/></properties></object>
+  <object id="5" name="npc" x="160" y="80" width="16" height="16"><properties><property name="display" value="Ansel"/><property name="facing" value="up"/><property name="sprite" value="hero-ansel"/><property name="script" value="deck_ansel"/><property name="visible_unless" value="hero_ansel"/></properties></object>
+  <object id="6" name="trigger" x="48" y="96" width="16" height="16"><properties><property name="script" value="prologue"/><property name="when" value="autorun"/><property name="unless_flag" value="chose_hero"/></properties></object>
+ </objectgroup>
+</map>

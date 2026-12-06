@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" orientation="orthogonal" renderorder="right-down" width="34" height="17" tilewidth="16" tileheight="16" infinite="0" nextobjectid="7">
+ <properties><property name="music" value="route"/><property name="heal_point" value='{"map": "lamplight_clinic", "tile": [5, 6]}'/><property name="weather" value="rain"/><property name="battle_bg" value="water"/><property name="encounter_chance" type="int" value="10"/><property name="connect_west" value="lamplight_point"/><property name="offset_west" type="int" value="3"/><property name="connect_north" value="bellwater_sound"/><property name="offset_north" type="int" value="0"/><property name="border" type="int" value="1"/></properties>
+ <tileset firstgid="1" source="../tiles.tsx"/>
+ <layer id="1" name="ground" width="34" height="17">
+  <data encoding="csv">
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,522,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,522,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,525,528,528,528,531,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,525,534,537,537,537,538,531,1,1,1,525,528,531,1,1,1,1,1,525,528,528,528,531,1,1,1,
+1,1,1,1,1,1,1,1,541,537,544,544,544,537,538,531,1,1,541,537,545,1,1,1,1,525,534,537,537,537,538,531,1,1,
+1,1,1,1,1,1,1,1,541,537,544,544,544,537,537,545,1,1,548,551,554,1,1,1,525,534,537,537,544,544,537,538,531,1,
+1,1,1,1,1,1,1,1,548,557,537,537,537,537,560,554,1,1,1,1,1,1,1,1,541,537,537,544,544,544,537,537,545,1,
+1,1,1,1,1,1,1,1,1,548,551,551,551,551,554,1,1,1,1,1,1,1,1,1,541,537,537,563,537,537,564,537,545,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,522,1,1,1,1,1,1,1,541,537,537,537,537,537,537,537,545,1,
+1,1,1,1,1,1,525,528,528,528,531,1,1,1,1,1,1,1,1,1,1,1,1,1,541,537,544,544,544,544,544,537,545,1,
+1,1,1,1,1,525,534,537,537,537,538,531,1,1,1,1,1,1,1,1,1,1,1,1,541,537,537,544,544,544,537,537,545,1,
+1,1,1,1,525,534,537,537,544,544,537,538,528,531,1,1,1,1,525,528,531,1,1,1,548,557,537,537,564,537,537,537,545,1,
+1,1,1,1,541,537,537,537,544,544,544,537,537,545,1,1,1,1,541,537,545,1,1,1,1,548,557,537,537,537,560,551,554,1,
+1,1,1,1,541,537,544,544,537,537,537,537,537,545,1,1,1,1,548,551,554,1,1,1,1,1,548,551,551,551,554,1,1,1,
+1,1,1,1,548,557,537,537,537,537,537,537,560,554,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,548,551,551,551,551,551,551,554,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
+</data>
+ </layer>
+ <objectgroup id="2" name="objects">
+  <object id="1" name="trainer" x="176" y="112" width="16" height="16"><properties><property name="display" value="Beachcomber Sal"/><property name="sprite" value="npc-backpacker"/><property name="facing" value="down"/><property name="sight" type="int" value="3"/><property name="party" value="gastrodon:45|crawdaunt:45"/><property name="flag" value="beat_sal"/><property name="prize" type="int" value="2700"/><property name="before" value="Sal: Everything washes up here eventually. Even you!"/><property name="after" value="Sal: Found a Choir lantern this morning. Still lit."/></properties></object>
+  <object id="2" name="trainer" x="304" y="80" width="16" height="16"><properties><property name="display" value="Swimmer Nell"/><property name="sprite" value="npc-swimmer"/><property name="facing" value="down"/><property name="sight" type="int" value="4"/><property name="party" value="mantine:45|lumineon:45"/><property name="flag" value="beat_nell"/><property name="prize" type="int" value="2700"/><property name="before" value="Nell: Swimming's the only thing that keeps me awake. Race you!"/><property name="after" value="Nell: The Sound's north. Don't go under. There's houses down there."/></properties></object>
+  <object id="3" name="trainer" x="304" y="208" width="16" height="16"><properties><property name="display" value="Swimmer Ivan"/><property name="sprite" value="npc-swimmer2"/><property name="facing" value="up"/><property name="sight" type="int" value="4"/><property name="party" value="tentacruel:46|wailmer:45"/><property name="flag" value="beat_ivan"/><property name="prize" type="int" value="2760"/><property name="before" value="Ivan: Woah, a surfer! Battle!"/><property name="after" value="Ivan: Bellwater's chapel is up the falls. Can't climb 'em without gear."/></properties></object>
+  <object id="4" name="trainer" x="160" y="224" width="16" height="16"><properties><property name="display" value="Fisher Drum"/><property name="sprite" value="npc-fisher"/><property name="facing" value="right"/><property name="sight" type="int" value="3"/><property name="party" value="octillery:45|seaking:45|qwilfish:45"/><property name="flag" value="beat_drum"/><property name="prize" type="int" value="2700"/><property name="before" value="Drum: Shh! You'll scare the fish! ...Too late. Battle!"/><property name="after" value="Drum: Try a Good Rod off the rocks up north."/></properties></object>
+  <object id="5" name="npc" x="448" y="144" width="16" height="16"><properties><property name="display" value="Capt. Hale"/><property name="facing" value="down"/><property name="sprite" value="npc-hale"/><property name="script" value="hale_tidewrack"/><property name="visible_if" value="met_bram"/></properties></object>
+  <object id="6" name="spawn" x="16" y="16" width="16" height="16"><properties></properties></object>
+ </objectgroup>
+</map>

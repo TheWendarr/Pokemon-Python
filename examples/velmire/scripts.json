@@ -1,0 +1,2932 @@
+{
+ "prologue": [
+  {
+   "screen": {
+    "kind": "fade",
+    "color": [
+     0,
+     0,
+     0
+    ],
+    "frames": 50
+   }
+  },
+  {
+   "say": "The night ferry MARGUERITE, an hour out of Halvard.|Rain on the deck. No lights on the far shore at all."
+  },
+  {
+   "say": "Capt. Brask: That's the lot of you, then. Last three volunteers through the Hush Line before the Bureau shuts it for good.|Capt. Brask: I'll need a name for the manifest. Just one of you'll do; I'm a slow writer."
+  },
+  {
+   "choice": {
+    "prompt": "Who are you?",
+    "options": [
+     {
+      "label": "Wren Calloway",
+      "then": [
+       {
+        "say": "Wren: Wren Calloway. Cordon Bureau field medic, second year. I've been posted to the clinics."
+       },
+       {
+        "say": "Capt. Brask: A Bureau coat. Well, they'll be glad of a medic. Nobody else is awake to be glad of anything."
+       },
+       {
+        "move_npc": {
+         "name": "Wren",
+         "to": [
+          8,
+          5
+         ]
+        }
+       },
+       {
+        "hide_npc": "Wren"
+       },
+       {
+        "set_player": {
+         "name": "Wren",
+         "sprite": "hero-wren"
+        }
+       },
+       {
+        "set_flag": "hero_wren"
+       },
+       {
+        "set_var": {
+         "var": "hero",
+         "value": 1
+        }
+       },
+       {
+        "set_flag": "chose_hero"
+       },
+       {
+        "give_pokemon": {
+         "species": "audino",
+         "level": 42,
+         "moves": [
+          "hyper-voice",
+          "wish",
+          "protect",
+          "flamethrower"
+         ],
+         "item": "leftovers",
+         "ability": "regenerator",
+         "nature": "bold",
+         "nickname": "Tuppence"
+        }
+       },
+       {
+        "give_pokemon": {
+         "species": "electabuzz",
+         "level": 41,
+         "moves": [
+          "thunder-punch",
+          "ice-punch",
+          "cross-chop",
+          "light-screen"
+         ],
+         "ability": "vital-spirit",
+         "nature": "hasty"
+        }
+       },
+       {
+        "give_pokemon": {
+         "species": "vigoroth",
+         "level": 41,
+         "moves": [
+          "slash",
+          "bulk-up",
+          "retaliate",
+          "rock-slide"
+         ],
+         "ability": "vital-spirit",
+         "nature": "adamant"
+        }
+       },
+       {
+        "give_pokemon": {
+         "species": "noctowl",
+         "level": 41,
+         "moves": [
+          "air-slash",
+          "extrasensory",
+          "roost",
+          "hypnosis"
+         ],
+         "item": "sharp-beak",
+         "ability": "insomnia",
+         "nature": "modest"
+        }
+       },
+       {
+        "face_npc": {
+         "name": "Tamsin",
+         "facing": "up"
+        }
+       },
+       {
+        "face_npc": {
+         "name": "Ansel",
+         "facing": "up"
+        }
+       }
+      ]
+     },
+     {
+      "label": "Tamsin Marsh",
+      "then": [
+       {
+        "say": "Tamsin: Tamsin Marsh. I'm from the Landing. My brother's there."
+       },
+       {
+        "say": "Capt. Brask: Marsh... Pip Marsh's sister? Your pass says 'bog survey assistant'. Funny. It's in the Bureau's own handwriting, but the ink's still wet.|Capt. Brask: Don't worry. I can't read in the dark."
+       },
+       {
+        "move_npc": {
+         "name": "Tamsin",
+         "to": [
+          8,
+          5
+         ]
+        }
+       },
+       {
+        "hide_npc": "Tamsin"
+       },
+       {
+        "set_player": {
+         "name": "Tamsin",
+         "sprite": "hero-tamsin"
+        }
+       },
+       {
+        "set_flag": "hero_tamsin"
+       },
+       {
+        "set_var": {
+         "var": "hero",
+         "value": 2
+        }
+       },
+       {
+        "set_flag": "chose_hero"
+       },
+       {
+        "give_pokemon": {
+         "species": "quagsire",
+         "level": 42,
+         "moves": [
+          "earthquake",
+          "waterfall",
+          "yawn",
+          "recover"
+         ],
+         "item": "leftovers",
+         "ability": "unaware",
+         "nature": "relaxed",
+         "nickname": "Mudge"
+        }
+       },
+       {
+        "give_pokemon": {
+         "species": "breloom",
+         "level": 41,
+         "moves": [
+          "spore",
+          "rock-slide",
+          "seed-bomb",
+          "drain-punch"
+         ],
+         "ability": "effect-spore",
+         "nature": "jolly"
+        }
+       },
+       {
+        "give_pokemon": {
+         "species": "lanturn",
+         "level": 41,
+         "moves": [
+          "discharge",
+          "scald",
+          "confuse-ray",
+          "thunder-wave"
+         ],
+         "ability": "volt-absorb",
+         "nature": "calm"
+        }
+       },
+       {
+        "give_pokemon": {
+         "species": "swanna",
+         "level": 41,
+         "moves": [
+          "air-slash",
+          "surf",
+          "roost",
+          "tailwind"
+         ],
+         "item": "mystic-water",
+         "ability": "keen-eye",
+         "nature": "timid"
+        }
+       },
+       {
+        "face_npc": {
+         "name": "Wren",
+         "facing": "up"
+        }
+       },
+       {
+        "face_npc": {
+         "name": "Ansel",
+         "facing": "up"
+        }
+       }
+      ]
+     },
+     {
+      "label": "Ansel Varga",
+      "then": [
+       {
+        "say": "Ansel: Ansel Varga. Formerly of the Halvard Institute. Department of dream studies."
+       },
+       {
+        "say": "Capt. Brask: Formerly. They don't send formerlies.|Ansel: No. They don't."
+       },
+       {
+        "move_npc": {
+         "name": "Ansel",
+         "to": [
+          8,
+          5
+         ]
+        }
+       },
+       {
+        "hide_npc": "Ansel"
+       },
+       {
+        "set_player": {
+         "name": "Ansel",
+         "sprite": "hero-ansel"
+        }
+       },
+       {
+        "set_flag": "hero_ansel"
+       },
+       {
+        "set_var": {
+         "var": "hero",
+         "value": 3
+        }
+       },
+       {
+        "set_flag": "chose_hero"
+       },
+       {
+        "give_pokemon": {
+         "species": "musharna",
+         "level": 42,
+         "moves": [
+          "psychic",
+          "calm-mind",
+          "yawn",
+          "shadow-ball"
+         ],
+         "item": "twisted-spoon",
+         "ability": "synchronize",
+         "nature": "modest",
+         "nickname": "Nod"
+        }
+       },
+       {
+        "give_pokemon": {
+         "species": "mismagius",
+         "level": 41,
+         "moves": [
+          "shadow-ball",
+          "thunderbolt",
+          "confuse-ray",
+          "pain-split"
+         ],
+         "ability": "levitate",
+         "nature": "timid"
+        }
+       },
+       {
+        "give_pokemon": {
+         "species": "golduck",
+         "level": 41,
+         "moves": [
+          "scald",
+          "ice-beam",
+          "psybeam",
+          "calm-mind"
+         ],
+         "ability": "cloud-nine",
+         "nature": "modest"
+        }
+       },
+       {
+        "give_pokemon": {
+         "species": "xatu",
+         "level": 41,
+         "moves": [
+          "air-slash",
+          "future-sight",
+          "confuse-ray",
+          "roost"
+         ],
+         "item": "sharp-beak",
+         "ability": "synchronize",
+         "nature": "calm"
+        }
+       },
+       {
+        "face_npc": {
+         "name": "Wren",
+         "facing": "up"
+        }
+       },
+       {
+        "face_npc": {
+         "name": "Tamsin",
+         "facing": "up"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "if_flag": "hero_wren",
+   "then": [
+    {
+     "say": "Tamsin: I'm Tamsin. Bog guide, sort of. Don't look at my pass too hard, Bureau.|Ansel: Ansel Varga. I study sleep. Or I did. I'd like to know what's happening over there before your people decide what to do about it."
+    }
+   ],
+   "else": [
+    {
+     "if_flag": "hero_tamsin",
+     "then": [
+      {
+       "say": "Wren: Wren Calloway, Bureau medical corps. Hi. Your pass is a forgery, by the way.|Wren: ...I won't say anything. I have a brother too.|Ansel: Ansel Varga. The Institute threw me out for writing about Musharna. Now look where we are."
+      }
+     ],
+     "else": [
+      {
+       "say": "Wren: Wren Calloway, Bureau medical corps. You're the one who wrote that paper. The one they banned.|Ansel: Mm.|Tamsin: Tamsin Marsh. I live there. Lived. Am living. Whichever it is when your whole town's asleep."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "Capt. Brask: Twenty-three days ago the delta went quiet.|Capt. Brask: Night shift at the salt mine first. Then the ferrymen. Then everyone. They lie down where they stand and they don't wake, and if you lean in close they're all saying the same thing.|Capt. Brask: 'Can you hear the bell?'"
+  },
+  {
+   "screen": {
+    "kind": "flash",
+    "color": [
+     255,
+     220,
+     150
+    ],
+    "frames": 30
+   }
+  },
+  {
+   "say": "Lights out on the water. Lanterns, a dozen of them, drifting in a line toward the north.|Capt. Brask: Choir boats. The Lantern Choir. They go out every night now, singing. The Bureau says they're mad.|Capt. Brask: The Bureau says the delta floods at the new moon if it hasn't woken up. That's nine days. Don't ask me which lot is madder."
+  },
+  {
+   "say": "Capt. Brask: Ferrow's Landing. Hold on to something; there's nobody awake on the quay to catch a rope."
+  },
+  {
+   "screen": {
+    "kind": "fade",
+    "color": [
+     0,
+     0,
+     0
+    ],
+    "frames": 40
+   }
+  },
+  {
+   "warp": {
+    "map": "ferrows_landing",
+    "x": 16,
+    "y": 24,
+    "facing": "up"
+   }
+  }
+ ],
+ "brask_deck": [
+  {
+   "say": "Capt. Brask: Rain's not letting up. It never does, coming into the delta."
+  }
+ ],
+ "deck_wren": [
+  {
+   "say": "Wren: Bureau training says the Quiet is probably an airborne pathogen. Bureau training also says to keep my coat buttoned."
+  }
+ ],
+ "deck_tamsin": [
+  {
+   "say": "Tamsin: Pip's nine. He's been asleep for twenty-three days. I've counted every one."
+  }
+ ],
+ "deck_ansel": [
+  {
+   "say": "Ansel: Listen. ...No. Nothing yet."
+  }
+ ],
+ "arrive_landing": [
+  {
+   "say": "Ferrow's Landing. The quay is empty except for the rain."
+  },
+  {
+   "if_flag": "hero_wren",
+   "then": [
+    {
+     "say": "Tamsin: I'm going to see Pip. You should check in at the Bureau Post, Wren. Your captain's waiting, I bet.|Ansel: I'll find somewhere to sit and listen. Good luck, both of you."
+    }
+   ],
+   "else": [
+    {
+     "if_flag": "hero_tamsin",
+     "then": [
+      {
+       "say": "Wren: I have to report to the Bureau Post. Come with me if you want a real pass, Tamsin. Captain Hale's not a monster.|Ansel: And I am going to sit somewhere dry and listen. Go and see your brother."
+      }
+     ],
+     "else": [
+      {
+       "say": "Wren: I have to report to the Post. You two should check in too, or they'll stop you at the gate.|Tamsin: Pip first. Then the Bureau. Then the rest of the world."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "The other two head up the quay into the rain."
+  },
+  {
+   "set_flag": "arrived"
+  }
+ ],
+ "gate_check": [
+  {
+   "say": "Officer Brin: Hold it. Nobody goes north on the Causeway without checking in at the Bureau Post first.|Officer Brin: That's the building with the slate roof. I know. They all look grey in this rain."
+  },
+  {
+   "warp": {
+    "map": "ferrows_landing",
+    "x": 15,
+    "y": 4,
+    "facing": "down"
+   }
+  }
+ ],
+ "officer_brin": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Officer Brin: My Pokemon has Insomnia. I've got coffee. Between us we've had about four hours' sleep this week.|Officer Brin: The Post's on the left. Captain Hale is in."
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "checked_in"
+    },
+    "do": [
+     {
+      "say": "Officer Brin: You're cleared. Stay on the boards in the bog, and if you hear singing, walk the other way."
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "dawn"
+    },
+    "do": [
+     {
+      "say": "Officer Brin: I slept eleven hours last night. In my bed. Like a person."
+     }
+    ]
+   }
+  ]
+ },
+ "hale_post": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Capt. Hale: You came in on the Marguerite. Good. I'm Captain Roan Hale, Cordon Bureau, and I'm running short on people who are awake."
+     },
+     {
+      "if_flag": "hero_wren",
+      "then": [
+       {
+        "say": "Capt. Hale: Calloway. Your posting says clinics. I'm changing it. Mossgrave went silent three days ago; I need eyes there. Medical eyes."
+       }
+      ],
+      "else": [
+       {
+        "if_flag": "hero_tamsin",
+        "then": [
+         {
+          "say": "Capt. Hale: Marsh. I know a forged pass when I see one. I signed the original.|Capt. Hale: ...Your brother's in the house by the quay. I check on him myself every morning.|Capt. Hale: You know the bog better than any of my people. Help me and the pass becomes real."
+         }
+        ],
+        "else": [
+         {
+          "say": "Capt. Hale: Dr Varga. The Institute sent us your file. They seemed keen we not let you near any Musharna.|Capt. Hale: The Director thinks the Munna and Musharna are spreading it. Maybe you'd like to prove her wrong. Mossgrave first."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "say": "Capt. Hale: Mossgrave is north, over Peatwater Causeway. We lost contact three days ago. There's a Choir chapel there.|Capt. Hale: Find out what's going on, then report to Saltreach. That's where I'll be. The Director wants everyone in Saltreach.|Capt. Hale: And {player}? The Bureau's deadline is the new moon. Nine days. I'd like to be wrong about what happens after that."
+     },
+     {
+      "set_flag": "checked_in"
+     },
+     {
+      "set_flag": "left_landing"
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "checked_in"
+    },
+    "do": [
+     {
+      "say": "Capt. Hale: Mossgrave. North. Go."
+     }
+    ]
+   }
+  ]
+ },
+ "bureau_clerk": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Clerk Sallow: Forms in triplicate, please. ...Sorry. Habit. Nobody's sent a form in three weeks."
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "checked_in"
+    },
+    "do": [
+     {
+      "say": "Clerk Sallow: The map on the wall's got every village the Bureau's lost contact with. That's... all of them, now, except Saltreach."
+     }
+    ]
+   }
+  ]
+ },
+ "landing_dockhand": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Dockhand: I was on the night ferry when it started. Came back, and the whole quay was asleep. My mum. My dog.|Dockhand: I sleep at the end of the pier now. If I drop off, at least I'll fall in and wake up."
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "dawn"
+    },
+    "do": [
+     {
+      "say": "Dockhand: Mum's making soup for the whole street. Even the Bureau. Even the dog."
+     }
+    ]
+   }
+  ]
+ },
+ "landing_lamplighter": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Lamplighter: I keep lighting the lamps. Nobody's awake to see 'em. Habit, or hope. I can't tell which these days."
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "dawn"
+    },
+    "do": [
+     {
+      "say": "Lamplighter: Didn't need to light 'em tonight. Everybody had their windows lit."
+     }
+    ]
+   }
+  ]
+ },
+ "landing_rationer": [
+  {
+   "say": "Rationer: Bureau rations, one per person, waking or sleeping. The sleeping ones don't seem to need them. That's the part that scares me."
+  }
+ ],
+ "shop_landing": [
+  {
+   "say": "Clerk Hollis: Open as long as I'm awake. Which is always."
+  },
+  {
+   "shop": {
+    "items": [
+     "super-potion",
+     "hyper-potion",
+     "full-heal",
+     "revive",
+     "great-ball",
+     "ultra-ball",
+     "super-repel",
+     "escape-rope"
+    ]
+   }
+  }
+ ],
+ "heal_landing": [
+  {
+   "say": "Nurse Odile: Rest your team. I'll watch them."
+  },
+  {
+   "heal": true
+  },
+  {
+   "say": "Nurse Odile: There. They're rested. Sleep is a strange gift to give, here, but it's the only one I have."
+  }
+ ],
+ "clinic_pc": [
+  {
+   "say": "You switch on the clinic's PC."
+  },
+  {
+   "pc": true
+  }
+ ],
+ "pip_asleep": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "A boy asleep in a narrow bed. Somebody has tucked the blanket in carefully.|Pip: ...Mum, the bell's ringing... can I go and see the boats..."
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "hero_tamsin"
+    },
+    "do": [
+     {
+      "say": "Pip is asleep. His hair's grown. He's holding the carved Quagsire you whittled him last spring.|Tamsin: Hey, Pipsqueak. I'm going to fix this. I'm going to find whoever's ringing that bell and I'm going to make them stop.|Pip: ...Tam? ...it's nice here, Tam..."
+     },
+     {
+      "set_flag": "visited_pip"
+     }
+    ]
+   }
+  ]
+ },
+ "marsh_mother_dawn": [
+  {
+   "if_flag": "hero_wren",
+   "then": [
+    {
+     "say": "Mrs Marsh: You're the Bureau girl who came with my Tamsin. She told me. Thank you. Sit; there's tea."
+    }
+   ],
+   "else": [
+    {
+     "if_flag": "hero_tamsin",
+     "then": [
+      {
+       "say": "Mrs Marsh: Tam. Oh, Tam. You came back for us.|Mrs Marsh: Pip won't stop talking about it. He says he was somewhere warm, and you came and called him home."
+      }
+     ],
+     "else": [
+      {
+       "say": "Mrs Marsh: You're the dream man, aren't you? Tamsin's friend. She says you knew what it was before anyone.|Mrs Marsh: Pip dreamt of his father. He's been quiet all morning. Not sad. Just... quiet."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "pip_dawn": [
+  {
+   "if_flag": "hero_wren",
+   "then": [
+    {
+     "say": "Pip: You're the medic! Tam says you're all right for a Bureau person. Did you see the bell? I heard it in my dream!"
+    }
+   ],
+   "else": [
+    {
+     "if_flag": "hero_tamsin",
+     "then": [
+      {
+       "say": "Pip: TAM! Tam, I was asleep for twenty-three WHOLE DAYS. That's a record! Nobody at school has slept that long!|Tamsin: ...Yeah, Pip. You win."
+      }
+     ],
+     "else": [
+      {
+       "say": "Pip: Are you the man who studies dreams? Mine had a big pink Pokemon in it. It was crying."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "cottage_dawn": [
+  {
+   "say": "Grandfather: I'd started a very angry letter to Halvard. I think I'll finish it, actually. They were going to flood us again."
+  }
+ ],
+ "scholar_ivo": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Scholar Ivo: I came to study the Quiet. The Institute won't take my calls; they think I'm asleep too.|Scholar Ivo: The sleepers' brain readings are identical. All of them. As if they were dreaming the same dream."
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "hero_ansel"
+    },
+    "do": [
+     {
+      "say": "Scholar Ivo: Varga? Ansel Varga? They said you'd gone mad! ...They said you'd been right, too, but quietly.|Scholar Ivo: You said a Musharna could carry a whole town's dreams if it were sad enough. I laughed. I'm not laughing now."
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "dawn"
+    },
+    "do": [
+     {
+      "say": "Scholar Ivo: One dream, shared by thousands, and carried on a single Pokemon. I have the most extraordinary paper to write and absolutely nobody will believe it."
+     }
+    ]
+   }
+  ]
+ },
+ "eel": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Old Eel: Ho. A waking face. Rare as a dry boot round here.|Old Eel: I don't sleep much. Never have. Fifty years on the water'll do that.|Old Eel: Here. Take my old rod. Fish don't care who's asleep. Water's water."
+     },
+     {
+      "give_item": {
+       "item": "old-rod",
+       "qty": 1
+      }
+     },
+     {
+      "say": "You got the OLD ROD! Face water and press A to fish."
+     },
+     {
+      "set_flag": "got_old_rod"
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "got_old_rod"
+    },
+    "do": [
+     {
+      "say": "Old Eel: I was a boy when Bellwater drowned. You'll hear the Choir talk about it like it was yesterday. For some of them, it was."
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "dawn"
+    },
+    "do": [
+     {
+      "say": "Old Eel: The bell rang this morning. Just once. Like it was saying goodbye."
+     }
+    ]
+   }
+  ]
+ },
+ "causeway_lanterns": [
+  {
+   "say": "Lanterns, far out on the black water, moving slowly north. Somebody out there is singing."
+  }
+ ],
+ "heal_mossgrave": [
+  {
+   "say": "Nurse Fennick: You came up the Causeway? Sit down before you fall down."
+  },
+  {
+   "heal": true
+  },
+  {
+   "say": "Nurse Fennick: There. They're rested. Sleep is a strange gift to give, here, but it's the only one I have."
+  }
+ ],
+ "mossgrave_gate": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Choir Acolyte: The wood is closed. Sister Hesper is singing in the chapel. She'll tell you why.|Choir Acolyte: ...Besides. The brambles have grown over the road. Nobody's been out to cut them."
+     }
+    ]
+   }
+  ]
+ },
+ "hesper": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Sister Hesper: Shh. They're sleeping. Can't you see how peaceful they are?|Sister Hesper: I sing to them. I'm guiding them home. Home to the bell."
+     },
+     {
+      "if_flag": "hero_wren",
+      "then": [
+       {
+        "say": "Sister Hesper: Ah. A Bureau coat. You've come to count them. Put them in a ledger."
+       }
+      ],
+      "else": [
+       {
+        "if_flag": "hero_tamsin",
+        "then": [
+         {
+          "say": "Sister Hesper: Marsh. I know your mother. She's asleep in her chair by the stove, isn't she? Is she unhappy? Did she look unhappy to you?"
+         }
+        ],
+        "else": [
+         {
+          "say": "Sister Hesper: You're the one who wrote about Musharna. Then you understand better than anyone. Dreams are kinder than waking."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "say": "Sister Hesper: The Deacon says the bell rings for everyone we've lost. In the dream, they come back.|Sister Hesper: I won't let you wake them up."
+     },
+     {
+      "battle": {
+       "trainer": "Sister Hesper",
+       "party": [
+        {
+         "species": "wigglytuff",
+         "level": 44,
+         "moves": [
+          "sing",
+          "hyper-voice",
+          "ice-beam",
+          "protect"
+         ],
+         "ability": "cute-charm",
+         "nature": "modest"
+        },
+        {
+         "species": "lampent",
+         "level": 44,
+         "moves": [
+          "hex",
+          "will-o-wisp",
+          "flamethrower",
+          "confuse-ray"
+         ],
+         "ability": "flash-fire",
+         "nature": "timid"
+        },
+        {
+         "species": "mismagius",
+         "level": 45,
+         "moves": [
+          "shadow-ball",
+          "thunderbolt",
+          "perish-song",
+          "protect"
+         ],
+         "item": "spell-tag",
+         "ability": "levitate",
+         "nature": "timid"
+        }
+       ],
+       "prize": 4400,
+       "flag": "beat_hesper"
+      }
+     },
+     {
+      "say": "Sister Hesper: ...You fight like someone who has never lost anybody.|Sister Hesper: Here. Read it, since you're so clever."
+     },
+     {
+      "say": "She drops a folded hymn sheet. The verse is underlined twice:|'Bellwater calls the drowned home; ring, and they come walking up out of the sea.'"
+     },
+     {
+      "hide_npc": "Sister Hesper"
+     },
+     {
+      "set_flag": "got_hymn"
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "beat_hesper"
+    },
+    "do": [
+     {
+      "say": "The chapel is quiet except for the sleepers' breathing."
+     }
+    ]
+   }
+  ]
+ },
+ "mags": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Mags Thorne: Don't you dare tell me to lie down. I've brewed coffee from every root in this wood, and I'm not sleeping till I know what's doing this.|Mags Thorne: The Choir's taken over my chapel. Go and tell that Hesper girl to stop singing at my neighbours."
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "beat_hesper"
+    },
+    "do": [
+     {
+      "say": "Mags Thorne: You beat Hesper? Good. Not her fault. Her little sister's in the Sound. Sixty years ago, I mean. She's never got over it.|Mags Thorne: 'Bellwater calls the drowned home.' Hah. Old hymn. They sang it at the memorial.|Mags Thorne: If you're going north, you'll need this. My pruning hook. Clears brambles like they owe it money."
+     },
+     {
+      "say": "You got Mags' PRUNING HOOK!|Face a bramble and press A to cut it down."
+     },
+     {
+      "set_flag": "can_cut"
+     },
+     {
+      "set_flag": "got_hook"
+     },
+     {
+      "say": "Mags Thorne: And take this one too. It's sat up with me every night since the quiet started. Hasn't shut its eyes once. I can't stand being watched."
+     },
+     {
+      "if_flag": "hero_wren",
+      "then": [
+       {
+        "give_pokemon": {
+         "species": "absol",
+         "level": 43,
+         "moves": [
+          "night-slash",
+          "psycho-cut",
+          "superpower",
+          "sucker-punch"
+         ],
+         "ability": "super-luck",
+         "nature": "adamant",
+         "nickname": "Omen"
+        }
+       },
+       {
+        "say": "{player} received ABSOL!|Mags Thorne: Turned up on my step the night before it all began. They say that's what they do."
+       }
+      ],
+      "else": [
+       {
+        "if_flag": "hero_tamsin",
+        "then": [
+         {
+          "give_pokemon": {
+           "species": "banette",
+           "level": 43,
+           "moves": [
+            "shadow-claw",
+            "sucker-punch",
+            "will-o-wisp",
+            "knock-off"
+           ],
+           "ability": "insomnia",
+           "nature": "adamant",
+           "nickname": "Stitch"
+          }
+         },
+         {
+          "say": "{player} received BANETTE!|Mags Thorne: Someone's old doll. Never sleeps. Good with ghosts, which is more than I can say for the Choir."
+         }
+        ],
+        "else": [
+         {
+          "give_pokemon": {
+           "species": "primeape",
+           "level": 43,
+           "moves": [
+            "close-combat",
+            "u-turn",
+            "rock-slide",
+            "punishment"
+           ],
+           "ability": "vital-spirit",
+           "nature": "jolly",
+           "nickname": "Grudge"
+          }
+         },
+         {
+          "say": "{player} received PRIMEAPE!|Mags Thorne: Too angry to sleep. I know the feeling. It'll pick a fight with anything in a uniform."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "set_flag": "got_mags_gift"
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "got_hook"
+    },
+    "do": [
+     {
+      "say": "Mags Thorne: The Glowcap Wood's north. Bureau's been carting Munna through it in crates. Crates! As if they're cabbages."
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "dawn"
+    },
+    "do": [
+     {
+      "say": "Mags Thorne: Twenty-three days and I didn't sleep once. Now I could sleep for a week. Out. Shoo."
+     }
+    ]
+   }
+  ]
+ },
+ "headbutt_boy": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Bertie: Everyone's asleep, so I've been practising! If you knock a tree just right, Pokemon fall out!|Bertie: Here, I'll show you how. Lean in, then BONK!"
+     },
+     {
+      "say": "Bertie taught you HEADBUTT!|Face a tree with a thick trunk and press A to shake it."
+     },
+     {
+      "set_flag": "can_headbutt"
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "can_headbutt"
+    },
+    "do": [
+     {
+      "say": "Bertie: The big trees in the Glowcap Wood are the best. Noctowl fall out of those. Grumpy ones."
+     }
+    ]
+   }
+  ]
+ },
+ "mrs_aster": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Mrs Aster: My husband fell asleep in the garden. I carried him in myself. I didn't know I still could.|Mrs Aster: He's smiling. Isn't that awful? I'd rather he looked frightened."
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "dawn"
+    },
+    "do": [
+     {
+      "say": "Mrs Aster: He woke up and asked what was for dinner. Twenty-three days and he wants dinner!"
+     }
+    ]
+   }
+  ]
+ },
+ "mossgrave_villager_dawn": [
+  {
+   "say": "Villager: The caps stopped glowing so bright. I think they'd been keeping watch."
+  }
+ ],
+ "munna_crate": [
+  {
+   "say": "A Bureau crate with air holes. Something pink is floating inside it, turned toward the coast.|It isn't asleep. It's listening."
+  },
+  {
+   "if_flag": "hero_wren",
+   "then": [
+    {
+     "say": "Wren: That's not how you transport a patient."
+    }
+   ],
+   "else": [
+    {
+     "if_flag": "hero_tamsin",
+     "then": [
+      {
+       "say": "Tamsin: They're taking them to Saltreach. To the pens. Everybody knows what pens are for."
+      }
+     ],
+     "else": [
+      {
+       "say": "Ansel: Look at it. It's not sick. It's following something."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "heal_saltreach": [
+  {
+   "say": "Nurse Halloran: Welcome to Saltreach. The only town on the delta with its eyes open."
+  },
+  {
+   "heal": true
+  },
+  {
+   "say": "Nurse Halloran: There. They're rested. Sleep is a strange gift to give, here, but it's the only one I have."
+  }
+ ],
+ "shop_saltreach": [
+  {
+   "say": "Clerk Ottilie: Bureau prices. Don't argue, I didn't set them."
+  },
+  {
+   "shop": {
+    "items": [
+     "hyper-potion",
+     "max-potion",
+     "full-heal",
+     "revive",
+     "ultra-ball",
+     "dusk-ball",
+     "max-repel",
+     "escape-rope",
+     "x-attack",
+     "x-sp-atk"
+    ]
+   }
+  }
+ ],
+ "pen_munna": [
+  {
+   "say": "A Munna, floating in the corner of the pen. It doesn't look at you. It's looking out to sea."
+  },
+  {
+   "if_flag": "beat_hale",
+   "then": [
+    {
+     "say": "All of the Munna in the pen are facing the same way. North-west. Toward the Sound."
+    }
+   ],
+   "else": []
+  }
+ ],
+ "twins": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Officer Ada: Pens are off-limits!|Officer Ebb: Captain's orders!|Officer Ada: We do everything together, so we'll fight you together!"
+     },
+     {
+      "battle": {
+       "trainer": "Officers Ada & Ebb",
+       "party": [
+        {
+         "species": "primeape",
+         "level": 45,
+         "moves": [
+          "close-combat",
+          "u-turn",
+          "rock-slide",
+          "punishment"
+         ],
+         "ability": "vital-spirit",
+         "nature": "jolly"
+        },
+        {
+         "species": "magmar",
+         "level": 45,
+         "moves": [
+          "flamethrower",
+          "thunder-punch",
+          "confuse-ray",
+          "smokescreen"
+         ],
+         "ability": "vital-spirit",
+         "nature": "modest"
+        },
+        {
+         "species": "hypno",
+         "level": 44,
+         "moves": [
+          "psychic",
+          "hypnosis",
+          "thunder-wave",
+          "dream-eater"
+         ],
+         "ability": "insomnia",
+         "nature": "calm"
+        },
+        {
+         "species": "delibird",
+         "level": 44,
+         "moves": [
+          "ice-shard",
+          "aerial-ace",
+          "brick-break",
+          "present"
+         ],
+         "ability": "vital-spirit",
+         "nature": "jolly"
+        }
+       ],
+       "prize": 5400,
+       "flag": "beat_twins",
+       "format": "double"
+      }
+     },
+     {
+      "say": "Officer Ebb: Two on two and we still lost?|Officer Ada: The Captain's inside. Don't tell him we let you in."
+     },
+     {
+      "hide_npc": "Officer Ada"
+     },
+     {
+      "hide_npc": "Officer Ebb"
+     }
+    ]
+   }
+  ]
+ },
+ "hale_pens": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Capt. Hale: {player}. You went to Mossgrave."
+     },
+     {
+      "if_flag": "hero_wren",
+      "then": [
+       {
+        "say": "Wren: The Choir's singing them to sleep, sir. And they've got a hymn about Bellwater.|Wren: The Munna aren't sick. I checked. Nobody wanted me to check."
+       }
+      ],
+      "else": [
+       {
+        "if_flag": "hero_tamsin",
+        "then": [
+         {
+          "say": "Tamsin: Your Munna aren't the problem, Hale. The Choir's got something to do with it, and it's about Bellwater. Everything here is about Bellwater."
+         }
+        ],
+        "else": [
+         {
+          "say": "Ansel: The Munna aren't spreading it, Captain. They're answering it. You have a pen full of compasses."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "say": "Capt. Hale: The Director has a cull order on her desk. Tomorrow morning, every Munna and Musharna in this pen.|Capt. Hale: I'm not going to let you open that gate on the strength of a hymn. Convince me."
+     },
+     {
+      "battle": {
+       "trainer": "Capt. Hale",
+       "party": [
+        {
+         "species": "honchkrow",
+         "level": 43,
+         "moves": [
+          "sucker-punch",
+          "brave-bird",
+          "night-slash",
+          "roost"
+         ],
+         "ability": "insomnia",
+         "nature": "adamant"
+        },
+        {
+         "species": "hypno",
+         "level": 43,
+         "moves": [
+          "psychic",
+          "hypnosis",
+          "focus-blast",
+          "nasty-plot"
+         ],
+         "ability": "insomnia",
+         "nature": "modest"
+        },
+        {
+         "species": "vigoroth",
+         "level": 43,
+         "moves": [
+          "slash",
+          "bulk-up",
+          "retaliate",
+          "rock-slide"
+         ],
+         "ability": "vital-spirit",
+         "nature": "adamant"
+        },
+        {
+         "species": "electivire",
+         "level": 44,
+         "moves": [
+          "thunder-punch",
+          "ice-punch",
+          "cross-chop",
+          "earthquake"
+         ],
+         "item": "expert-belt",
+         "ability": "motor-drive",
+         "nature": "naive"
+        }
+       ],
+       "prize": 7200,
+       "flag": "beat_hale"
+      }
+     },
+     {
+      "say": "Capt. Hale: ...All right. All right."
+     },
+     {
+      "screen": {
+       "kind": "flash",
+       "color": [
+        255,
+        255,
+        255
+       ],
+       "frames": 20
+      }
+     },
+     {
+      "say": "Behind him, every Munna in the pen turns at once. They all face the same direction: north-west, toward the sea.|Capt. Hale: ...They do that every night at the same time. I told myself it was nothing.|Capt. Hale: Go and see the Director. Tell her what you told me. She won't listen, but tell her."
+     },
+     {
+      "hide_npc": "Capt. Hale"
+     }
+    ]
+   }
+  ]
+ },
+ "kade": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Director Kade: Imogen Kade. I run the Hush Line. You're standing in my office covered in salt; I assume you want something."
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "beat_hale"
+    },
+    "do": [
+     {
+      "say": "Director Kade: Hale sent you. He's gone soft. He's allowed to; I'm not.|Director Kade: Let me tell you about arithmetic. The delta has forty thousand people in it. Halvard has two million. The Quiet is spreading a mile a week.|Director Kade: If it reaches Halvard, there's no cordon. No clinics. Nobody awake to run the sea-gates."
+     },
+     {
+      "if_flag": "hero_wren",
+      "then": [
+       {
+        "say": "Wren: You'd drown them. Like Bellwater.|Director Kade: I'd evacuate the waking and flood the fields. The sleepers... we can't move them all, Calloway. You know we can't."
+       }
+      ],
+      "else": [
+       {
+        "if_flag": "hero_tamsin",
+        "then": [
+         {
+          "say": "Tamsin: My brother's in the Landing.|Director Kade: I know. I'm sorry. I mean that, for what it's worth to you. It isn't much."
+         }
+        ],
+        "else": [
+         {
+          "say": "Ansel: It isn't a disease. It's a dream. Somebody is dreaming it, and something is ringing it.|Director Kade: Then find the somebody, Dr Varga."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "say": "Director Kade: You have until the new moon. Two days. Then the gates open.|Director Kade: The Choir comes and goes through the old salt mine, under the cliffs to the west. The Flats are barricaded. Ask Foreman Rusk about the mine. She won't like you, but she'll like me less."
+     },
+     {
+      "set_flag": "met_kade"
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "met_kade"
+    },
+    "do": [
+     {
+      "say": "Director Kade: Two days. Go."
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "dawn"
+    },
+    "do": [
+     {
+      "say": "Director Kade: I've told Halvard to close the sea-gate order. They asked me to explain what happened.|Director Kade: I said a little girl woke up. They didn't find that very scientific.|Director Kade: Thank you, {player}. I'd have done it, you know. I want you to know I'd have done it."
+     }
+    ]
+   }
+  ]
+ },
+ "hq_officer": [
+  {
+   "say": "Officer: The Director doesn't sleep. I don't mean the Quiet. I mean she just doesn't."
+  }
+ ],
+ "hq_archivist": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Archivist: Sixty years of Bureau records and the Bellwater file is the only one that's sealed.|Archivist: I've read it anyway. The salt company broke the dike so the tide would take the village instead of the pans. The Bureau signed off on it."
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "dawn"
+    },
+    "do": [
+     {
+      "say": "Archivist: The Director's ordered the Bellwater file unsealed. Every word."
+     }
+    ]
+   }
+  ]
+ },
+ "rusk": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Foreman Rusk: Ida Rusk. Mine's closed. Bureau's orders, my orders, God's orders. Pick one."
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "met_kade"
+    },
+    "do": [
+     {
+      "say": "Foreman Rusk: Kade sent you. Course she did.|Foreman Rusk: The Choir's been using my old workings to get lanterns to the coast. Comes out at Lamplight Point, past the deep tunnel.|Foreman Rusk: Entrance has caved in. Here. My old pick. Don't lose it; it was my dad's."
+     },
+     {
+      "say": "You got Foreman Rusk's MINER'S PICK!|Face cracked rubble and press A to smash it."
+     },
+     {
+      "set_flag": "can_rock_smash"
+     },
+     {
+      "set_flag": "got_pick"
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "got_pick"
+    },
+    "do": [
+     {
+      "say": "Foreman Rusk: West wall of town, past the old sign. Mind the deep tunnel; it floods at high tide, and it's darker than a Bureau budget."
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "dawn"
+    },
+    "do": [
+     {
+      "say": "Foreman Rusk: The night shift woke up at the bottom of my mine wondering why their lamps were out. Twenty-three days' back pay. Kade can sort that out."
+     }
+    ]
+   }
+  ]
+ },
+ "old_wenna": [
+  {
+   "say": "Old Wenna: I was eight when Bellwater flooded. I can still hear the chapel bell. It rang until the water reached it.|Old Wenna: Then it stopped, and nobody ever rang it again. Until now, I think."
+  }
+ ],
+ "saltreach_worker": [
+  {
+   "say": "Saltworker: The sun's so bright on the pans you can't sleep even if you wanted to. Maybe that's why Saltreach is still awake."
+  }
+ ],
+ "saltreach_medic": [
+  {
+   "say": "Bureau Medic: We've had forty people carried in from the Wood this week. They're all asleep, all saying the same thing, and all of them have a fever of exactly nothing."
+  }
+ ],
+ "flats_guard": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Officer: Brinewhite Flats are closed. Quarantine. Nobody in, nobody out."
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "met_kade"
+    },
+    "do": [
+     {
+      "say": "Officer: The Director says you're to use the mine. Don't look at me like that, I just stand here."
+     }
+    ]
+   }
+  ]
+ },
+ "spar_saltreach": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "if_flag": "hero_wren",
+      "then": [
+       {
+        "say": "Tamsin: Wren! You're still in the coat. Hale's got you running errands, huh?|Tamsin: Let's see if Bureau training's any good against bog-raised Pokemon!"
+       },
+       {
+        "battle": {
+         "trainer": "Tamsin",
+         "party": [
+          {
+           "species": "quagsire",
+           "level": 46,
+           "moves": [
+            "earthquake",
+            "waterfall",
+            "yawn",
+            "recover"
+           ],
+           "item": "leftovers",
+           "ability": "unaware",
+           "nature": "relaxed"
+          },
+          {
+           "species": "breloom",
+           "level": 45,
+           "moves": [
+            "spore",
+            "rock-slide",
+            "seed-bomb",
+            "drain-punch"
+           ],
+           "ability": "effect-spore",
+           "nature": "jolly"
+          },
+          {
+           "species": "lanturn",
+           "level": 45,
+           "moves": [
+            "discharge",
+            "scald",
+            "confuse-ray",
+            "thunder-wave"
+           ],
+           "ability": "volt-absorb",
+           "nature": "calm"
+          },
+          {
+           "species": "swanna",
+           "level": 45,
+           "moves": [
+            "air-slash",
+            "surf",
+            "roost",
+            "tailwind"
+           ],
+           "item": "mystic-water",
+           "ability": "keen-eye",
+           "nature": "timid"
+          }
+         ],
+         "prize": 3600,
+         "flag": "beat_spar_saltreach"
+        }
+       },
+       {
+        "say": "Tamsin: Okay. Okay! You're good. Go and get them, medic."
+       }
+      ],
+      "else": [
+       {
+        "if_flag": "hero_tamsin",
+        "then": [
+         {
+          "say": "Ansel: Tamsin. I've been listening to the Munna in the pens. They're humming.|Ansel: Indulge me. I think better after a battle."
+         },
+         {
+          "battle": {
+           "trainer": "Ansel",
+           "party": [
+            {
+             "species": "musharna",
+             "level": 46,
+             "moves": [
+              "psychic",
+              "calm-mind",
+              "yawn",
+              "shadow-ball"
+             ],
+             "item": "twisted-spoon",
+             "ability": "synchronize",
+             "nature": "modest"
+            },
+            {
+             "species": "mismagius",
+             "level": 45,
+             "moves": [
+              "shadow-ball",
+              "thunderbolt",
+              "confuse-ray",
+              "pain-split"
+             ],
+             "ability": "levitate",
+             "nature": "timid"
+            },
+            {
+             "species": "golduck",
+             "level": 45,
+             "moves": [
+              "scald",
+              "ice-beam",
+              "psybeam",
+              "calm-mind"
+             ],
+             "ability": "cloud-nine",
+             "nature": "modest"
+            },
+            {
+             "species": "xatu",
+             "level": 45,
+             "moves": [
+              "air-slash",
+              "future-sight",
+              "confuse-ray",
+              "roost"
+             ],
+             "item": "sharp-beak",
+             "ability": "synchronize",
+             "nature": "calm"
+            }
+           ],
+           "prize": 3600,
+           "flag": "beat_spar_saltreach"
+          }
+         },
+         {
+          "say": "Ansel: Thank you. I know where they're pointing now. The Sound. Bellwater."
+         }
+        ],
+        "else": [
+         {
+          "say": "Wren: Dr Varga! The Captain says you're the reason he's doubting the cull.|Wren: I have to know you're right before I stick my neck out. Show me!"
+         },
+         {
+          "battle": {
+           "trainer": "Wren",
+           "party": [
+            {
+             "species": "audino",
+             "level": 46,
+             "moves": [
+              "hyper-voice",
+              "wish",
+              "protect",
+              "flamethrower"
+             ],
+             "item": "leftovers",
+             "ability": "regenerator",
+             "nature": "bold"
+            },
+            {
+             "species": "electabuzz",
+             "level": 45,
+             "moves": [
+              "thunder-punch",
+              "ice-punch",
+              "cross-chop",
+              "light-screen"
+             ],
+             "ability": "vital-spirit",
+             "nature": "hasty"
+            },
+            {
+             "species": "vigoroth",
+             "level": 45,
+             "moves": [
+              "slash",
+              "bulk-up",
+              "retaliate",
+              "rock-slide"
+             ],
+             "ability": "vital-spirit",
+             "nature": "adamant"
+            },
+            {
+             "species": "noctowl",
+             "level": 45,
+             "moves": [
+              "air-slash",
+              "extrasensory",
+              "roost",
+              "hypnosis"
+             ],
+             "item": "sharp-beak",
+             "ability": "insomnia",
+             "nature": "modest"
+            }
+           ],
+           "prize": 3600,
+           "flag": "beat_spar_saltreach"
+          }
+         },
+         {
+          "say": "Wren: ...Fine. Fine! I'll talk to Hale. Don't make me regret it."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "beat_spar_saltreach"
+    },
+    "do": [
+     {
+      "say": "They wave you on. There's somewhere you need to be."
+     }
+    ]
+   }
+  ]
+ },
+ "mine_item_1": [
+  {
+   "if_flag": "item_mine1",
+   "then": [
+    {
+     "say": "Nothing else here."
+    }
+   ],
+   "else": [
+    {
+     "say": "Tucked behind a crate: a MAX REVIVE!"
+    },
+    {
+     "give_item": {
+      "item": "max-revive",
+      "qty": 1
+     }
+    },
+    {
+     "set_flag": "item_mine1"
+    }
+   ]
+  }
+ ],
+ "mine_item_2": [
+  {
+   "if_flag": "item_mine2",
+   "then": [
+    {
+     "say": "Nothing else here."
+    }
+   ],
+   "else": [
+    {
+     "say": "In a miner's lunch tin: a RARE CANDY!"
+    },
+    {
+     "give_item": {
+      "item": "rare-candy",
+      "qty": 1
+     }
+    },
+    {
+     "set_flag": "item_mine2"
+    }
+   ]
+  }
+ ],
+ "heal_lamplight": [
+  {
+   "say": "Nurse Coralie: Up from the mine? You smell like salt and lamp oil. Let me see them."
+  },
+  {
+   "heal": true
+  },
+  {
+   "say": "Nurse Coralie: There. They're rested. Sleep is a strange gift to give, here, but it's the only one I have."
+  }
+ ],
+ "shop_lamplight": [
+  {
+   "say": "Clerk Juno: The keeper lets me sell from his front room. Anything for a sailor."
+  },
+  {
+   "shop": {
+    "items": [
+     "hyper-potion",
+     "max-potion",
+     "full-restore",
+     "revive",
+     "ultra-ball",
+     "dive-ball",
+     "net-ball",
+     "max-repel"
+    ]
+   }
+  }
+ ],
+ "lamplight_arrive": [
+  {
+   "say": "Fresh air. Sea wind. A lighthouse on the point, and its lamp is still lit."
+  },
+  {
+   "say": "Somewhere behind you, at the bottom of the Flats, a Bureau whistle blows twice. The barricade's being taken down; word must have come from the Director."
+  },
+  {
+   "set_flag": "flats_open"
+  }
+ ],
+ "lamplight_girl": [
+  {
+   "say": "Girl: Ilse's my best friend. She's not asleep. She went to see her mama.|Girl: Her mama's in the sea."
+  }
+ ],
+ "bram": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Bram Moreau: You came up through the mine. Nobody's come up through the mine in years except the Choir.|Bram Moreau: I'm Bram. I keep the light. My granddaughter Ilse... she's gone. Four days now."
+     },
+     {
+      "if_flag": "hero_wren",
+      "then": [
+       {
+        "say": "Wren: The Bureau doesn't have her on any list, sir. I'll make sure they do."
+       }
+      ],
+      "else": [
+       {
+        "if_flag": "hero_tamsin",
+        "then": [
+         {
+          "say": "Tamsin: Ilse Moreau? Little blonde thing with the yellow coat and the Musharna? I used to row her out to the seal rocks."
+         }
+        ],
+        "else": [
+         {
+          "say": "Ansel: She has a Musharna, doesn't she?|Bram Moreau: How did you know that?"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "say": "Bram Moreau: Her mother captained a ferry. Storm took her this spring. Ilse stopped crying after a week.|Bram Moreau: She said Pillow ate all her bad dreams. Pillow's her Musharna. Fat as a cloud by the end of it.|Bram Moreau: Then the Quiet came. And Ilse went out one night with Pillow, and a lantern, and a note: 'Gone to see Mama at the bell.'"
+     },
+     {
+      "say": "Bram Moreau: There's no bell. Not any more. Only the drowned chapel in the Sound, and nobody's rung that since I was a boy.|Bram Moreau: Go upstairs. Look at her drawings. Then come and tell me I'm wrong."
+     },
+     {
+      "set_flag": "met_bram"
+     },
+     {
+      "say": "Bram Moreau: ...And take these. You'll need to cross water and see in the dark."
+     },
+     {
+      "give_item": {
+       "item": "good-rod",
+       "qty": 1
+      }
+     },
+     {
+      "say": "You got the GOOD ROD!"
+     },
+     {
+      "say": "Bram gives you a storm lantern and the key to his punt.|You got the KEEPER'S LANTERN! Dark caves are lit, and wild Pokemon find you half as often.|You can use Bram's PUNT! Walk onto water to cross it."
+     },
+     {
+      "set_flag": "can_flash"
+     },
+     {
+      "set_flag": "can_surf"
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "met_bram"
+    },
+    "do": [
+     {
+      "say": "Bram Moreau: The punt's at the end of the jetty. East across the cove is Tidewrack Shore; north of that, the Sound.|Bram Moreau: Bring her home. Please."
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "dawn"
+    },
+    "do": [
+     {
+      "say": "Bram Moreau: She's upstairs asleep. Properly asleep, the ordinary kind. I keep going up to check she's breathing.|Bram Moreau: She told me she said goodbye to her mother. That you stood there with her while she did it."
+     },
+     {
+      "say": "Bram Moreau: ...Thank you, {player}."
+     }
+    ]
+   }
+  ]
+ },
+ "bram_punt": [
+  {
+   "if_flag": "can_surf",
+   "then": [
+    {
+     "say": "Bram's punt, ready. Step onto the water to push off."
+    }
+   ],
+   "else": [
+    {
+     "say": "A flat little punt, tied up tight. It isn't yours."
+    }
+   ]
+  }
+ ],
+ "ilse_drawings": [
+  {
+   "say": "Drawings, dozens of them, pinned all over the wall.|A bell under water. A woman in a captain's hat standing next to the bell. A big pink shape like a cloud, with a little girl riding on it.|In every one, the bell is ringing, and in every one, everybody is smiling."
+  },
+  {
+   "if_flag": "hero_wren",
+   "then": [
+    {
+     "say": "Wren: She's ten."
+    }
+   ],
+   "else": [
+    {
+     "if_flag": "hero_tamsin",
+     "then": [
+      {
+       "say": "Tamsin: ...Oh, Ilse."
+      }
+     ],
+     "else": [
+      {
+       "say": "Ansel: A Musharna carries the dream. Something else has to ring it. Something old, that lives in a bell..."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "spar_lamplight": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "if_flag": "hero_wren",
+      "then": [
+       {
+        "say": "Ansel: Wren. I came round by boat. Bram's granddaughter has a Musharna.|Ansel: Before we go any further, I want to see you're ready for what's in that chapel."
+       },
+       {
+        "battle": {
+         "trainer": "Ansel",
+         "party": [
+          {
+           "species": "musharna",
+           "level": 49,
+           "moves": [
+            "psychic",
+            "calm-mind",
+            "yawn",
+            "shadow-ball"
+           ],
+           "item": "twisted-spoon",
+           "ability": "synchronize",
+           "nature": "modest"
+          },
+          {
+           "species": "mismagius",
+           "level": 48,
+           "moves": [
+            "shadow-ball",
+            "thunderbolt",
+            "confuse-ray",
+            "pain-split"
+           ],
+           "ability": "levitate",
+           "nature": "timid"
+          },
+          {
+           "species": "golduck",
+           "level": 48,
+           "moves": [
+            "scald",
+            "ice-beam",
+            "psybeam",
+            "calm-mind"
+           ],
+           "ability": "cloud-nine",
+           "nature": "modest"
+          },
+          {
+           "species": "xatu",
+           "level": 48,
+           "moves": [
+            "air-slash",
+            "future-sight",
+            "confuse-ray",
+            "roost"
+           ],
+           "item": "sharp-beak",
+           "ability": "synchronize",
+           "nature": "calm"
+          }
+         ],
+         "prize": 3840,
+         "flag": "beat_spar_lamplight"
+        }
+       },
+       {
+        "say": "Ansel: You are. Go. I'll stay with Bram."
+       }
+      ],
+      "else": [
+       {
+        "if_flag": "hero_tamsin",
+        "then": [
+         {
+          "say": "Wren: Tamsin! Hale finally signed your pass. It only took the end of the world.|Wren: One battle. For luck. Medical opinion."
+         },
+         {
+          "battle": {
+           "trainer": "Wren",
+           "party": [
+            {
+             "species": "audino",
+             "level": 49,
+             "moves": [
+              "hyper-voice",
+              "wish",
+              "protect",
+              "flamethrower"
+             ],
+             "item": "leftovers",
+             "ability": "regenerator",
+             "nature": "bold"
+            },
+            {
+             "species": "electabuzz",
+             "level": 48,
+             "moves": [
+              "thunder-punch",
+              "ice-punch",
+              "cross-chop",
+              "light-screen"
+             ],
+             "ability": "vital-spirit",
+             "nature": "hasty"
+            },
+            {
+             "species": "vigoroth",
+             "level": 48,
+             "moves": [
+              "slash",
+              "bulk-up",
+              "retaliate",
+              "rock-slide"
+             ],
+             "ability": "vital-spirit",
+             "nature": "adamant"
+            },
+            {
+             "species": "noctowl",
+             "level": 48,
+             "moves": [
+              "air-slash",
+              "extrasensory",
+              "roost",
+              "hypnosis"
+             ],
+             "item": "sharp-beak",
+             "ability": "insomnia",
+             "nature": "modest"
+            }
+           ],
+           "prize": 3840,
+           "flag": "beat_spar_lamplight"
+          }
+         },
+         {
+          "say": "Wren: Fully fit. Go bring that girl home."
+         }
+        ],
+        "else": [
+         {
+          "say": "Tamsin: Ansel! You were right. All this time, you were right.|Tamsin: Doesn't mean I won't beat you!"
+         },
+         {
+          "battle": {
+           "trainer": "Tamsin",
+           "party": [
+            {
+             "species": "quagsire",
+             "level": 49,
+             "moves": [
+              "earthquake",
+              "waterfall",
+              "yawn",
+              "recover"
+             ],
+             "item": "leftovers",
+             "ability": "unaware",
+             "nature": "relaxed"
+            },
+            {
+             "species": "breloom",
+             "level": 48,
+             "moves": [
+              "spore",
+              "rock-slide",
+              "seed-bomb",
+              "drain-punch"
+             ],
+             "ability": "effect-spore",
+             "nature": "jolly"
+            },
+            {
+             "species": "lanturn",
+             "level": 48,
+             "moves": [
+              "discharge",
+              "scald",
+              "confuse-ray",
+              "thunder-wave"
+             ],
+             "ability": "volt-absorb",
+             "nature": "calm"
+            },
+            {
+             "species": "swanna",
+             "level": 48,
+             "moves": [
+              "air-slash",
+              "surf",
+              "roost",
+              "tailwind"
+             ],
+             "item": "mystic-water",
+             "ability": "keen-eye",
+             "nature": "timid"
+            }
+           ],
+           "prize": 3840,
+           "flag": "beat_spar_lamplight"
+          }
+         },
+         {
+          "say": "Tamsin: Ugh. Okay. Go on, dream man. Go and wake everyone up."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "beat_spar_lamplight"
+    },
+    "do": [
+     {
+      "say": "They wave you on. There's somewhere you need to be."
+     }
+    ]
+   }
+  ]
+ },
+ "hale_tidewrack": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Capt. Hale: Don't look so surprised. I took a boat. The Director doesn't know I'm here.|Capt. Hale: I read the Bellwater file. All of it. I'm not going to be the man who opens the sea-gates on a town full of sleeping children."
+     },
+     {
+      "say": "Capt. Hale: The chapel's on a rock in the middle of the Sound. The old dike broke there, and the water comes down off it in a fall.|Capt. Hale: Bureau survey kit. A climbing hook. You can haul a boat right up the falls with it."
+     },
+     {
+      "say": "You got the Bureau's CLIMBING HOOK!|You can now go up waterfalls while crossing water."
+     },
+     {
+      "set_flag": "can_waterfall"
+     },
+     {
+      "set_flag": "got_hook2"
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "got_hook2"
+    },
+    "do": [
+     {
+      "say": "Capt. Hale: North. There's a Bureau tent on a sandbar in the Sound; my medic will patch your team up.|Capt. Hale: And {player}... whatever's up there, bring it down gently."
+     }
+    ]
+   }
+  ]
+ },
+ "heal_bellwater": [
+  {
+   "say": "Medic Lorne: Captain Hale radioed ahead. Hold still."
+  },
+  {
+   "heal": true
+  },
+  {
+   "say": "Medic Lorne: There. They're rested. Sleep is a strange gift to give, here, but it's the only one I have."
+  }
+ ],
+ "tent_officer": [
+  {
+   "say": "Officer Sedge: We're the survey team. Mapping the Sound for the flood.|Officer Sedge: Two days. If you're going up there, go now."
+  }
+ ],
+ "chapel_item": [
+  {
+   "if_flag": "item_chapel",
+   "then": [
+    {
+     "say": "Nothing else here."
+    }
+   ],
+   "else": [
+    {
+     "say": "In a dry pew box: two FULL RESTOREs!"
+    },
+    {
+     "give_item": {
+      "item": "full-restore",
+      "qty": 2
+     }
+    },
+    {
+     "set_flag": "item_chapel"
+    }
+   ]
+  }
+ ],
+ "aldous": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Deacon Aldous: Come up, then. Gently. She's sleeping.|Deacon Aldous: I'm Aldous Grey. I was nine when the water came through those doors. I was in the belfry. My father carried me up.|Deacon Aldous: My wife drowned in this Sound thirty years later. Same water. Different storm."
+     },
+     {
+      "say": "Deacon Aldous: Do you know what it's like, to sleep and see them again? Not a memory. Them. Laughing. Asking where you've been.|Deacon Aldous: The bell rings, and everyone we lost comes walking up out of the sea. That isn't a sickness. It's a mercy."
+     },
+     {
+      "if_flag": "hero_wren",
+      "then": [
+       {
+        "say": "Wren: People are starving in their beds. The Bureau will flood the delta in two days. That's not mercy.|Deacon Aldous: Then let them. We'll all be somewhere better."
+       }
+      ],
+      "else": [
+       {
+        "if_flag": "hero_tamsin",
+        "then": [
+         {
+          "say": "Tamsin: My brother's nine. He doesn't need to see anyone he's lost. He hasn't lost anyone yet.|Tamsin: You're stealing his whole life to give yourself one more afternoon with your wife."
+         }
+        ],
+        "else": [
+         {
+          "say": "Ansel: The dream belongs to a ten-year-old girl. You know that. You're keeping her here.|Deacon Aldous: I'm keeping her safe."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "say": "Deacon Aldous: I won't let you wake her."
+     },
+     {
+      "battle": {
+       "trainer": "Deacon Aldous",
+       "party": [
+        {
+         "species": "jellicent",
+         "level": 48,
+         "moves": [
+          "scald",
+          "shadow-ball",
+          "recover",
+          "will-o-wisp"
+         ],
+         "ability": "cursed-body",
+         "nature": "bold"
+        },
+        {
+         "species": "gothitelle",
+         "level": 48,
+         "moves": [
+          "psychic",
+          "thunderbolt",
+          "calm-mind",
+          "rest"
+         ],
+         "item": "chesto-berry",
+         "ability": "frisk",
+         "nature": "calm"
+        },
+        {
+         "species": "mismagius",
+         "level": 49,
+         "moves": [
+          "shadow-ball",
+          "thunderbolt",
+          "nasty-plot",
+          "protect"
+         ],
+         "ability": "levitate",
+         "nature": "timid"
+        },
+        {
+         "species": "chandelure",
+         "level": 50,
+         "moves": [
+          "shadow-ball",
+          "flamethrower",
+          "energy-ball",
+          "will-o-wisp"
+         ],
+         "item": "spell-tag",
+         "ability": "flash-fire",
+         "nature": "modest"
+        }
+       ],
+       "prize": 10800,
+       "flag": "beat_aldous"
+      }
+     },
+     {
+      "say": "Deacon Aldous: ...|Deacon Aldous: She's behind the bell. Talk to her. If she wants to wake, I won't stop her. I never could have."
+     },
+     {
+      "hide_npc": "Deacon Aldous"
+     }
+    ]
+   }
+  ]
+ },
+ "pillow": [
+  {
+   "say": "Pillow, Ilse's Musharna. It's enormous, soft and pink, and the dream-mist pouring from it smells like sea air.|It looks at you with very tired eyes."
+  }
+ ],
+ "ilse": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "A little girl in a yellow raincoat, asleep against the great bell. Deacon Aldous is in the way."
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "beat_aldous"
+    },
+    "do": [
+     {
+      "say": "Ilse: ...Are you here to see Mama too?|Ilse: She's just over there. Can't you see her? She's got her captain's hat on.|Ilse: Pillow made it so nobody has to be sad. Everybody gets to see their someone. The bell sings it to everybody."
+     },
+     {
+      "if_flag": "hero_wren",
+      "then": [
+       {
+        "say": "Wren: Ilse, I'm a medic. My job is to help people get better.|Wren: Your grandpa can't sleep. He's been keeping the lighthouse lit every night so you can find your way home."
+       }
+      ],
+      "else": [
+       {
+        "if_flag": "hero_tamsin",
+        "then": [
+         {
+          "say": "Tamsin: Ilse. It's Tamsin. I used to row you out to the seal rocks, remember?|Tamsin: My little brother's asleep. He's nine. He needs to wake up so he can get old. So do you."
+         }
+        ],
+        "else": [
+         {
+          "say": "Ansel: I wrote about this. A sad enough dream, and a big enough Musharna. I thought it was a theory.|Ansel: Pillow is so tired, Ilse. It's carrying forty thousand dreams. Look at it."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "say": "Ilse: ...But if I wake up, Mama goes away again.|Ilse: I don't want to. I don't WANT to!"
+     },
+     {
+      "screen": {
+       "kind": "flash",
+       "color": [
+        255,
+        230,
+        160
+       ],
+       "frames": 40
+      }
+     },
+     {
+      "say": "The great bell shudders. Something old and bronze unfolds from the inside of it, and Pillow rises up beside it, shaking with dream-mist.|The Dreaming Bell won't let her go!"
+     },
+     {
+      "battle": {
+       "trainer": "The Dreaming Bell",
+       "party": [
+        {
+         "species": "musharna",
+         "level": 52,
+         "moves": [
+          "psychic",
+          "hypnosis",
+          "dream-eater",
+          "calm-mind"
+         ],
+         "ability": "synchronize",
+         "nature": "calm",
+         "nickname": "Pillow"
+        },
+        {
+         "species": "bronzong",
+         "level": 54,
+         "moves": [
+          "gyro-ball",
+          "extrasensory",
+          "hypnosis",
+          "heal-bell"
+         ],
+         "item": "leftovers",
+         "ability": "levitate",
+         "nature": "relaxed",
+         "nickname": "Bellkeeper"
+        }
+       ],
+       "prize": 0,
+       "flag": "beat_bell",
+       "format": "double"
+      }
+     },
+     {
+      "screen": {
+       "kind": "flash",
+       "color": [
+        255,
+        255,
+        255
+       ],
+       "frames": 60
+      }
+     },
+     {
+      "say": "The bell goes still. Pillow sinks to the floor and lies there, breathing slowly, like something that has put down a very heavy bag.|Ilse: ...Pillow? Pillow, are you all right?"
+     },
+     {
+      "say": "Ilse: ...Mama's still there. Just a little bit. Like when you wake up and the dream's still in the room.|Ilse: Will you stay with me? While I say goodbye?"
+     },
+     {
+      "say": "You stay.|Ilse says goodbye to her mother. It takes a long time. Nobody hurries her."
+     },
+     {
+      "say": "Ilse: ...Okay. Okay. I'm ready.|Ilse: Bellkeeper? You can ring it now. The real way."
+     },
+     {
+      "screen": {
+       "kind": "fade",
+       "color": [
+        255,
+        255,
+        255
+       ],
+       "frames": 90
+      }
+     },
+     {
+      "say": "The bell rings once.|Across the Sound, across the Flats and the salt pans and the glowcaps and the bog, all the way down to the quay at Ferrow's Landing, forty thousand people open their eyes."
+     },
+     {
+      "set_flag": "dawn"
+     },
+     {
+      "warp": {
+       "map": "ferrows_landing",
+       "x": 16,
+       "y": 21,
+       "facing": "down"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "epilogue": {
+  "pages": [
+   {
+    "when": null,
+    "do": []
+   },
+   {
+    "when": {
+     "all": [
+      {
+       "flag": "dawn"
+      },
+      {
+       "not": {
+        "flag": "epilogue_done"
+       }
+      }
+     ]
+    },
+    "do": [
+     {
+      "screen": {
+       "kind": "fade",
+       "color": [
+        255,
+        236,
+        200
+       ],
+       "frames": 60
+      }
+     },
+     {
+      "say": "Ferrow's Landing. Morning. The rain has stopped.|Doors are open up and down the street. Somebody is frying fish. Somebody else is laughing."
+     },
+     {
+      "if_flag": "hero_wren",
+      "then": [
+       {
+        "say": "You file your report from the Bureau Post. It is the strangest report the Cordon Bureau has ever received.|Captain Hale signs it without changing a word. Director Kade calls off the sea-gates by telegram. Halvard asks for an explanation. Nobody has a good one.|Wren Calloway is posted to the Ferrow's Landing clinic, permanently, at her own request."
+       }
+      ],
+      "else": [
+       {
+        "if_flag": "hero_tamsin",
+        "then": [
+         {
+          "say": "Pip comes running down the quay in his socks.|Tamsin doesn't get a pass from the Bureau. She gets a medal, which is worse. She leaves it on the mantelpiece and takes Pip out on the bog to look for Stunfisk."
+         }
+        ],
+        "else": [
+         {
+          "say": "The Institute writes to Ansel Varga. They would like him to come back. They would like his notes. They would like to know if Musharna are dangerous.|Ansel writes back. One sentence: 'Only if you make them carry too much.'|He stays in Lamplight, helping Ilse look after a very tired Pillow."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "say": "Nine days later, the new moon rises over the delta.|Nobody floods anything.|THE END|...but the delta is awake now, and there's plenty still to do. Captain Hale is waiting at the Post for a rematch, the Deacon is still in his chapel, and Ilse wants to see you at the lighthouse."
+     },
+     {
+      "set_flag": "epilogue_done"
+     }
+    ]
+   }
+  ]
+ },
+ "hale_postgame": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Capt. Hale: I've got a week's leave and nothing to do with it. Do me a favour, {player}. One more battle. No stakes this time."
+     },
+     {
+      "battle": {
+       "trainer": "Capt. Hale",
+       "party": [
+        {
+         "species": "honchkrow",
+         "level": 60,
+         "moves": [
+          "sucker-punch",
+          "brave-bird",
+          "night-slash",
+          "roost"
+         ],
+         "item": "life-orb",
+         "ability": "insomnia",
+         "nature": "adamant"
+        },
+        {
+         "species": "hypno",
+         "level": 59,
+         "moves": [
+          "psychic",
+          "focus-blast",
+          "nasty-plot",
+          "thunder-wave"
+         ],
+         "ability": "insomnia",
+         "nature": "modest"
+        },
+        {
+         "species": "slaking",
+         "level": 60,
+         "moves": [
+          "return",
+          "earthquake",
+          "shadow-claw",
+          "retaliate"
+         ],
+         "ability": "truant",
+         "nature": "adamant"
+        },
+        {
+         "species": "magmortar",
+         "level": 60,
+         "moves": [
+          "flamethrower",
+          "thunderbolt",
+          "focus-blast",
+          "will-o-wisp"
+         ],
+         "ability": "vital-spirit",
+         "nature": "modest"
+        },
+        {
+         "species": "electivire",
+         "level": 61,
+         "moves": [
+          "thunder-punch",
+          "ice-punch",
+          "cross-chop",
+          "earthquake"
+         ],
+         "item": "expert-belt",
+         "ability": "motor-drive",
+         "nature": "naive"
+        }
+       ],
+       "prize": 12000,
+       "flag": "beat_hale2"
+      }
+     },
+     {
+      "say": "Capt. Hale: Ha! Still got it. Well. You've still got it. I'm just pleased to be awake."
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "beat_hale2"
+    },
+    "do": [
+     {
+      "say": "Capt. Hale: Kade's retiring. She's recommended me for Director. Can you imagine? Me, at a desk."
+     }
+    ]
+   }
+  ]
+ },
+ "aldous_postgame": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Deacon Aldous: I'm keeping the chapel. Someone should ring the bell for the dead properly. Once a year, on the spring tide.|Deacon Aldous: I saw her again, you know. My wife. She told me off for keeping everyone up.|Deacon Aldous: Shall we? For old times' sake."
+     },
+     {
+      "battle": {
+       "trainer": "Deacon Aldous",
+       "party": [
+        {
+         "species": "jellicent",
+         "level": 61,
+         "moves": [
+          "scald",
+          "shadow-ball",
+          "recover",
+          "will-o-wisp"
+         ],
+         "item": "leftovers",
+         "ability": "cursed-body",
+         "nature": "bold"
+        },
+        {
+         "species": "gothitelle",
+         "level": 61,
+         "moves": [
+          "psychic",
+          "thunderbolt",
+          "calm-mind",
+          "rest"
+         ],
+         "item": "chesto-berry",
+         "ability": "frisk",
+         "nature": "calm"
+        },
+        {
+         "species": "dusknoir",
+         "level": 61,
+         "moves": [
+          "shadow-sneak",
+          "ice-punch",
+          "earthquake",
+          "will-o-wisp"
+         ],
+         "ability": "pressure",
+         "nature": "impish"
+        },
+        {
+         "species": "mismagius",
+         "level": 62,
+         "moves": [
+          "shadow-ball",
+          "thunderbolt",
+          "nasty-plot",
+          "protect"
+         ],
+         "ability": "levitate",
+         "nature": "timid"
+        },
+        {
+         "species": "chandelure",
+         "level": 63,
+         "moves": [
+          "shadow-ball",
+          "flamethrower",
+          "energy-ball",
+          "calm-mind"
+         ],
+         "item": "spell-tag",
+         "ability": "flash-fire",
+         "nature": "modest"
+        }
+       ],
+       "prize": 12600,
+       "flag": "beat_aldous2"
+      }
+     },
+     {
+      "say": "Deacon Aldous: Thank you. That was the most awake I've felt in sixty years."
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "beat_aldous2"
+    },
+    "do": [
+     {
+      "say": "Deacon Aldous: Mind how you go on the falls."
+     }
+    ]
+   }
+  ]
+ },
+ "ilse_gift": {
+  "pages": [
+   {
+    "when": null,
+    "do": [
+     {
+      "say": "Ilse: Pillow's sleeping a lot. The normal kind. Grandpa says she's earned it.|Ilse: But look! There was a little one hiding in her fur. A Munna. It keeps following me around."
+     },
+     {
+      "say": "Ilse: I think it wants to go with you. You can call it anything you like. I call it Bell."
+     },
+     {
+      "give_pokemon": {
+       "species": "munna",
+       "level": 50,
+       "moves": [
+        "psychic",
+        "moonlight",
+        "calm-mind",
+        "yawn"
+       ],
+       "ability": "synchronize",
+       "nature": "calm",
+       "nickname": "Bell"
+      }
+     },
+     {
+      "say": "You received BELL the Munna from Ilse!"
+     },
+     {
+      "set_flag": "got_bell"
+     }
+    ]
+   },
+   {
+    "when": {
+     "flag": "got_bell"
+    },
+    "do": [
+     {
+      "say": "Ilse: I'm going to be a ferry captain. Like Mama. Grandpa says I'm allowed to be scared of the sea as long as I learn to swim first."
+     }
+    ]
+   }
+  ]
+ }
+}

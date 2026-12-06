@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" orientation="orthogonal" renderorder="right-down" width="32" height="26" tilewidth="16" tileheight="16" infinite="0" nextobjectid="21">
+ <properties><property name="music" value="town"/><property name="heal_point" value='{"map": "landing_clinic", "tile": [5, 6]}'/><property name="weather" value="rain"/><property name="fly_name" value="Ferrow's Landing"/><property name="connect_north" value="peatwater_causeway"/><property name="offset_north" type="int" value="-1"/><property name="border" type="int" value="1"/></properties>
+ <tileset firstgid="1" source="../tiles.tsx"/>
+ <layer id="1" name="ground" width="32" height="26">
+  <data encoding="csv">
+35,35,35,35,35,35,35,35,35,35,35,35,35,35,36,37,38,36,35,35,35,35,35,35,35,35,35,35,35,35,35,35,
+35,35,35,35,35,35,35,35,35,35,35,35,35,35,36,39,40,36,35,35,35,35,35,35,35,35,35,35,35,35,35,35,
+35,35,41,42,42,42,43,44,44,44,44,44,44,44,45,44,44,45,44,44,44,44,44,44,48,49,49,50,35,35,35,35,
+35,35,51,52,52,52,53,44,44,44,44,44,44,44,44,54,55,44,44,44,44,44,44,44,56,57,57,58,44,35,35,35,
+35,35,59,60,61,60,62,44,44,63,44,44,44,44,44,37,38,44,44,44,44,44,44,44,64,65,66,67,44,35,35,35,
+35,35,44,44,68,44,44,44,44,44,44,44,44,44,44,37,38,44,44,44,44,44,44,44,44,44,68,44,44,35,35,35,
+35,35,44,44,69,70,70,70,70,70,70,70,70,70,71,72,73,70,70,70,70,70,70,70,70,70,74,75,44,35,35,35,
+35,35,44,44,44,44,44,44,44,44,44,44,44,44,37,38,44,44,44,44,44,44,44,44,44,44,44,44,44,44,35,35,
+35,35,44,44,44,44,76,77,77,78,44,44,44,44,37,38,44,44,44,44,79,80,80,81,44,44,44,44,44,44,35,35,
+35,35,44,82,44,44,83,84,84,85,44,44,44,44,37,38,44,44,44,44,86,87,87,88,44,44,82,44,44,44,35,35,
+35,35,44,44,44,44,89,90,91,92,44,44,44,44,37,38,44,44,44,44,93,94,95,96,44,44,44,44,44,44,35,35,
+35,35,44,44,44,44,44,68,44,44,44,44,44,44,37,38,44,44,44,44,44,68,44,44,44,44,44,44,44,44,35,35,
+35,35,44,44,44,44,44,69,70,70,70,70,70,70,97,98,70,70,70,70,70,74,75,44,44,44,44,44,44,44,35,35,
+35,35,82,44,44,44,44,44,44,44,44,44,44,44,37,38,44,44,44,44,44,44,44,44,44,44,82,44,44,44,35,35,
+35,35,44,44,99,100,100,101,44,44,44,44,44,44,37,38,44,44,44,44,44,44,102,103,103,104,44,44,44,44,35,35,
+35,35,44,44,105,106,106,107,44,44,44,44,44,44,37,38,44,44,44,44,44,44,108,109,109,110,44,44,44,44,35,35,
+35,35,44,44,111,112,113,114,44,44,44,44,44,44,37,38,44,44,44,44,44,44,115,116,117,118,44,44,44,44,35,35,
+35,35,44,44,44,68,44,44,44,44,44,44,44,44,37,38,44,44,44,44,44,44,44,44,68,44,44,44,44,44,35,35,
+35,35,44,44,44,69,70,70,70,70,70,70,70,70,119,120,121,70,70,70,70,70,70,70,74,75,44,44,44,44,35,35,
+35,35,122,122,44,44,44,44,44,44,44,123,44,124,44,37,38,44,44,44,44,99,100,101,44,44,44,44,44,44,35,35,
+35,35,44,45,44,44,44,44,44,44,44,44,44,44,44,37,38,44,44,44,44,105,106,107,44,44,45,44,44,44,35,35,
+35,35,44,44,44,44,44,44,44,44,44,44,44,44,44,37,38,44,44,44,44,111,112,114,44,44,44,44,44,44,35,35,
+35,35,125,70,70,70,70,70,70,70,70,70,70,70,70,97,98,70,70,70,70,70,70,70,70,70,70,70,70,75,35,35,
+126,126,126,126,126,126,126,126,126,126,126,126,126,126,129,132,132,133,126,126,126,126,126,126,126,126,126,126,126,126,126,126,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,136,132,132,139,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,136,132,132,142,1,1,1,1,1,1,1,1,1,1,1,1,1,1
+</data>
+ </layer>
+ <objectgroup id="2" name="objects">
+  <object id="1" name="trigger" x="240" y="32" width="16" height="16"><properties><property name="script" value="gate_check"/><property name="when" value="step"/><property name="unless_flag" value="checked_in"/></properties></object>
+  <object id="2" name="trigger" x="256" y="32" width="16" height="16"><properties><property name="script" value="gate_check"/><property name="when" value="step"/><property name="unless_flag" value="checked_in"/></properties></object>
+  <object id="3" name="npc" x="208" y="48" width="16" height="16"><properties><property name="display" value="Officer Brin"/><property name="facing" value="down"/><property name="sprite" value="npc-officer"/><property name="script" value="officer_brin"/></properties></object>
+  <object id="4" name="warp" x="64" y="64" width="16" height="16"><properties><property name="to_map" value="bureau_post"/><property name="to_x" type="int" value="7"/><property name="to_y" type="int" value="8"/><property name="facing" value="up"/></properties></object>
+  <object id="5" name="warp" x="416" y="64" width="16" height="16"><properties><property name="to_map" value="landing_house"/><property name="to_x" type="int" value="2"/><property name="to_y" type="int" value="5"/><property name="facing" value="up"/></properties></object>
+  <object id="6" name="sign" x="144" y="64" width="16" height="16"><properties><property name="dialog" value="FERROW'S LANDING|Ferry quay south. Peatwater Causeway north.|A note is pinned over the words: 'BY ORDER OF THE CORDON BUREAU: NO TRAVEL NORTH WITHOUT A PASS.'"/></properties></object>
+  <object id="7" name="warp" x="112" y="160" width="16" height="16"><properties><property name="to_map" value="landing_clinic"/><property name="to_x" type="int" value="5"/><property name="to_y" type="int" value="6"/><property name="facing" value="up"/></properties></object>
+  <object id="8" name="warp" x="336" y="160" width="16" height="16"><properties><property name="to_map" value="landing_market"/><property name="to_x" type="int" value="5"/><property name="to_y" type="int" value="6"/><property name="facing" value="up"/></properties></object>
+  <object id="9" name="npc" x="208" y="160" width="16" height="16"><properties><property name="display" value="Postman"/><property name="facing" value="down"/><property name="sprite" value="npc-sleeper2"/><property name="dialog" value="He's asleep on his feet against the wall, mailbag still on his shoulder.|...the bell... ...the bell..."/><property name="visible_unless" value="dawn"/></properties></object>
+  <object id="10" name="warp" x="80" y="256" width="16" height="16"><properties><property name="to_map" value="marsh_house"/><property name="to_x" type="int" value="5"/><property name="to_y" type="int" value="5"/><property name="facing" value="up"/></properties></object>
+  <object id="11" name="warp" x="384" y="256" width="16" height="16"><properties><property name="to_map" value="landing_cottage"/><property name="to_x" type="int" value="4"/><property name="to_y" type="int" value="5"/><property name="facing" value="up"/></properties></object>
+  <object id="12" name="npc" x="160" y="256" width="16" height="16"><properties><property name="display" value="Fishwife"/><property name="facing" value="down"/><property name="sprite" value="npc-sleeper3"/><property name="dialog" value="Zzz... Tide's in... ...hear it ringing?"/><property name="visible_unless" value="dawn"/></properties></object>
+  <object id="13" name="warp" x="352" y="336" width="16" height="16"><properties><property name="to_map" value="eel_shack"/><property name="to_x" type="int" value="3"/><property name="to_y" type="int" value="4"/><property name="facing" value="up"/></properties></object>
+  <object id="14" name="npc" x="416" y="304" width="16" height="16"><properties><property name="display" value="Dockhand"/><property name="facing" value="left"/><property name="sprite" value="npc-man"/><property name="script" value="landing_dockhand"/></properties></object>
+  <object id="15" name="npc" x="96" y="336" width="16" height="16"><properties><property name="display" value="Lamplighter"/><property name="facing" value="down"/><property name="sprite" value="npc-oldman"/><property name="script" value="landing_lamplighter"/></properties></object>
+  <object id="16" name="trigger" x="256" y="384" width="16" height="16"><properties><property name="script" value="arrive_landing"/><property name="when" value="autorun"/><property name="unless_flag" value="arrived"/></properties></object>
+  <object id="17" name="trigger" x="0" y="400" width="16" height="16"><properties><property name="script" value="epilogue"/><property name="when" value="autorun"/><property name="unless_flag" value="epilogue_done"/></properties></object>
+  <object id="18" name="npc" x="256" y="352" width="16" height="16"><properties><property name="display" value="Pip"/><property name="sprite" value="npc-pip-awake"/><property name="facing" value="up"/><property name="script" value="pip_dawn"/><property name="visible_if" value="dawn"/></properties></object>
+  <object id="19" name="npc" x="144" y="112" width="16" height="16"><properties><property name="display" value="Officer Hale"/><property name="sprite" value="npc-hale"/><property name="facing" value="down"/><property name="script" value="hale_postgame"/><property name="visible_if" value="dawn"/></properties></object>
+  <object id="20" name="spawn" x="112" y="176" width="16" height="16"><properties></properties></object>
+ </objectgroup>
+</map>

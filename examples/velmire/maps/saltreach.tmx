@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" orientation="orthogonal" renderorder="right-down" width="32" height="23" tilewidth="16" tileheight="16" infinite="0" nextobjectid="22">
+ <properties><property name="music" value="town"/><property name="heal_point" value='{"map": "saltreach_clinic", "tile": [5, 6]}'/><property name="weather" value="sun"/><property name="battle_bg" value="sand"/><property name="fly_name" value="Saltreach"/><property name="connect_south" value="glowcap_wood"/><property name="offset_south" type="int" value="-2"/><property name="connect_north" value="brinewhite_flats"/><property name="offset_north" type="int" value="1"/><property name="border" type="int" value="6"/></properties>
+ <tileset firstgid="1" source="../tiles.tsx"/>
+ <layer id="1" name="ground" width="32" height="23">
+  <data encoding="csv">
+6,6,6,6,6,6,6,6,6,6,6,6,6,332,332,333,334,332,332,6,6,6,6,6,6,6,6,6,6,6,6,6,
+6,6,6,6,6,6,6,6,6,6,6,6,6,335,335,333,334,335,335,6,6,6,6,6,6,6,6,6,6,6,6,6,
+6,6,6,336,335,335,335,335,335,335,335,332,335,335,335,333,334,335,335,335,332,335,335,335,335,335,335,336,6,6,6,6,
+6,6,337,6,338,335,335,339,340,340,340,340,341,335,335,333,334,335,335,335,335,335,335,335,335,335,335,335,342,335,6,6,
+6,6,335,335,335,335,335,346,347,347,347,347,348,335,335,333,334,335,335,349,350,350,350,351,335,335,335,335,336,335,6,6,
+6,6,335,342,335,335,335,352,353,354,353,354,355,335,335,333,334,335,335,356,357,357,357,358,335,335,335,335,335,335,6,6,
+6,6,335,335,335,335,335,352,353,354,359,354,355,335,335,333,334,335,335,360,361,362,361,363,335,335,336,335,335,335,6,6,
+6,6,335,335,335,335,335,335,335,335,364,335,335,335,335,333,334,335,335,335,335,364,335,335,335,335,335,335,335,335,6,6,
+6,6,335,365,366,366,366,366,366,366,367,366,366,366,366,368,369,366,366,366,366,367,366,366,366,366,366,366,370,335,6,6,
+6,6,335,371,335,335,335,335,335,335,335,335,338,372,335,333,334,335,372,335,335,335,335,335,335,335,335,335,335,335,6,6,
+6,6,335,371,335,335,373,373,373,373,373,373,373,373,335,333,334,335,335,374,375,375,376,335,335,377,378,378,379,335,6,6,
+6,6,335,371,335,335,373,335,335,335,335,335,335,373,335,333,334,335,335,380,381,381,382,335,335,383,384,384,385,335,6,6,
+6,6,335,371,335,335,373,335,335,335,335,335,335,373,335,333,334,335,335,386,387,388,389,335,335,390,391,392,393,335,6,6,
+6,6,335,371,335,335,373,335,335,335,335,335,335,373,335,333,334,335,335,335,335,364,335,335,335,335,335,364,335,335,6,6,
+6,6,335,371,335,335,373,373,373,373,364,373,373,373,335,333,334,335,335,335,335,394,366,366,366,366,366,395,335,335,6,6,
+6,6,335,371,335,335,335,335,335,335,371,335,335,335,335,333,334,335,335,335,335,335,335,335,335,335,335,335,336,335,6,6,
+6,6,335,394,366,366,366,366,366,366,367,366,366,366,366,368,369,366,366,366,366,366,366,366,366,366,370,335,335,335,6,6,
+6,6,336,335,335,335,335,335,349,350,350,351,335,335,335,333,334,335,335,335,335,335,342,335,335,335,335,335,335,335,6,6,
+6,6,335,335,335,335,335,335,356,357,357,358,335,335,335,333,334,335,335,335,335,335,335,335,396,396,397,335,335,335,6,6,
+6,6,335,335,335,335,335,335,360,361,362,363,335,335,335,333,334,335,335,335,335,335,335,335,335,335,335,335,336,335,6,6,
+6,6,335,335,335,342,335,335,335,335,364,335,335,335,335,333,334,335,335,335,335,335,335,336,335,335,335,335,335,335,6,6,
+6,6,6,335,335,336,335,335,335,335,394,366,366,366,398,399,400,370,335,335,335,335,335,335,335,335,335,6,6,6,6,6,
+6,6,6,6,6,6,6,6,6,6,6,6,6,6,333,334,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6
+</data>
+ </layer>
+ <layer id="3" name="obstacles" width="32" height="23">
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,345,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+</data>
+ </layer>
+ <objectgroup id="2" name="objects">
+  <object id="1" name="warp" x="160" y="96" width="16" height="16"><properties><property name="to_map" value="bureau_hq"/><property name="to_x" type="int" value="8"/><property name="to_y" type="int" value="8"/><property name="facing" value="up"/></properties></object>
+  <object id="2" name="warp" x="336" y="96" width="16" height="16"><properties><property name="to_map" value="rusk_office"/><property name="to_x" type="int" value="4"/><property name="to_y" type="int" value="5"/><property name="facing" value="up"/></properties></object>
+  <object id="3" name="warp" x="320" y="192" width="16" height="16"><properties><property name="to_map" value="saltreach_clinic"/><property name="to_x" type="int" value="5"/><property name="to_y" type="int" value="6"/><property name="facing" value="up"/></properties></object>
+  <object id="4" name="warp" x="432" y="192" width="16" height="16"><properties><property name="to_map" value="saltreach_market"/><property name="to_x" type="int" value="5"/><property name="to_y" type="int" value="6"/><property name="facing" value="up"/></properties></object>
+  <object id="5" name="warp" x="160" y="304" width="16" height="16"><properties><property name="to_map" value="saltreach_house"/><property name="to_x" type="int" value="3"/><property name="to_y" type="int" value="5"/><property name="facing" value="up"/></properties></object>
+  <object id="6" name="warp" x="32" y="48" width="16" height="16"><properties><property name="to_map" value="salt_mine"/><property name="to_x" type="int" value="6"/><property name="to_y" type="int" value="15"/><property name="facing" value="up"/></properties></object>
+  <object id="7" name="sign" x="64" y="48" width="16" height="16"><properties><property name="dialog" value="OLD SALT MINE - Velmire Salt Co.|DANGER: collapsed workings. Entry by order of the Foreman only."/></properties></object>
+  <object id="8" name="sign" x="192" y="144" width="16" height="16"><properties><property name="dialog" value="SALTREACH|Cordon Bureau Headquarters.|South: Glowcap Wood. North: Brinewhite Flats (CLOSED)."/></properties></object>
+  <object id="9" name="npc" x="192" y="192" width="16" height="16"><properties><property name="display" value="Penned Munna"/><property name="facing" value="right"/><property name="sprite" value="npc-munna"/><property name="script" value="pen_munna"/></properties></object>
+  <object id="10" name="npc" x="160" y="224" width="16" height="16"><properties><property name="display" value="Officer Ada"/><property name="sprite" value="npc-officer2"/><property name="facing" value="down"/><property name="script" value="twins"/><property name="visible_unless" value="beat_twins"/></properties></object>
+  <object id="11" name="npc" x="176" y="240" width="16" height="16"><properties><property name="display" value="Officer Ebb"/><property name="sprite" value="npc-officer"/><property name="facing" value="down"/><property name="script" value="twins"/><property name="visible_unless" value="beat_twins"/></properties></object>
+  <object id="12" name="npc" x="144" y="176" width="16" height="16"><properties><property name="display" value="Capt. Hale"/><property name="sprite" value="npc-hale"/><property name="facing" value="down"/><property name="script" value="hale_pens"/><property name="visible_unless" value="beat_hale"/></properties></object>
+  <object id="13" name="npc" x="240" y="32" width="16" height="16"><properties><property name="display" value="Officer Crane"/><property name="sprite" value="npc-officer"/><property name="facing" value="down"/><property name="script" value="flats_guard"/><property name="visible_unless" value="flats_open"/></properties></object>
+  <object id="14" name="npc" x="256" y="32" width="16" height="16"><properties><property name="display" value="Officer Rook"/><property name="sprite" value="npc-officer2"/><property name="facing" value="down"/><property name="script" value="flats_guard"/><property name="visible_unless" value="flats_open"/></properties></object>
+  <object id="15" name="npc" x="272" y="144" width="16" height="16"><properties><property name="display" value="Tamsin"/><property name="sprite" value="hero-tamsin"/><property name="facing" value="left"/><property name="script" value="spar_saltreach"/><property name="visible_if" value="hero_wren"/></properties></object>
+  <object id="16" name="npc" x="272" y="144" width="16" height="16"><properties><property name="display" value="Ansel"/><property name="sprite" value="hero-ansel"/><property name="facing" value="left"/><property name="script" value="spar_saltreach"/><property name="visible_if" value="hero_tamsin"/></properties></object>
+  <object id="17" name="npc" x="272" y="144" width="16" height="16"><properties><property name="display" value="Wren"/><property name="sprite" value="hero-wren"/><property name="facing" value="left"/><property name="script" value="spar_saltreach"/><property name="visible_if" value="hero_ansel"/></properties></object>
+  <object id="18" name="trainer" x="400" y="208" width="16" height="16"><properties><property name="display" value="Saltworker Gus"/><property name="sprite" value="npc-miner"/><property name="facing" value="left"/><property name="sight" type="int" value="3"/><property name="party" value="sandslash:43|hippopotas:43"/><property name="prize" type="int" value="2700"/><property name="flag" value="beat_gus"/><property name="before" value="Gus: Twenty years raking salt, and now the Bureau's using my pans as a prison yard. I'm in a mood!"/><property name="after" value="Gus: Ida's in the mine office if you're after the old tunnels."/></properties></object>
+  <object id="19" name="npc" x="416" y="320" width="16" height="16"><properties><property name="display" value="Saltworker"/><property name="sprite" value="npc-woman"/><property name="facing" value="down"/><property name="script" value="saltreach_worker"/></properties></object>
+  <object id="20" name="npc" x="80" y="272" width="16" height="16"><properties><property name="display" value="Bureau Medic"/><property name="sprite" value="npc-officer2"/><property name="facing" value="right"/><property name="script" value="saltreach_medic"/></properties></object>
+  <object id="21" name="spawn" x="320" y="208" width="16" height="16"><properties></properties></object>
+ </objectgroup>
+</map>

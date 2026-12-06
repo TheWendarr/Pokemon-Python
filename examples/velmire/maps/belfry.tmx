@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" orientation="orthogonal" renderorder="right-down" width="10" height="9" tilewidth="16" tileheight="16" infinite="0" nextobjectid="7">
+ <properties><property name="music" value="title"/><property name="heal_point" value='{"map": "bellwater_sound", "tile": [16, 29]}'/><property name="battle_bg" value="indoor"/></properties>
+ <tileset firstgid="1" source="../tiles.tsx"/>
+ <layer id="1" name="ground" width="10" height="9">
+  <data encoding="csv">
+510,510,510,510,510,510,510,510,510,510,
+510,323,324,324,324,324,324,324,323,510,
+510,323,325,668,669,326,326,325,323,510,
+510,323,326,670,671,326,326,326,323,510,
+510,323,326,326,326,326,326,326,323,510,
+510,323,326,326,326,326,326,326,323,510,
+510,323,326,326,326,672,326,326,323,510,
+510,323,323,323,323,323,323,323,323,510,
+510,510,510,510,510,510,510,510,510,510
+</data>
+ </layer>
+ <objectgroup id="2" name="objects">
+  <object id="1" name="warp" x="80" y="96" width="16" height="16"><properties><property name="to_map" value="drowned_chapel"/><property name="to_x" type="int" value="8"/><property name="to_y" type="int" value="2"/><property name="facing" value="down"/></properties></object>
+  <object id="2" name="npc" x="96" y="64" width="16" height="16"><properties><property name="display" value="Deacon Aldous"/><property name="sprite" value="npc-aldous"/><property name="facing" value="down"/><property name="script" value="aldous"/><property name="visible_unless" value="beat_aldous"/></properties></object>
+  <object id="3" name="npc" x="80" y="32" width="16" height="16"><properties><property name="display" value="Ilse"/><property name="sprite" value="npc-ilse"/><property name="facing" value="down"/><property name="script" value="ilse"/><property name="visible_unless" value="dawn"/></properties></object>
+  <object id="4" name="npc" x="96" y="32" width="16" height="16"><properties><property name="display" value="Pillow"/><property name="sprite" value="npc-pillow"/><property name="facing" value="down"/><property name="script" value="pillow"/><property name="visible_unless" value="dawn"/></properties></object>
+  <object id="5" name="npc" x="96" y="48" width="16" height="16"><properties><property name="display" value="Deacon Aldous"/><property name="sprite" value="npc-aldous"/><property name="facing" value="up"/><property name="script" value="aldous_postgame"/><property name="visible_if" value="dawn"/></properties></object>
+  <object id="6" name="spawn" x="80" y="80" width="16" height="16"><properties></properties></object>
+ </objectgroup>
+</map>

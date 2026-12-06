@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" orientation="orthogonal" renderorder="right-down" width="28" height="21" tilewidth="16" tileheight="16" infinite="0" nextobjectid="5">
+ <properties><property name="music" value="route"/><property name="heal_point" value='{"map": "saltreach_clinic", "tile": [5, 6]}'/><property name="weather" value="sun"/><property name="battle_bg" value="sand"/><property name="encounter_chance" type="int" value="8"/><property name="connect_south" value="saltreach"/><property name="offset_south" type="int" value="-1"/><property name="connect_north" value="lamplight_point"/><property name="offset_north" type="int" value="1"/><property name="border" type="int" value="6"/></properties>
+ <tileset firstgid="1" source="../tiles.tsx"/>
+ <layer id="1" name="ground" width="28" height="21">
+  <data encoding="csv">
+6,6,6,6,6,6,6,6,6,6,6,6,335,335,6,6,6,6,6,6,6,6,6,6,6,6,6,6,
+6,6,335,335,335,335,335,335,335,454,454,335,335,335,454,454,335,335,336,335,335,335,335,335,6,6,6,6,
+6,6,335,454,454,454,335,335,335,454,454,335,335,335,454,454,335,335,335,454,454,454,454,335,335,335,6,6,
+6,6,335,454,454,454,336,335,335,335,335,335,335,335,335,335,336,335,335,335,454,454,454,335,335,335,6,6,
+6,6,455,455,455,455,455,455,455,455,455,335,335,335,335,455,455,455,455,455,455,455,455,455,455,455,6,6,
+6,6,335,335,335,335,335,335,454,454,454,335,335,335,335,335,335,335,335,454,454,454,335,335,335,335,6,6,
+6,6,335,336,335,335,335,335,454,454,454,335,335,335,335,335,335,335,335,454,454,454,335,335,335,336,6,6,
+6,6,335,335,454,454,454,454,335,335,335,335,335,335,335,335,335,335,335,335,335,335,335,335,335,6,6,6,
+6,6,335,335,454,454,454,454,335,455,455,455,335,335,455,455,455,455,455,455,455,335,335,335,335,6,6,6,
+6,6,335,335,335,335,335,335,335,454,454,454,335,335,335,335,335,335,454,454,454,335,335,335,335,335,6,6,
+6,6,335,335,335,336,335,335,335,454,454,454,335,335,335,335,336,335,454,454,454,335,335,335,335,335,6,6,
+6,6,454,454,454,335,335,335,335,335,335,335,335,335,335,335,335,335,335,335,335,335,335,335,335,335,6,6,
+6,6,454,454,454,335,335,455,455,455,455,455,335,335,455,455,455,455,455,455,455,455,335,335,336,335,6,6,
+6,6,335,335,335,335,335,335,335,335,335,454,335,335,335,335,335,335,454,454,454,454,335,335,335,335,6,6,
+6,6,335,335,336,335,335,335,335,335,335,454,454,335,335,335,335,335,454,454,454,454,335,335,335,335,6,6,
+6,6,335,335,454,454,454,454,335,335,335,335,335,335,335,335,335,335,335,335,335,335,335,335,335,335,6,6,
+6,6,335,335,454,454,454,454,335,335,335,335,335,336,335,335,335,335,335,335,335,335,335,335,335,335,6,6,
+6,6,455,455,455,455,455,455,455,455,455,455,455,335,335,335,335,455,455,455,455,455,455,455,455,455,6,6,
+6,6,335,335,335,335,335,335,454,454,454,454,335,335,335,335,335,335,335,335,335,454,454,454,335,335,6,6,
+6,6,335,336,335,335,335,335,454,454,454,454,335,335,335,335,335,335,336,335,335,454,454,454,335,335,6,6,
+6,6,6,6,6,6,6,6,6,6,6,6,6,6,335,335,6,6,6,6,6,6,6,6,6,6,6,6
+</data>
+ </layer>
+ <objectgroup id="2" name="objects">
+  <object id="1" name="trainer" x="272" y="96" width="16" height="16"><properties><property name="display" value="Officer Stroud"/><property name="sprite" value="npc-officer"/><property name="facing" value="left"/><property name="sight" type="int" value="4"/><property name="party" value="sandslash:45|krokorok:44"/><property name="flag" value="beat_stroud"/><property name="prize" type="int" value="2700"/><property name="before" value="Stroud: Flats are closed! ...How did you get up here?"/><property name="after" value="Stroud: Kade's going to have my badge."/></properties></object>
+  <object id="2" name="trainer" x="112" y="176" width="16" height="16"><properties><property name="display" value="Salt Raker Moira"/><property name="sprite" value="npc-woman"/><property name="facing" value="right"/><property name="sight" type="int" value="5"/><property name="party" value="hippowdon:45|gligar:44"/><property name="flag" value="beat_moira"/><property name="prize" type="int" value="2700"/><property name="before" value="Moira: The Bureau closed my pans. I've nothing to do but battle!"/><property name="after" value="Moira: Lamplight's up the slope. Old Bram keeps the light burning even now."/></properties></object>
+  <object id="3" name="trainer" x="304" y="240" width="16" height="16"><properties><property name="display" value="Officer Fallow"/><property name="sprite" value="npc-officer2"/><property name="facing" value="left"/><property name="sight" type="int" value="4"/><property name="party" value="vibrava:45|krokorok:45"/><property name="flag" value="beat_fallow"/><property name="prize" type="int" value="2700"/><property name="before" value="Fallow: Halt! These flats are a quarantine zone!"/><property name="after" value="Fallow: Fine. I didn't see you."/></properties></object>
+  <object id="4" name="spawn" x="192" y="0" width="16" height="16"><properties></properties></object>
+ </objectgroup>
+</map>

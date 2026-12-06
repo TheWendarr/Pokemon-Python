@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" orientation="orthogonal" renderorder="right-down" width="10" height="8" tilewidth="16" tileheight="16" infinite="0" nextobjectid="5">
+ <properties><property name="music" value="town"/><property name="heal_point" value='{"map": "mossgrave_clinic", "tile": [5, 6]}'/><property name="battle_bg" value="indoor"/></properties>
+ <tileset firstgid="1" source="../tiles.tsx"/>
+ <layer id="1" name="ground" width="10" height="8">
+  <data encoding="csv">
+145,146,146,146,146,146,146,146,146,145,
+145,147,148,149,150,149,148,151,152,145,
+145,148,148,148,148,148,148,148,148,145,
+145,148,148,153,153,153,153,148,148,145,
+145,148,148,148,148,148,148,148,148,145,
+145,148,154,148,148,148,148,154,148,145,
+145,148,155,148,148,148,148,155,148,145,
+145,148,148,148,148,156,148,148,148,145
+</data>
+ </layer>
+ <objectgroup id="2" name="objects">
+  <object id="1" name="warp" x="80" y="112" width="16" height="16"><properties><property name="to_map" value="mossgrave"/><property name="to_x" type="int" value="5"/><property name="to_y" type="int" value="12"/><property name="facing" value="down"/></properties></object>
+  <object id="2" name="npc" x="80" y="32" width="16" height="16"><properties><property name="display" value="Nurse Fennick"/><property name="sprite" value="npc-nurse"/><property name="facing" value="down"/><property name="script" value="heal_mossgrave"/></properties></object>
+  <object id="3" name="sign" x="112" y="16" width="16" height="16"><properties><property name="script" value="clinic_pc"/></properties></object>
+  <object id="4" name="spawn" x="80" y="96" width="16" height="16"><properties></properties></object>
+ </objectgroup>
+</map>

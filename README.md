@@ -93,6 +93,7 @@ Run tests: `pytest`
 | Region | What it demonstrates |
 |--------|----------------------|
 | `examples/triad` | Showcase: 3 cities, 3 routes, trainers, shops, scripted events, flag-gated finale |
+| `examples/velmire` | ~3-hour story adventure (Lv 40s–50s): pick one of three heroes, 34 maps, double battles, epilogue |
 | `examples/isleton` | Minimal island — recommended copy-paste starting point |
 | `examples/kanto` | Multi-route region with Fly and badge gating |
 | `examples/eventlab` | Autorun, multi-page NPCs, parallel move-routes, puzzles |
@@ -162,7 +163,7 @@ pkmn/
   cli/        Battle demo, lint, audit, coverage, sprite tools
   datagen/    PokeAPI pipeline (REST + CSV)
 game/data/    Pre-generated catalog (species, moves, abilities, items)
-examples/     Five bundled game folders (hand-authored, no Nintendo assets)
+examples/     Six bundled game folders (hand-authored, no Nintendo assets)
 tests/        pytest suite
 tools/        Procedural art and example-region generators
 docs/         Architecture reference

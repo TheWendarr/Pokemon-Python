@@ -1,0 +1,644 @@
+{
+ "ferrows_landing": {
+  "old_rod": [
+   {
+    "species": "tentacool",
+    "min": 36,
+    "max": 39,
+    "weight": 50
+   },
+   {
+    "species": "remoraid",
+    "min": 36,
+    "max": 39,
+    "weight": 30
+   },
+   {
+    "species": "finneon",
+    "min": 37,
+    "max": 40,
+    "weight": 20
+   }
+  ],
+  "good_rod": [
+   {
+    "species": "octillery",
+    "min": 42,
+    "max": 45,
+    "weight": 40
+   },
+   {
+    "species": "lumineon",
+    "min": 42,
+    "max": 45,
+    "weight": 40
+   },
+   {
+    "species": "seaking",
+    "min": 42,
+    "max": 45,
+    "weight": 20
+   }
+  ],
+  "surf": [
+   {
+    "species": "tentacool",
+    "min": 40,
+    "max": 43,
+    "weight": 60
+   },
+   {
+    "species": "pelipper",
+    "min": 41,
+    "max": 44,
+    "weight": 40
+   }
+  ]
+ },
+ "peatwater_causeway": {
+  "land": [
+   {
+    "species": "wooper",
+    "min": 38,
+    "max": 40,
+    "weight": 25
+   },
+   {
+    "species": "quagsire",
+    "min": 40,
+    "max": 42,
+    "weight": 15
+   },
+   {
+    "species": "croagunk",
+    "min": 38,
+    "max": 41,
+    "weight": 20
+   },
+   {
+    "species": "yanma",
+    "min": 39,
+    "max": 41,
+    "weight": 15
+   },
+   {
+    "species": "stunfisk",
+    "min": 39,
+    "max": 42,
+    "weight": 15
+   },
+   {
+    "species": "munna",
+    "min": 38,
+    "max": 40,
+    "weight": 10
+   }
+  ],
+  "surf": [
+   {
+    "species": "quagsire",
+    "min": 40,
+    "max": 43,
+    "weight": 40
+   },
+   {
+    "species": "lombre",
+    "min": 39,
+    "max": 42,
+    "weight": 40
+   },
+   {
+    "species": "barboach",
+    "min": 38,
+    "max": 41,
+    "weight": 20
+   }
+  ],
+  "old_rod": [
+   {
+    "species": "barboach",
+    "min": 37,
+    "max": 40,
+    "weight": 70
+   },
+   {
+    "species": "goldeen",
+    "min": 37,
+    "max": 40,
+    "weight": 30
+   }
+  ],
+  "good_rod": [
+   {
+    "species": "whiscash",
+    "min": 42,
+    "max": 45,
+    "weight": 50
+   },
+   {
+    "species": "stunfisk",
+    "min": 41,
+    "max": 44,
+    "weight": 30
+   },
+   {
+    "species": "seaking",
+    "min": 42,
+    "max": 44,
+    "weight": 20
+   }
+  ]
+ },
+ "glowcap_wood": {
+  "land": [
+   {
+    "species": "foongus",
+    "min": 41,
+    "max": 43,
+    "weight": 25
+   },
+   {
+    "species": "amoonguss",
+    "min": 43,
+    "max": 45,
+    "weight": 10
+   },
+   {
+    "species": "parasect",
+    "min": 42,
+    "max": 44,
+    "weight": 15
+   },
+   {
+    "species": "breloom",
+    "min": 43,
+    "max": 44,
+    "weight": 10
+   },
+   {
+    "species": "misdreavus",
+    "min": 42,
+    "max": 44,
+    "weight": 15
+   },
+   {
+    "species": "venomoth",
+    "min": 42,
+    "max": 44,
+    "weight": 15
+   },
+   {
+    "species": "munna",
+    "min": 41,
+    "max": 43,
+    "weight": 10
+   }
+  ],
+  "headbutt": [
+   {
+    "species": "noctowl",
+    "min": 42,
+    "max": 45,
+    "weight": 40
+   },
+   {
+    "species": "heracross",
+    "min": 43,
+    "max": 45,
+    "weight": 25
+   },
+   {
+    "species": "ariados",
+    "min": 42,
+    "max": 44,
+    "weight": 35
+   }
+  ]
+ },
+ "mossgrave": {
+  "headbutt": [
+   {
+    "species": "noctowl",
+    "min": 42,
+    "max": 44,
+    "weight": 60
+   },
+   {
+    "species": "ariados",
+    "min": 41,
+    "max": 43,
+    "weight": 40
+   }
+  ]
+ },
+ "brinewhite_flats": {
+  "land": [
+   {
+    "species": "sandslash",
+    "min": 44,
+    "max": 46,
+    "weight": 25
+   },
+   {
+    "species": "hippopotas",
+    "min": 44,
+    "max": 46,
+    "weight": 20
+   },
+   {
+    "species": "vibrava",
+    "min": 45,
+    "max": 47,
+    "weight": 15
+   },
+   {
+    "species": "krokorok",
+    "min": 45,
+    "max": 47,
+    "weight": 20
+   },
+   {
+    "species": "gligar",
+    "min": 44,
+    "max": 46,
+    "weight": 20
+   }
+  ]
+ },
+ "salt_mine": {
+  "cave": [
+   {
+    "species": "boldore",
+    "min": 44,
+    "max": 46,
+    "weight": 25
+   },
+   {
+    "species": "woobat",
+    "min": 43,
+    "max": 45,
+    "weight": 25
+   },
+   {
+    "species": "drilbur",
+    "min": 44,
+    "max": 46,
+    "weight": 20
+   },
+   {
+    "species": "golbat",
+    "min": 44,
+    "max": 46,
+    "weight": 20
+   },
+   {
+    "species": "onix",
+    "min": 44,
+    "max": 46,
+    "weight": 10
+   }
+  ],
+  "rock_smash": [
+   {
+    "species": "roggenrola",
+    "min": 42,
+    "max": 44,
+    "weight": 50
+   },
+   {
+    "species": "dwebble",
+    "min": 43,
+    "max": 45,
+    "weight": 50
+   }
+  ]
+ },
+ "salt_mine_deep": {
+  "cave": [
+   {
+    "species": "boldore",
+    "min": 45,
+    "max": 47,
+    "weight": 25
+   },
+   {
+    "species": "swoobat",
+    "min": 46,
+    "max": 47,
+    "weight": 20
+   },
+   {
+    "species": "excadrill",
+    "min": 46,
+    "max": 47,
+    "weight": 10
+   },
+   {
+    "species": "golbat",
+    "min": 45,
+    "max": 47,
+    "weight": 25
+   },
+   {
+    "species": "dusclops",
+    "min": 45,
+    "max": 47,
+    "weight": 20
+   }
+  ],
+  "surf": [
+   {
+    "species": "barboach",
+    "min": 44,
+    "max": 46,
+    "weight": 50
+   },
+   {
+    "species": "whiscash",
+    "min": 46,
+    "max": 48,
+    "weight": 50
+   }
+  ],
+  "rock_smash": [
+   {
+    "species": "boldore",
+    "min": 44,
+    "max": 46,
+    "weight": 60
+   },
+   {
+    "species": "crustle",
+    "min": 45,
+    "max": 47,
+    "weight": 40
+   }
+  ]
+ },
+ "lamplight_point": {
+  "land": [
+   {
+    "species": "pelipper",
+    "min": 45,
+    "max": 47,
+    "weight": 25
+   },
+   {
+    "species": "tranquill",
+    "min": 45,
+    "max": 47,
+    "weight": 25
+   },
+   {
+    "species": "skarmory",
+    "min": 46,
+    "max": 47,
+    "weight": 15
+   },
+   {
+    "species": "rufflet",
+    "min": 45,
+    "max": 47,
+    "weight": 15
+   },
+   {
+    "species": "swablu",
+    "min": 45,
+    "max": 46,
+    "weight": 20
+   }
+  ],
+  "surf": [
+   {
+    "species": "tentacruel",
+    "min": 46,
+    "max": 48,
+    "weight": 50
+   },
+   {
+    "species": "wingull",
+    "min": 45,
+    "max": 47,
+    "weight": 50
+   }
+  ],
+  "good_rod": [
+   {
+    "species": "corsola",
+    "min": 45,
+    "max": 48,
+    "weight": 40
+   },
+   {
+    "species": "seaking",
+    "min": 45,
+    "max": 48,
+    "weight": 30
+   },
+   {
+    "species": "qwilfish",
+    "min": 45,
+    "max": 48,
+    "weight": 30
+   }
+  ]
+ },
+ "tidewrack_shore": {
+  "land": [
+   {
+    "species": "kingler",
+    "min": 46,
+    "max": 48,
+    "weight": 25
+   },
+   {
+    "species": "crawdaunt",
+    "min": 46,
+    "max": 48,
+    "weight": 25
+   },
+   {
+    "species": "gastrodon",
+    "min": 46,
+    "max": 48,
+    "weight": 25
+   },
+   {
+    "species": "pelipper",
+    "min": 46,
+    "max": 48,
+    "weight": 25
+   }
+  ],
+  "surf": [
+   {
+    "species": "tentacruel",
+    "min": 46,
+    "max": 49,
+    "weight": 35
+   },
+   {
+    "species": "mantine",
+    "min": 47,
+    "max": 49,
+    "weight": 20
+   },
+   {
+    "species": "wailmer",
+    "min": 46,
+    "max": 48,
+    "weight": 25
+   },
+   {
+    "species": "frillish",
+    "min": 46,
+    "max": 48,
+    "weight": 20
+   }
+  ],
+  "old_rod": [
+   {
+    "species": "tentacool",
+    "min": 42,
+    "max": 45,
+    "weight": 60
+   },
+   {
+    "species": "finneon",
+    "min": 42,
+    "max": 45,
+    "weight": 40
+   }
+  ],
+  "good_rod": [
+   {
+    "species": "corsola",
+    "min": 46,
+    "max": 49,
+    "weight": 30
+   },
+   {
+    "species": "octillery",
+    "min": 46,
+    "max": 49,
+    "weight": 40
+   },
+   {
+    "species": "lumineon",
+    "min": 46,
+    "max": 49,
+    "weight": 30
+   }
+  ]
+ },
+ "bellwater_sound": {
+  "surf": [
+   {
+    "species": "frillish",
+    "min": 47,
+    "max": 49,
+    "weight": 35
+   },
+   {
+    "species": "jellicent",
+    "min": 48,
+    "max": 50,
+    "weight": 15
+   },
+   {
+    "species": "lanturn",
+    "min": 47,
+    "max": 49,
+    "weight": 25
+   },
+   {
+    "species": "wailmer",
+    "min": 47,
+    "max": 49,
+    "weight": 25
+   }
+  ],
+  "old_rod": [
+   {
+    "species": "chinchou",
+    "min": 44,
+    "max": 46,
+    "weight": 70
+   },
+   {
+    "species": "finneon",
+    "min": 44,
+    "max": 46,
+    "weight": 30
+   }
+  ],
+  "good_rod": [
+   {
+    "species": "relicanth",
+    "min": 47,
+    "max": 50,
+    "weight": 25
+   },
+   {
+    "species": "lumineon",
+    "min": 47,
+    "max": 50,
+    "weight": 40
+   },
+   {
+    "species": "lanturn",
+    "min": 47,
+    "max": 50,
+    "weight": 35
+   }
+  ]
+ },
+ "drowned_chapel": {
+  "cave": [
+   {
+    "species": "misdreavus",
+    "min": 48,
+    "max": 50,
+    "weight": 25
+   },
+   {
+    "species": "dusclops",
+    "min": 48,
+    "max": 50,
+    "weight": 20
+   },
+   {
+    "species": "banette",
+    "min": 48,
+    "max": 50,
+    "weight": 25
+   },
+   {
+    "species": "lampent",
+    "min": 47,
+    "max": 49,
+    "weight": 20
+   },
+   {
+    "species": "frillish",
+    "min": 48,
+    "max": 50,
+    "weight": 10
+   }
+  ],
+  "surf": [
+   {
+    "species": "frillish",
+    "min": 48,
+    "max": 50,
+    "weight": 60
+   },
+   {
+    "species": "jellicent",
+    "min": 49,
+    "max": 51,
+    "weight": 40
+   }
+  ]
+ }
+}
