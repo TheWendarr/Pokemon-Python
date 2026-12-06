@@ -106,6 +106,16 @@ class Game:
         self.save_path = save_path
         self._seed = seed
         loaded = load_game(self.data, save_path) if save_path else None
+        if loaded is not None and not self._has_map(loaded.map_id):
+            # A save from a different game folder: leave it alone and use
+            # this game's own file beside it, so neither overwrites the other.
+            name = os.path.basename(os.path.normpath(game_dir)) or "game"
+            own = os.path.join(os.path.dirname(save_path), f"save-{name}.json")
+            self.save_path = own
+            loaded = load_game(self.data, own)
+            if loaded is not None and not self._has_map(loaded.map_id):
+                loaded = None
+        self.has_save = loaded is not None     # title screen offers CONTINUE
         self.state = loaded or GameState.new_game(
             self.data, manifest=self.manifest, seed=seed)
         self.scenes: list[Scene] = []
@@ -146,6 +156,10 @@ class Game:
         if dn in daytime.PHASES:                 # pinned to one phase
             return dn
         return daytime.current_phase(self.clock_hour)
+
+    def _has_map(self, map_id) -> bool:
+        return os.path.exists(os.path.join(self.game_dir, "maps",
+                                           f"{map_id}.tmx"))
 
     def whiteout_location(self):
         """Where the player reappears after whiting out: the manifest's

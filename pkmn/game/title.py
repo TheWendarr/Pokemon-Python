@@ -23,7 +23,8 @@ class TitleScene(Scene):
         self._phase = "start"   # "start" | "menu"
         self._cursor = 0
         self._blink = 0
-        self._has_save = bool(game.save_path and os.path.exists(game.save_path))
+        self._has_save = getattr(game, "has_save", bool(
+            game.save_path and os.path.exists(game.save_path)))
         self._options = ["NEW GAME", "CONTINUE"] if self._has_save else ["NEW GAME"]
 
     @staticmethod

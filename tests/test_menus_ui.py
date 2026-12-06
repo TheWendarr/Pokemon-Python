@@ -151,3 +151,25 @@ def test_menus_draw(game):
             scene.update()
             scene.draw(game.canvas)
         game.pop()
+
+
+def test_each_game_has_its_own_save(tmp_path):
+    """A Triad save must not crash Velmire: it's left alone and Velmire
+    uses its own save-velmire.json beside it."""
+    import json
+    from pkmn.game.play import default_save_path
+    from pkmn.game.config import DEFAULT_GAME_DIR
+    from pkmn.game.save import save_game
+    assert default_save_path(DEFAULT_GAME_DIR, DEFAULT_GAME_DIR) == "save.json"
+    assert default_save_path("examples/velmire", DEFAULT_GAME_DIR) \
+        == "save-velmire.json"
+    triad = Game(headless=True, seed=1, mute=True)
+    triad.state.map_id = "route_canopy"
+    path = tmp_path / "save.json"
+    save_game(triad.state, str(path))
+    g = Game(headless=True, seed=1, mute=True, game_dir="examples/velmire",
+             save_path=str(path))
+    assert not g.has_save and g.save_path == str(tmp_path / "save-velmire.json")
+    assert json.loads(path.read_text())["map_id"] == "route_canopy"
+    from pkmn.game.title import TitleScene
+    assert not TitleScene(g)._has_save
