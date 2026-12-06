@@ -131,18 +131,25 @@ class _CatchRig(random.Random):
 
 
 def test_catching_adds_to_party(game):
+    from pkmn.game.menus import BagScene
     game.state.rng = _CatchRig(3)
     b = _wild_battle(game, "patrat", 3)
     for i in range(600):
-        if not isinstance(game.top, BattleScene):
+        if b not in game.scenes:
             break
-        if b.mode == "menu":
+        top = game.top
+        if isinstance(top, BagScene):
+            if top.pockets[top.pocket][0] != "BALLS":
+                press(game, RIGHT)               # to the BALLS pocket
+            else:
+                press(game, A)                   # throw the poke-ball
+        elif b.mode == "menu" and top is b:
             if b.cursor == 0:
                 press(game, RIGHT)               # FIGHT -> BAG
             else:
                 press(game, A)
         else:
-            press(game, A)                       # bag: poke-ball is first
+            press(game, A)
     assert b.eng.winner == "caught"
     assert len(game.state.party) == 2
     assert game.state.party[1].species_id == "patrat"

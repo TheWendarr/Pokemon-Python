@@ -179,13 +179,6 @@ class BattleScene(TimelineMixin, DrawMixin, DoublesMixin, Scene):
                 self._submit(acts[self.cursor])
             elif B in inp.pressed:
                 self._enter("menu")
-        elif m == "bag":
-            items = self._bag_items()
-            self._nav(inp, items, columns=1)
-            if A in inp.pressed and items:
-                self._use_item(items[self.cursor][0])
-            elif B in inp.pressed:
-                self._enter("menu")
         elif m == "learn":
             mon, new_move = self.pending_learns[0]
             options = len(mon.moves) + 1          # 4 moves + give up
@@ -212,12 +205,8 @@ class BattleScene(TimelineMixin, DrawMixin, DoublesMixin, Scene):
                 self.mode = "anim"
                 self.cur = None
                 self.cursor = 0
-        elif m == "party":
-            self._nav(inp, self.game.state.party, columns=1)
-            if A in inp.pressed:
-                self._pick_party(self.cursor)
-            elif B in inp.pressed and self.eng.phase != Phase.WAITING_REPLACEMENT:
-                self._enter("menu")
+        elif m == "party":                       # forced switch after a faint
+            self._open_party(forced=True)
 
     def _nav(self, inp, items, *, columns: int) -> None:
         n = max(1, len(items))
@@ -264,9 +253,10 @@ class BattleScene(TimelineMixin, DrawMixin, DoublesMixin, Scene):
         if item == "FIGHT":
             self._enter("moves")
         elif item == "BAG":
-            self._enter("bag")
+            from .menus import BagScene
+            self.game.push(BagScene(self.game, battle=self))
         elif item == "PKMN":
-            self._enter("party")
+            self._open_party()
         elif item == "RUN":
             self._submit(RunAction())
 
@@ -276,6 +266,44 @@ class BattleScene(TimelineMixin, DrawMixin, DoublesMixin, Scene):
 
     def _bag_items(self) -> list:
         return [(k, v) for k, v in sorted(self.game.state.bag.items()) if v > 0]
+
+    def _open_party(self, forced: bool = False) -> None:
+        """Full-screen party: SHIFT sends the chosen POKEMON out."""
+        from .menus import PartyScene
+        if self.game.top is not self:
+            return
+        self.game.push(PartyScene(
+            self.game, purpose="switch", on_pick=self._party_switch,
+            can_cancel=not forced, active=self.eng.active_idx[P1],
+            prompt=("Send out which POKEMON?" if forced
+                    else "Switch to which POKEMON?")))
+
+    def _party_switch(self, idx: int):
+        """PartyScene callback: an error to show, or None once switched."""
+        mon = self.game.state.party[idx]
+        name = mon.nickname or mon.species_id.replace("-", " ").title()
+        eng = self.eng
+        if mon.current_hp <= 0:
+            return f"{name} has no energy left to battle!"
+        if idx == eng.active_idx[P1] and not eng.parties[P1][idx].fainted:
+            return f"{name} is already in battle!"
+        if eng.phase == Phase.WAITING_REPLACEMENT:
+            if idx not in eng.bench(P1):
+                return f"{name} can't battle right now."
+        elif not any(isinstance(a, SwitchAction) and a.party_index == idx
+                     for a in eng.legal_actions(P1)):
+            return f"{eng.active(P1).name} can't be switched out!"
+        self._pick_party(idx)
+        return None
+
+    def use_bag_item(self, item_id: str, target: int = -1) -> None:
+        """BagScene callback: spend the item and use it this turn."""
+        item = self.game.data.item(item_id)
+        self.game.state.bag[item_id] -= 1
+        if item is not None and item.is_ball:
+            self._submit(CatchAction(item_id))
+        else:
+            self._submit(ItemAction(item_id, target))
 
     def _use_item(self, item_id: str) -> None:
         item = self.game.data.item(item_id)

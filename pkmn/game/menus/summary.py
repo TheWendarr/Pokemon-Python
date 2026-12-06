@@ -4,7 +4,8 @@ from __future__ import annotations
 import pygame
 
 from ..config import A, B, LEFT, LOGICAL_H, LOGICAL_W, RIGHT, SCALE as S
-from ..dialog import (BOX_BORDER, draw_panel, draw_stat_bar, draw_type_badge,
+from ..dialog import (BOX_BORDER, draw_hp_bar, draw_panel, draw_stat_bar,
+                      draw_type_badge,
                       PANEL_DARK, PANEL_MID, TYPE_PALETTE)
 from ..scene import Scene
 
@@ -145,32 +146,36 @@ class SummaryScene(Scene):
             "hp": 714, "attack": 565, "defense": 545,
             "special_attack": 565, "special_defense": 545, "speed": 540,
         }
+        # three columns that never overlap: label | value (right-aligned)
+        # | bar, sized from the widest label and value actually drawn
         x = body.x + 10 * S
         y = body.y + 6 * S
-        bar_x = x + 34 * S
-        bar_w = 120 * S
+        values = {k: (f"{max(0, m.current_hp)}/{m.max_hp}" if k == "hp"
+                      else str(m.stats.get(k, 0))) for k in STAT_KEYS}
+        label_w = max(font.size(STAT_LABELS[k] + " +")[0] for k in STAT_KEYS)
+        value_w = max(font.size(v)[0] for v in values.values())
+        value_right = x + label_w + 6 * S + value_w
+        bar_x = value_right + 8 * S
+        bar_w = body.right - 10 * S - bar_x
+        FH = font.get_height()
         for key in STAT_KEYS:
-            max_hp = m.max_hp
             label = STAT_LABELS[key]
             if key == boosted:
-                lcol = (240, 100, 100)
+                lcol, label = (240, 100, 100), label + " +"
             elif key == lowered:
-                lcol = (100, 130, 240)
+                lcol, label = (100, 130, 240), label + " -"
             else:
                 lcol = (160, 185, 220)
             surf.blit(font.render(label, True, lcol), (x, y))
-            # value
-            if key == "hp":
-                vtxt = f"{max(0, m.current_hp)}/{max_hp}"
+            v = font.render(values[key], True, (230, 245, 255))
+            surf.blit(v, (value_right - v.get_width(), y))
+            bar_rect = pygame.Rect(bar_x, y + (FH - 7 * S) // 2, bar_w, 7 * S)
+            if key == "hp":                       # current HP, coloured
+                draw_hp_bar(surf, bar_rect,
+                            max(0, m.current_hp) / max(1, m.max_hp))
             else:
-                vtxt = str(m.stats.get(key, 0))
-            surf.blit(font.render(vtxt, True, (230, 245, 255)),
-                      (x + 22 * S, y))
-            # bar
-            bar_rect = pygame.Rect(bar_x, y + (font.get_height() - 7 * S) // 2,
-                                   bar_w, 7 * S)
-            raw = m.stats.get(key, 1)
-            draw_stat_bar(surf, bar_rect, raw, MAX_VALS.get(key, 400))
+                draw_stat_bar(surf, bar_rect, m.stats.get(key, 1),
+                              MAX_VALS.get(key, 400))
             y += 18 * S
 
     # ── page 2 : MOVES ─────────────────────────────────────────────────

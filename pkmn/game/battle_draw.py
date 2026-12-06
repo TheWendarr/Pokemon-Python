@@ -132,15 +132,8 @@ class DrawMixin:
             self._draw_menu_buttons(surf, rect)
         elif self.mode == "moves":
             self._draw_move_slots(surf, rect)
-        elif self.mode == "bag":
-            labels = [f"{k.replace('-', ' ').title()} x{v}"
-                      for k, v in self._bag_items()] or ["(empty)"]
-            self._draw_grid(surf, rect, labels, columns=1)
-        elif self.mode == "party":
-            labels = [f"{(p.nickname or p.species_id.title())} "
-                      f"Lv{p.level} {max(0, p.current_hp)}/{p.max_hp}"
-                      for p in self.game.state.party]
-            self._draw_grid(surf, rect, labels, columns=1)
+        elif self.mode == "party":           # behind the forced-switch screen
+            self._draw_msg(surf, rect)
         elif self.mode == "learn":
             mon, _new = self.pending_learns[0]
             labels = ["Forget " + self.game.data.move(s.move_id).name

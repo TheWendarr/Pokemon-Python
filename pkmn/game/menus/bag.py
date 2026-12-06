@@ -6,24 +6,57 @@ import pygame
 
 from ..config import (A, B, DOWN, LEFT, LOGICAL_H, LOGICAL_W, RIGHT,
                       SCALE as S, UP)
-from ..dialog import (BOX_BORDER, draw_box, draw_panel, PANEL_DARK,
-                      PANEL_MID, PANEL_SEL, TEXT)
+from ..dialog import (BOX_BORDER, draw_box, draw_panel, fit_text,
+                      PANEL_DARK, PANEL_MID, TEXT, wrap_text)
 from ..scene import Scene
-from ..ui import draw_cursor
+from ..ui import draw_backdrop, draw_cursor
 from .common import nav_list
+from .item_icons import item_icon
+from .party import PartyScene
 
 
-# Bag pocket tabs: (label, filter_fn(ItemData, item_id) → bool)
+def _pocket_of(it) -> str:
+    if it is None:
+        return "ITEMS"
+    if it.is_ball:
+        return "BALLS"
+    return {"medicine": "MEDICINE", "berries": "BERRIES", "battle": "BATTLE",
+            "machines": "TMs", "key": "KEY"}.get(it.pocket, "ITEMS")
+
+
+# Bag pockets: (label, accent colour, filter_fn(ItemData, item_id) -> bool)
 _POCKETS = [
-    ("ALL",   lambda it, _: True),
-    ("MED",   lambda it, _: it is not None and bool(it.heal or it.cures or it.revive)),
-    ("BALLS", lambda it, _: it is not None and bool(it.is_ball)),
-    ("TMs",   lambda it, _: it is not None and it.pocket == "machines"),
-    ("HELD",  lambda it, _: (it is not None and bool(it.holdable)
-                              and not bool(it.is_ball)
-                              and it.pocket != "machines"
-                              and not bool(it.heal or it.cures or it.revive))),
+    (name, color, (lambda it, _, n=name: _pocket_of(it) == n))
+    for name, color in (("ITEMS", (196, 140, 72)), ("MEDICINE", (88, 176, 120)),
+                        ("BALLS", (216, 72, 72)), ("BERRIES", (200, 96, 160)),
+                        ("BATTLE", (232, 176, 56)), ("TMs", (96, 128, 216)),
+                        ("KEY", (150, 150, 170)))
 ]
+# The battle bag only shows what can be used mid-fight.
+_BATTLE_POCKETS = [p for p in _POCKETS
+                   if p[0] in ("MEDICINE", "BALLS", "BATTLE", "BERRIES")]
+
+
+def battle_usable(it) -> bool:
+    return it is not None and bool(it.is_ball or it.heal or it.cures
+                                   or it.revive or it.stages or it.crit
+                                   or it.guard)
+
+
+def has_effect(it, mon) -> bool:
+    """Would a heal / cure / revive item do anything for `mon`?"""
+    if it.revive:
+        return mon.current_hp <= 0
+    if mon.current_hp <= 0:
+        return False
+    if it.heal and mon.current_hp < mon.max_hp:
+        return True
+    return bool(it.cures and mon.status
+                and ("all" in it.cures or mon.status in it.cures))
+
+
+def _mon_name(mon) -> str:
+    return mon.nickname or mon.species_id.replace("-", " ").title()
 
 
 _VITAMIN_STAT = {
@@ -52,6 +85,13 @@ _PP_RESTORE_ONE = {"ether": 10, "max-ether": None}   # None = full restore
 _PP_RESTORE_ALL = {"elixir": 10, "max-elixir": None}  # None = full restore
 
 
+def _move_or_none(data, move_id):
+    try:
+        return data.move(move_id) if move_id else None
+    except Exception:                          # not in the move data
+        return None
+
+
 def _tm_move_id(item) -> str | None:
     """Parse move ID from a TM/HM short_effect text."""
     eff = getattr(item, "short_effect", "") or ""
@@ -65,22 +105,42 @@ def _tm_move_id(item) -> str | None:
 
 
 class BagScene(Scene):
-    """Overworld bag: medicine, vitamins, PP items, evolution stones, TMs."""
-    translucent = True
+    """The bag: pockets of items with icons, a detail card and a
+    full-screen party picker for anything used on a Pokemon.
 
-    def __init__(self, game):
+    `battle` is the BattleScene when opened mid-fight: only usable
+    pockets show, and the chosen item (and target) goes back to it."""
+    translucent = False
+
+    def __init__(self, game, battle=None):
         super().__init__(game)
+        self.battle = battle
+        self.pockets = _BATTLE_POCKETS if battle is not None else _POCKETS
         self.cursor = 0
-        self.pocket = 0                    # active pocket tab index
-        self.picking: str | None = None    # item id awaiting a party target
-        self.pick_cursor = 0
         self.note = ""
+        self.t = 0
+        # open on the first pocket that holds something
+        self.pocket = 0
+        for i in range(len(self.pockets)):
+            self.pocket = i
+            if self.items():
+                break
+        else:
+            self.pocket = 0
 
-    def items(self) -> list:
-        all_items = [(k, v) for k, v in sorted(self.game.state.bag.items()) if v > 0]
-        _, filt = _POCKETS[self.pocket]
-        return [(k, v) for k, v in all_items
-                if filt(self.game.data.item(k), k)]
+    def items(self, pocket: int | None = None) -> list:
+        _, _, filt = self.pockets[self.pocket if pocket is None else pocket]
+        out = []
+        for k, v in sorted(self.game.state.bag.items()):
+            if v <= 0:
+                continue
+            it = self.game.data.item(k)
+            if not filt(it, k):
+                continue
+            if self.battle is not None and not battle_usable(it):
+                continue
+            out.append((k, v))
+        return out
 
     def _item_needs_target(self, item_id, it) -> bool:
         """True if the item needs a party-member target before use."""
@@ -102,47 +162,133 @@ class BagScene(Scene):
             return True
         return False
 
+    def update(self) -> None:
+        self.t += 1
+
+    def _label(self, item_id, it) -> str:
+        """Display name: TMs read 'TM26 Earthquake'."""
+        if it is None:
+            return item_id.replace("-", " ").title()
+        if it.pocket == "machines":
+            mv = _move_or_none(self.game.data, _tm_move_id(it))
+            return f"{it.name.upper()} {mv.name}" if mv else it.name.upper()
+        return it.name
+
     def handle(self, inp) -> None:
-        st = self.game.state
-        if self.picking is None:
-            # Pocket switching
-            if LEFT in inp.pressed:
-                self.pocket = (self.pocket - 1) % len(_POCKETS)
+        n = len(self.pockets)
+        for key, step in ((LEFT, -1), (RIGHT, 1)):
+            if key in inp.pressed:
+                self.pocket = (self.pocket + step) % n
                 self.cursor = 0
+                self.note = ""
                 self.game.audio.play_sfx("menu_move")
-            if RIGHT in inp.pressed:
-                self.pocket = (self.pocket + 1) % len(_POCKETS)
-                self.cursor = 0
-                self.game.audio.play_sfx("menu_move")
-            nav_list(self, inp, len(self.items()))
-            if B in inp.pressed:
-                self.game.pop()
-            elif A in inp.pressed and self.items():
-                item_id = self.items()[min(self.cursor,
-                                           len(self.items()) - 1)][0]
-                it = self.game.data.item(item_id)
-                if self._item_needs_target(item_id, it):
-                    self.picking = item_id
-                    self.pick_cursor = 0
-                elif not self._field_use(item_id, it):
-                    self.note = "Can't use that here."
-            return
-        # choosing a target party member
-        before = self.pick_cursor
-        if DOWN in inp.pressed:
-            self.pick_cursor = min(len(st.party) - 1, self.pick_cursor + 1)
-        if UP in inp.pressed:
-            self.pick_cursor = max(0, self.pick_cursor - 1)
-        if self.pick_cursor != before:
-            self.game.audio.play_sfx("menu_move")
+        before = self.cursor
+        nav_list(self, inp, len(self.items()))
+        if self.cursor != before:
+            self.note = ""
         if B in inp.pressed:
-            self.picking = None
-            return
-        if A in inp.pressed:
-            mon = st.party[self.pick_cursor]
-            item_id = self.picking
-            self.picking = None
-            self._dispatch(item_id, mon)
+            self.game.audio.play_sfx("menu_back")
+            self.game.pop()
+        elif A in inp.pressed and self.items():
+            item_id = self.items()[min(self.cursor, len(self.items()) - 1)][0]
+            it = self.game.data.item(item_id)
+            if self.battle is not None:
+                self._battle_choose(item_id, it)
+            elif self._item_needs_target(item_id, it):
+                self._pick_target(item_id, it, self._use_on)
+            elif self._field_use(item_id, it):
+                pass
+            elif it is not None and it.holdable:
+                self._pick_target(item_id, it, self._give_to,
+                                  verb="Give")
+            else:
+                self.note = "There's no use for that right now."
+
+    # ── choosing a target ────────────────────────────────────────────
+    def _pick_target(self, item_id, it, then, verb="Use") -> None:
+        name = self._label(item_id, it)
+        tag = None
+        if it is not None and it.pocket == "machines":
+            move = _tm_move_id(it)
+
+            def tag(mon, move=move):
+                sp = self.game.data.species(mon.species_id)
+                ok = sp is not None and move in sp.learnset.get("machine", [])
+                return (("ABLE", (140, 230, 140)) if ok
+                        else ("NOT ABLE", (230, 140, 140)))
+        elif verb == "Give":
+            def tag(mon):
+                if not mon.held_item:
+                    return None
+                held = self.game.data.item(mon.held_item)
+                return (held.name if held else mon.held_item,
+                        (240, 200, 120))
+        active = None
+        if self.battle is not None:
+            active = self.battle.eng.active_idx.get("p1")
+        if verb == "Give":
+            prompt = f"Give the {name} to which POKEMON?"
+        elif it is not None and it.pocket == "machines":
+            mv = _move_or_none(self.game.data, _tm_move_id(it))
+            prompt = f"Teach {mv.name if mv else name} to which POKEMON?"
+        else:
+            prompt = f"Use the {name} on which POKEMON?"
+        self.game.push(PartyScene(
+            self.game, purpose="item", prompt=prompt, tag=tag, active=active,
+            on_pick=lambda idx: then(item_id, idx)))
+
+    def _use_on(self, item_id, idx):
+        """Field use on party slot `idx`; result for the party picker."""
+        st = self.game.state
+        mon = st.party[idx]
+        had = st.bag.get(item_id, 0)
+        depth = len(self.game.scenes)
+        self.note = ""
+        self._dispatch(item_id, mon)
+        if len(self.game.scenes) > depth:     # move picker / evolution
+            return ""
+        if st.bag.get(item_id, 0) < had:
+            return ("done", self.note or "Used it!")
+        return self.note or "It won't have any effect."
+
+    def _give_to(self, item_id, idx):
+        st = self.game.state
+        mon = st.party[idx]
+        it = self.game.data.item(item_id)
+        name = it.name if it else item_id
+        if mon.held_item:
+            st.bag[mon.held_item] = st.bag.get(mon.held_item, 0) + 1
+        st.bag[item_id] = st.bag.get(item_id, 0) - 1
+        mon.held_item = item_id
+        self.game.audio.play_sfx("confirm")
+        return ("done", f"{_mon_name(mon)} is now holding the {name}.")
+
+    # ── battle ───────────────────────────────────────────────────────
+    def _battle_choose(self, item_id, it) -> None:
+        bs = self.battle
+        if it is None or not battle_usable(it):
+            self.note = "That can't be used now."
+        elif it.is_ball:
+            if not bs.eng.wild:
+                self.note = "You can't catch another trainer's POKEMON!"
+            else:
+                self.game.pop()
+                bs.use_bag_item(item_id, -1)
+        elif it.heal or it.cures or it.revive:
+            self._pick_target(item_id, it, self._battle_target)
+        else:                                  # X items act on the battler
+            self.game.pop()
+            bs.use_bag_item(item_id, -1)
+
+    def _battle_target(self, item_id, idx):
+        mon = self.game.state.party[idx]
+        it = self.game.data.item(item_id)
+        if not has_effect(it, mon):
+            return "It won't have any effect."
+        self.game.pop()                        # the party picker
+        self.game.pop()                        # the bag
+        self.battle.use_bag_item(item_id, idx)
+        return None
 
     def _dispatch(self, item_id, mon) -> None:
         """Route the item→mon combination to the right handler."""
@@ -307,104 +453,130 @@ class BagScene(Scene):
 
     def draw(self, surf) -> None:
         font = self.game.assets.font
+        big = self.game.assets.font_big
         FH = font.get_height()
         items = self.items()
-        MARGIN = 8 * S
+        label, accent, _ = self.pockets[self.pocket]
+        draw_backdrop(surf, self.t)
+        M, GAP = 6 * S, 4 * S
 
-        # ── pocket tabs ───────────────────────────────────────────────
-        TAB_W = 34 * S
-        TAB_H = 14 * S
-        tabs_y = MARGIN
-        for ti, (tlbl, _) in enumerate(_POCKETS):
-            tx = MARGIN + ti * (TAB_W + 2 * S)
-            is_active = (ti == self.pocket)
-            bg = (60, 100, 170) if is_active else (30, 38, 58)
-            draw_panel(surf, pygame.Rect(tx, tabs_y, TAB_W, TAB_H), bg, None, radius=3 * S)
-            col = (255, 255, 255) if is_active else (205, 225, 252)
-            surf.blit(font.render(tlbl, True, col),
-                      (tx + (TAB_W - font.size(tlbl)[0]) // 2,
-                       tabs_y + (TAB_H - FH) // 2))
+        # ── pocket bar: arrows, pocket name, one tab per pocket ───────
+        bar = pygame.Rect(M, M, LOGICAL_W - 2 * M, 24 * S)
+        draw_panel(surf, bar, PANEL_DARK, BOX_BORDER)
+        tab_w = 14 * S
+        tabs_w = len(self.pockets) * (tab_w + 2 * S) - 2 * S
+        tx0 = bar.right - 8 * S - tabs_w
+        for i, (_, col, _) in enumerate(self.pockets):
+            r = pygame.Rect(tx0 + i * (tab_w + 2 * S), bar.y + 5 * S,
+                            tab_w, bar.height - 10 * S)
+            on = i == self.pocket
+            empty = not self.items(i)
+            fill = col if on else tuple(c // (4 if empty else 2) for c in col)
+            draw_panel(surf, r, fill, (250, 250, 255) if on else None,
+                       radius=2 * S)
+        name = big.render(label, True, (255, 255, 255))
+        nx = bar.x + 18 * S
+        surf.blit(name, (nx, bar.centery - name.get_height() // 2))
+        bob = (self.t // 15) % 2 * S              # the arrows nudge outwards
+        cy, a = bar.centery, 4 * S
+        lx = bar.x + 7 * S - bob
+        pygame.draw.polygon(surf, accent, [(lx, cy), (lx + a, cy - a), (lx + a, cy + a)])
+        rx = nx + name.get_width() + 6 * S + bob
+        pygame.draw.polygon(surf, accent, [(rx + a, cy), (rx, cy - a), (rx, cy + a)])
 
-        # ── item list panel ───────────────────────────────────────────
-        LIST_W = 120 * S
-        list_y = tabs_y + TAB_H + 3 * S
-        list_h = LOGICAL_H - list_y - MARGIN - 24 * S
-        lrect = pygame.Rect(MARGIN, list_y, LIST_W, list_h)
-        draw_panel(surf, lrect, PANEL_DARK, BOX_BORDER, radius=4 * S)
-        ROW_H = 14 * S
-        avail = max(1, (list_h - 4 * S) // ROW_H)
-        top = (0 if len(items) <= avail
-               else max(0, min(self.cursor - avail // 2,
-                               len(items) - avail)))
-        if not items:
-            surf.blit(font.render("(empty)", True, (188, 205, 228)),
-                      (lrect.x + 8 * S, lrect.y + 8 * S))
-        for ri, idx in enumerate(range(top, min(top + avail, len(items)))):
-            k, v = items[idx]
-            ry = lrect.y + 2 * S + ri * ROW_H
-            is_sel = (idx == self.cursor and self.picking is None)
-            if is_sel:
-                draw_panel(surf, pygame.Rect(lrect.x + 2 * S, ry,
-                                             lrect.width - 4 * S, ROW_H), PANEL_SEL, None, radius=3 * S)
-            name = k.replace("-", " ").title()
-            surf.blit(font.render(name, True,
-                                  (255, 255, 255) if is_sel else (230, 242, 255)),
-                      (lrect.x + 6 * S, ry + (ROW_H - FH) // 2))
-            qty = str(v)
-            qw = font.size(qty)[0]
-            surf.blit(font.render(qty, True, (210, 230, 255)),
-                      (lrect.right - qw - 6 * S, ry + (ROW_H - FH) // 2))
+        foot_h = 26 * S
+        top = bar.bottom + GAP
+        body_h = LOGICAL_H - M - foot_h - GAP - top
 
-        # ── detail panel (right of list) ──────────────────────────────
-        DETAIL_X = MARGIN + LIST_W + 4 * S
-        DETAIL_W = LOGICAL_W - DETAIL_X - MARGIN
-        drect = pygame.Rect(DETAIL_X, list_y, DETAIL_W, list_h)
-        draw_panel(surf, drect, PANEL_MID, BOX_BORDER, radius=4 * S)
-        if items and self.picking is None:
-            k, _ = items[min(self.cursor, len(items) - 1)]
+        # ── detail card (left) ─────────────────────────────────────────
+        dw = 108 * S
+        card = pygame.Rect(M, top, dw, body_h)
+        draw_panel(surf, card, PANEL_MID, accent)
+        sel = items[min(self.cursor, len(items) - 1)] if items else None
+        if sel:
+            k, qty = sel
             it = self.game.data.item(k)
-            if it:
-                dy = drect.y + 8 * S
-                surf.blit(font.render(it.name, True, (230, 245, 255)),
-                          (drect.x + 8 * S, dy))
-                dy += 16 * S
-                if hasattr(it, "short_effect") and it.short_effect:
-                    from ..dialog import wrap_text as _wt
-                    for line in _wt(font, it.short_effect, drect.width - 16 * S)[:4]:
-                        surf.blit(font.render(line, True, (212, 230, 252)),
-                                  (drect.x + 8 * S, dy))
-                        dy += 14 * S
+            well = pygame.Rect(card.x + 6 * S, card.y + 6 * S,
+                               card.width - 12 * S, 34 * S)
+            draw_panel(surf, well, tuple(c // 4 for c in accent),
+                       tuple(c // 2 for c in accent), radius=2 * S)
+            icon = item_icon(self.game.data, k, 24 * S)
+            hop = -S if (self.t // 20) % 2 else 0
+            surf.blit(icon, icon.get_rect(center=(well.centerx,
+                                                  well.centery + hop)))
+            y = well.bottom + 5 * S
+            iname = self._label(k, it)
+            surf.blit(font.render(fit_text(font, iname, card.width - 12 * S),
+                                  True, (255, 255, 255)), (card.x + 6 * S, y))
+            y += FH + 2 * S
+            surf.blit(font.render(f"In bag: {qty}", True, (180, 200, 230)),
+                      (card.x + 6 * S, y))
+            y += FH + 4 * S
+            desc = (it.short_effect if it and it.short_effect
+                    else "No description.")
+            lines = wrap_text(font, desc, card.width - 12 * S)
+            room = max(0, (card.bottom - 4 * S - y) // (FH + S))
+            for line in lines[:room]:
+                surf.blit(font.render(line, True, (212, 228, 250)),
+                          (card.x + 6 * S, y))
+                y += FH + S
+        else:
+            msg = "Nothing here."
+            surf.blit(font.render(msg, True, (170, 185, 210)),
+                      (card.centerx - font.size(msg)[0] // 2,
+                       card.centery - FH // 2))
 
-        # ── party picker overlay ──────────────────────────────────────
-        if self.picking is not None:
-            party = self.game.state.party
-            pw = 120 * S
-            ph = len(party) * 20 * S + 8 * S
-            px = LOGICAL_W // 2 - pw // 2
-            py = LOGICAL_H // 2 - ph // 2
-            prect = pygame.Rect(px, py, pw, ph)
-            draw_panel(surf, prect, PANEL_DARK, BOX_BORDER, radius=6 * S)
-            surf.blit(font.render("Use on:", True, (238, 248, 255)),
-                      (prect.x + 8 * S, prect.y + 4 * S))
-            for i, p in enumerate(party):
-                ry = prect.y + 20 * S + i * 20 * S
-                is_sel = (i == self.pick_cursor)
-                if is_sel:
-                    draw_panel(surf, pygame.Rect(prect.x + 2 * S, ry,
-                                                 prect.width - 4 * S, 20 * S), PANEL_SEL, None, radius=3 * S)
-                name = p.nickname or p.species_id.title()
-                hp = f"{max(0,p.current_hp)}/{p.max_hp}"
-                surf.blit(font.render(f"{name}  {hp}", True,
-                                      (255, 255, 255) if is_sel else (170, 200, 230)),
-                          (prect.x + 8 * S, ry + (20 * S - FH) // 2))
+        # ── item list (right) ──────────────────────────────────────────
+        lst = pygame.Rect(card.right + GAP, top,
+                          LOGICAL_W - M - card.right - GAP, body_h)
+        draw_panel(surf, lst, PANEL_DARK, BOX_BORDER)
+        row_h = 18 * S
+        avail = max(1, (lst.height - 6 * S) // row_h)
+        first = (0 if len(items) <= avail
+                 else max(0, min(self.cursor - avail // 2,
+                                 len(items) - avail)))
+        for ri, idx in enumerate(range(first, min(first + avail, len(items)))):
+            k, v = items[idx]
+            row = pygame.Rect(lst.x + 3 * S, lst.y + 3 * S + ri * row_h,
+                              lst.width - 6 * S, row_h - 2 * S)
+            on = idx == self.cursor
+            if on:
+                draw_panel(surf, row, (52, 72, 118), (248, 248, 255),
+                           radius=2 * S)
+            icon = item_icon(self.game.data, k, 12 * S)
+            surf.blit(icon, (row.x + 3 * S, row.centery - icon.get_height() // 2))
+            it = self.game.data.item(k)
+            nm = self._label(k, it)
+            qty = f"x{v}"
+            qw = font.size(qty)[0]
+            nx = row.x + 18 * S
+            surf.blit(font.render(fit_text(font, nm, row.right - qw - 10 * S - nx),
+                                  True, (255, 255, 255) if on else (220, 232, 250)),
+                      (nx, row.centery - FH // 2))
+            surf.blit(font.render(qty, True, (190, 210, 240)),
+                      (row.right - qw - 5 * S, row.centery - FH // 2))
+        if first > 0:
+            pygame.draw.polygon(surf, accent, [(lst.centerx, lst.y + S),
+                                               (lst.centerx - 3 * S, lst.y + 4 * S),
+                                               (lst.centerx + 3 * S, lst.y + 4 * S)])
+        if first + avail < len(items):
+            b = lst.bottom - S
+            pygame.draw.polygon(surf, accent, [(lst.centerx, b),
+                                               (lst.centerx - 3 * S, b - 3 * S),
+                                               (lst.centerx + 3 * S, b - 3 * S)])
 
-        # ── note bar ──────────────────────────────────────────────────
-        note_y = LOGICAL_H - MARGIN - 22 * S
-        draw_panel(surf, pygame.Rect(MARGIN, note_y, LOGICAL_W - MARGIN * 2, 22 * S),
-                   PANEL_DARK, radius=4 * S)
-        note = self.note or "< / > switch pocket   A: use   B: back"
-        surf.blit(font.render(note, True, (210, 230, 255)),
-                  (MARGIN + 6 * S, note_y + (22 * S - FH) // 2))
+        # ── footer, like the party screen ──────────────────────────────
+        foot = pygame.Rect(M, LOGICAL_H - M - foot_h, LOGICAL_W - 2 * M, foot_h)
+        draw_panel(surf, foot, PANEL_DARK, BOX_BORDER)
+        hint = self.note or ("Use which item?" if self.battle is not None
+                             else "Choose an item.")
+        keys = "< > pocket   A: use   B: back"
+        kw = font.size(keys)[0]
+        surf.blit(font.render(fit_text(font, hint, foot.width - kw - 24 * S),
+                              True, (235, 242, 255)),
+                  (foot.x + 8 * S, foot.centery - FH // 2))
+        surf.blit(font.render(keys, True, (150, 170, 205)),
+                  (foot.right - kw - 8 * S, foot.centery - FH // 2))
 
 
 class _MovePickerScene(Scene):

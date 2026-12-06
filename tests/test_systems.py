@@ -240,10 +240,19 @@ def test_battle_cursor_memory_and_switch_reset():
     bs.cursors["moves"] = 1
     assert bs.mode == "menu"
     frame({DOWN})                                # FIGHT -> PKMN
-    frame({A})                                   # open party
-    assert bs.mode == "party"
-    frame({DOWN})                                # -> benched mon
-    frame({A})                                   # switch to it
+    frame({A})                                   # open the party screen
+    from pkmn.game.menus import PartyScene
+    ps = g.top
+    assert isinstance(ps, PartyScene) and ps.purpose == "switch"
+
+    def tap(key):
+        ps.handle(SimpleNamespace(pressed={key}, held=set()))
+
+    tap(A); tap(A)                               # SHIFT the active one
+    assert "already in battle" in ps.note and g.top is ps
+    tap(RIGHT)                                   # -> benched mon
+    tap(A); tap(A)                               # SHIFT
+    assert g.top is bs
     assert bs.cursors["moves"] == 0
 
 
