@@ -63,6 +63,7 @@ class Trainer(Npc):
         self.flag = spawn.flag
         self.before = spawn.before
         self.after = spawn.after
+        self.music = getattr(spawn, "music", "")
 
 
 class OverworldScene(Scene):
@@ -342,7 +343,8 @@ class OverworldScene(Scene):
             self.start_script([
                 {"say": "|".join(trainer.before)},
                 {"battle": {"trainer": trainer.name, "party": trainer.party,
-                            "prize": trainer.prize, "flag": trainer.flag}},
+                            "prize": trainer.prize, "flag": trainer.flag,
+                            "music": trainer.music}},
             ])
         self.cutscene["then"] = begin_battle
 
@@ -434,7 +436,8 @@ class OverworldScene(Scene):
                     self.start_script([
                         {"say": "|".join(npc.before)},
                         {"battle": {"trainer": npc.name, "party": npc.party,
-                                    "prize": npc.prize, "flag": npc.flag}}])
+                                    "prize": npc.prize, "flag": npc.flag,
+                                    "music": npc.music}}])
                 return
             if npc.script and npc.script in self.scripts:
                 self.start_script(self.scripts[npc.script], npc)

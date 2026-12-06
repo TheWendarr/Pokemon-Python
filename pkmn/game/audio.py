@@ -22,6 +22,7 @@ from __future__ import annotations
 import math
 import os
 import struct
+import threading
 
 import numpy as np
 
@@ -384,12 +385,245 @@ def render_song(name):
     return np.column_stack([left / peak, right / peak]) * 0.85
 
 
-def _song_sound(name):
-    stereo = render_song(name)
+def _song_array(name, songbook=None):
+    """Rendered int16 sample array for a song (pure numpy: safe to call
+    off the main thread)."""
+    if songbook and name in songbook:
+        stereo = render_spec(songbook[name], seed=sum(map(ord, name)))
+    else:
+        stereo = render_song(name)
     data = (np.clip(stereo, -1, 1) * 32767).astype(np.int16)
     if CHANNELS == 1:
         data = data.mean(axis=1).astype(np.int16)
-    return pygame.sndarray.make_sound(np.ascontiguousarray(data))
+    return np.ascontiguousarray(data)
+
+
+def _song_sound(name, songbook=None):
+    return pygame.sndarray.make_sound(_song_array(name, songbook))
+
+
+# ── songbook synth ───────────────────────────────────────────────────
+# A game can ship its own music as data: <game>/audio/songs.json,
+# {"songs": {name: song}}. A song is {"bpm", "loop", "tracks": [...]};
+# a track is
+#   {"inst": "pulse25", "vol": 0.4, "pan": 0.5,
+#    "env": [attack, decay, sustain, release],      # seconds / level
+#    "vib": [depth_semitones, rate_hz, delay_s],
+#    "echo": [delay_beats, feedback, mix],
+#    "gate": 0.9,                                   # sounding part of a note
+#    "detune": cents,
+#    "notes": "c5:1 e5:.5 r:.5 c4+e4+g4:2"}
+# `notes` is a string of token:beats pairs (or the old [tok, beats] list).
+# A token is a note name, a MIDI number, "r", several notes joined with
+# "+" (a chord), or a drum hit for inst "drum":
+#   K kick, S snare, H closed hat, O open hat, C crash, T low tom,
+#   t high tom, X clap, P shaker, B low boom.
+# Instruments: pulse12 pulse25 pulse50 tri saw sine organ wave bell
+# pluck glass, and drum. Notes ring into the next by their release;
+# with "loop" the tails (release, echo) wrap round to the start so the
+# loop point is seamless.
+
+_INST_ENV = {
+    "pulse12": (0.004, 0.10, 0.70, 0.05), "pulse25": (0.004, 0.10, 0.72, 0.05),
+    "pulse50": (0.004, 0.10, 0.72, 0.05), "tri": (0.003, 0.0, 1.0, 0.03),
+    "saw": (0.006, 0.12, 0.65, 0.06), "sine": (0.01, 0.0, 1.0, 0.06),
+    "organ": (0.02, 0.0, 1.0, 0.08), "wave": (0.008, 0.15, 0.6, 0.08),
+    "bell": (0.002, 1.4, 0.0, 0.9), "pluck": (0.002, 0.45, 0.0, 0.25),
+    "glass": (0.004, 0.9, 0.0, 0.6),
+}
+
+
+def _parse_notes(notes):
+    if isinstance(notes, str):
+        out = []
+        for part in notes.split():
+            tok, _, b = part.rpartition(":")
+            out.append((tok or part, float(b) if tok else 1.0))
+        return out
+    return [(t, float(b)) for t, b in notes]
+
+
+def _osc(inst, phase, rng, duty=None):
+    """Waveform for a phase array measured in cycles."""
+    p = phase % 1.0
+    if inst.startswith("pulse"):
+        d = duty or {"pulse12": 0.125, "pulse25": 0.25}.get(inst, 0.5)
+        return np.where(p < d, 1.0, -1.0) * 0.8
+    if inst == "saw":
+        return (2.0 * p - 1.0) * 0.7
+    if inst == "sine":
+        return np.sin(2 * np.pi * phase)
+    if inst == "organ":
+        w = 2 * np.pi * phase
+        return 0.6 * np.sin(w) + 0.3 * np.sin(2 * w) + 0.15 * np.sin(4 * w)
+    if inst == "wave":                  # 4-bit wavetable, soft and hollow
+        w = 2 * np.pi * phase
+        v = 0.7 * np.sin(w) + 0.35 * np.sin(3 * w) + 0.15 * np.sin(5 * w)
+        return np.round(v * 7) / 7
+    if inst == "bell":
+        w = 2 * np.pi * phase
+        return (0.6 * np.sin(w) + 0.3 * np.sin(2.76 * w)
+                + 0.18 * np.sin(5.4 * w) + 0.1 * np.sin(8.93 * w))
+    if inst == "glass":
+        w = 2 * np.pi * phase
+        return 0.7 * np.sin(w) + 0.25 * np.sin(3.01 * w) + 0.1 * np.sin(6.02 * w)
+    if inst == "pluck":
+        return np.where(p < 0.3, 1.0, -1.0) * 0.5 + (2.0 * p - 1.0) * 0.35
+    return 4.0 * np.abs(p - 0.5) - 1.0          # tri
+
+
+def _adsr(n_gate, n_tail, env):
+    a, d, s, r = env
+    na, nd = int(RATE * a), int(RATE * d)
+    out = np.empty(n_gate + n_tail)
+    g = np.full(n_gate, float(s))
+    if nd > 0 and s < 1.0:
+        k = np.arange(min(nd, n_gate))
+        if s <= 0.0:                   # percussive: exponential ring
+            g = np.exp(-np.arange(n_gate) / max(1.0, nd / 4.0))
+        else:
+            g[:len(k)] = 1.0 - (1.0 - s) * (k / max(1, nd))
+    if na > 0:
+        m = min(na, n_gate)
+        g[:m] *= np.linspace(0.0, 1.0, m)
+    out[:n_gate] = g
+    last = g[-1] if n_gate else 0.0
+    if n_tail:
+        if s <= 0.0:
+            out[n_gate:] = last * np.exp(-np.arange(n_tail) / max(1.0, n_tail / 5.0))
+        else:
+            out[n_gate:] = np.linspace(last, 0.0, n_tail)
+    return out
+
+
+def _drum(tok, rng):
+    def nz(d):
+        return rng.uniform(-1.0, 1.0, _n(d))
+
+    def decay(d, tau):
+        return np.exp(-np.arange(_n(d)) / (RATE * tau))
+
+    def sweep(f0, f1, d, tau):
+        t = np.arange(_n(d)) / RATE
+        f = f1 + (f0 - f1) * np.exp(-t / 0.03)
+        return np.sin(2 * np.pi * np.cumsum(f) / RATE) * decay(d, tau)
+    if tok == "K":
+        return sweep(150, 46, 0.30, 0.11) + 0.15 * nz(0.30) * decay(0.30, 0.004)
+    if tok == "B":
+        return sweep(90, 34, 0.7, 0.3)
+    if tok == "S":
+        x = nz(0.22)
+        return 0.75 * x * decay(0.22, 0.05) + 0.4 * sweep(240, 180, 0.22, 0.04)
+    if tok == "X":
+        x = nz(0.2)
+        env = sum(decay(0.2, 0.012 if i < 2 else 0.05) *
+                  (np.arange(_n(0.2)) >= int(RATE * 0.011 * i)) for i in range(3))
+        return 0.6 * np.diff(x, prepend=0.0) * env
+    if tok == "H":
+        return 0.38 * np.diff(nz(0.05), prepend=0.0) * decay(0.05, 0.012)
+    if tok == "P":
+        return 0.25 * np.diff(nz(0.08), prepend=0.0) * \
+            np.interp(np.arange(_n(0.08)), [0, _n(0.03), _n(0.08)], [0, 1, 0])
+    if tok == "O":
+        return 0.32 * np.diff(nz(0.3), prepend=0.0) * decay(0.3, 0.09)
+    if tok == "C":
+        return 0.4 * np.diff(nz(1.6), prepend=0.0) * decay(1.6, 0.45)
+    if tok == "T":
+        return 0.9 * sweep(190, 100, 0.35, 0.12)
+    if tok == "t":
+        return 0.9 * sweep(280, 170, 0.3, 0.1)
+    return np.zeros(1)
+
+
+def _track_audio(tr, beat, rng, loop):
+    inst = tr.get("inst", "tri")
+    notes = _parse_notes(tr.get("notes", []))
+    total = sum(b for _, b in notes)
+    n_total = int(round(total * beat * RATE))
+    env = tuple(tr.get("env") or _INST_ENV.get(inst, _INST_ENV["tri"]))
+    vib = tr.get("vib") or (0, 0, 0)
+    gate = float(tr.get("gate", 1.0))
+    detune = 2.0 ** (float(tr.get("detune", 0)) / 1200.0)
+    tail = int(RATE * max(env[3], 0.01))
+    if inst == "drum":
+        tail = int(RATE * 1.6)
+    out = np.zeros(n_total + tail + 1)
+    pos = 0.0
+    for tok, beats in notes:
+        start = int(round(pos * beat * RATE))
+        pos += beats
+        tok = str(tok)
+        if tok in ("r", "0", "", "None"):
+            continue
+        if inst == "drum":
+            for t in tok.split("+"):
+                w = _drum(t, rng)
+                end = min(len(out), start + len(w))
+                out[start:end] += w[:end - start]
+            continue
+        n_gate = max(1, int(beats * beat * gate * RATE))
+        n = n_gate + tail
+        t = np.arange(n) / RATE
+        chord = tok.split("+")
+        w = np.zeros(n)
+        for c in chord:
+            f = _freq(int(c) if c.isdigit() else c) * detune
+            if f <= 0:
+                continue
+            if vib[0]:
+                lfo = np.sin(2 * np.pi * vib[1] * t) * vib[0]
+                lfo *= np.clip((t - vib[2]) / 0.15, 0.0, 1.0)
+                ph = np.cumsum(f * 2.0 ** (lfo / 12.0)) / RATE
+            else:
+                ph = f * t
+            w += _osc(inst, ph, rng, tr.get("duty"))
+        w *= _adsr(n_gate, tail, env) / max(1.0, len(chord) ** 0.5)
+        end = min(len(out), start + n)
+        out[start:end] += w[:end - start]
+    out *= float(tr.get("vol", 0.5))
+    echo = tr.get("echo")
+    if echo:
+        d_beats, fb, mix = echo
+        d = int(d_beats * beat * RATE)
+        if d > 0:
+            wet = np.zeros(len(out) + d * 4)
+            g = mix
+            for k in range(1, 5):
+                wet[d * k:d * k + len(out)] += out * g
+                g *= fb
+            out = np.concatenate([out, np.zeros(len(wet) - len(out))]) + wet
+    body = out[:n_total].copy()
+    rest = out[n_total:]
+    if loop and n_total:
+        for i in range(0, len(rest), n_total):     # wrap tails round
+            seg = rest[i:i + n_total]
+            body[:len(seg)] += seg
+    elif len(rest):
+        body = out
+    return body
+
+
+def render_spec(song, seed=0):
+    """Render a songbook song (see above) to a stereo float array."""
+    beat = 60.0 / float(song["bpm"])
+    loop = bool(song.get("loop", True))
+    rng = np.random.RandomState(int(seed) & 0x7FFFFFFF)
+    tracks = [(_track_audio(tr, beat, rng, loop), float(tr.get("pan", 0.5)))
+              for tr in song["tracks"]]
+    length = max(len(t) for t, _ in tracks)
+    left, right = np.zeros(length), np.zeros(length)
+    for t, pan in tracks:
+        left[:len(t)] += t * math.sqrt(1.0 - pan)
+        right[:len(t)] += t * math.sqrt(pan)
+    peak = max(float(np.abs(left).max()), float(np.abs(right).max()), 1e-6)
+    gain = 0.8 / peak
+    return np.column_stack([left * gain, right * gain])
+
+
+def song_seconds(song):
+    beat = 60.0 / float(song["bpm"])
+    return max(sum(b for _, b in _parse_notes(tr.get("notes", [])))
+               for tr in song["tracks"]) * beat
 
 
 # ── MIDI export (Standard MIDI File, format 1) ───────────────────────
@@ -465,6 +699,22 @@ def export_songs_to_midi(out_dir):
 
 
 # ── the manager wired into the game ──────────────────────────────────
+def load_songbook(audio_dir):
+    """{name: song} from <audio_dir>/songs.json, or {} (missing/bad)."""
+    if not audio_dir:
+        return {}
+    path = os.path.join(audio_dir, "songs.json")
+    try:
+        import json
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    songs = data.get("songs", data) if isinstance(data, dict) else {}
+    return {k: v for k, v in songs.items()
+            if isinstance(v, dict) and "bpm" in v and "tracks" in v}
+
+
 _MUSIC_EXTS = (".ogg", ".mp3", ".wav", ".mid", ".midi")
 
 
@@ -477,6 +727,11 @@ class AudioManager:
         self._song_cache = {}
         self._music_name = None
         self._music_is_file = False
+        self._pending = None            # songbook song rendering in background
+        self._request = 0               # bumps on every play/stop request
+        self._lock = threading.Lock()
+        self._ready = []                # finished background renders
+        self.background = True          # render songbook songs off-thread
         m = (manifest or {}).get("settings", {})
         self.master = float(m.get("audio_volume", 0.7))
         self.music_volume = float(m.get("music_volume", 0.6))
@@ -484,6 +739,7 @@ class AudioManager:
         self.midi = bool(m.get("midi", False))      # play external .mid files?
         self.muted = bool(mute)
         self.audio_dir = os.path.join(game_dir, "audio") if game_dir else ""
+        self.songbook = load_songbook(self.audio_dir)
         if pygame is None:
             return
         try:
@@ -562,11 +818,23 @@ class AudioManager:
                 return p
         return None
 
+    def has_music(self, name: str) -> bool:
+        """True when `name` resolves to a file, a songbook song or a
+        built-in song."""
+        return bool(name) and (name in self.songbook or name in SONGS
+                               or self._find_music_file(name) is not None)
+
     def play_music(self, name: str, loop: bool = True) -> None:
         if not self.enabled or not name:
             return
+        if self._pending == name:
+            return
         if self._music_name == name and self._is_music_busy():
             return
+        with self._lock:
+            self._request += 1
+            req = self._request
+            self._pending = None
         path = self._find_music_file(name)
         if path:
             try:
@@ -579,12 +847,58 @@ class AudioManager:
                 return
             except Exception:
                 pass                                # fall through to synth
-        snd = self._song_cache.get(name)
+        snd = self._song_cache.pop(name, None)
         if snd is None:
-            if name not in SONGS:
+            if name not in SONGS and name not in self.songbook:
                 return
-            snd = _song_sound(name)
-            self._song_cache[name] = snd
+            if name in self.songbook and self.background:
+                # songbook songs take a fraction of a second to render:
+                # do it off the main thread and keep the current music
+                # playing until the new song is ready
+                # (the thread only does numpy work; update() turns the
+                # samples into a Sound on the main thread)
+                self._pending = name
+
+                def work():
+                    try:
+                        arr = _song_array(name, self.songbook)
+                    except Exception:
+                        arr = None
+                    with self._lock:
+                        self._ready.append((name, arr, loop, req))
+                threading.Thread(target=work, daemon=True).start()
+                return
+            snd = _song_sound(name, self.songbook)
+        self._cache(name, snd)
+        self._start(name, snd, loop)
+
+    def update(self) -> None:
+        """Once a frame: start a song whose background render finished."""
+        if not self._ready:
+            return
+        with self._lock:
+            done, self._ready = self._ready, []
+        for name, arr, loop, req in done:
+            if arr is None:
+                if req == self._request:
+                    self._pending = None
+                continue
+            try:
+                snd = pygame.sndarray.make_sound(arr)
+            except Exception:
+                continue
+            self._cache(name, snd)
+            if req == self._request:
+                self._pending = None
+                self._start(name, snd, loop)
+
+    def _cache(self, name, snd):
+        self._song_cache.pop(name, None)
+        self._song_cache[name] = snd            # most recent last
+        while len(self._song_cache) > 6:        # long songs are ~10 MB each
+            self._song_cache.pop(next(iter(self._song_cache)))
+
+    def _start(self, name, snd, loop):
         try:
             pygame.mixer.music.stop()
         except Exception:
@@ -605,6 +919,9 @@ class AudioManager:
     def stop_music(self) -> None:
         if not self.enabled:
             return
+        with self._lock:
+            self._request += 1
+            self._pending = None
         self._music_chan.stop()
         try:
             pygame.mixer.music.stop()

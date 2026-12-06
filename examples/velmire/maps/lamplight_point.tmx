@@ -1,44 +1,50 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" orientation="orthogonal" renderorder="right-down" width="30" height="20" tilewidth="16" tileheight="16" infinite="0" nextobjectid="14">
- <properties><property name="music" value="town"/><property name="heal_point" value='{"map": "lamplight_clinic", "tile": [5, 6]}'/><property name="battle_bg" value="field"/><property name="fly_name" value="Lamplight Point"/><property name="connect_south" value="brinewhite_flats"/><property name="offset_south" type="int" value="-1"/><property name="connect_east" value="tidewrack_shore"/><property name="offset_east" type="int" value="-3"/><property name="border" type="int" value="1"/></properties>
+<map version="1.10" orientation="orthogonal" renderorder="right-down" width="32" height="26" tilewidth="16" tileheight="16" infinite="0" nextobjectid="14">
+ <properties><property name="music" value="lamplight_point"/><property name="heal_point" value='{"map": "lamplight_clinic", "tile": [5, 6]}'/><property name="battle_bg" value="field"/><property name="fly_name" value="Lamplight Point"/><property name="connect_south" value="brinewhite_flats"/><property name="offset_south" type="int" value="-1"/><property name="connect_east" value="tidewrack_shore"/><property name="offset_east" type="int" value="10"/><property name="border" type="int" value="1"/></properties>
  <tileset firstgid="1" source="../tiles.tsx"/>
- <layer id="1" name="ground" width="30" height="20">
+ <layer id="1" name="ground" width="32" height="26">
   <data encoding="csv">
-456,456,456,456,456,456,456,456,456,456,456,456,456,456,456,456,456,456,456,457,460,1,1,1,1,1,1,1,1,1,
-456,456,44,44,463,463,463,463,44,44,44,44,44,44,44,44,44,44,44,464,457,460,1,1,1,1,1,1,1,1,
-456,456,44,463,463,463,463,463,44,44,465,466,44,44,44,44,44,45,44,44,464,139,1,1,1,467,1,1,1,1,
-456,456,44,44,463,463,463,44,44,44,470,471,44,44,44,44,44,44,44,44,464,457,472,460,1,1,1,1,1,1,
-456,456,44,44,44,44,44,44,44,44,475,476,44,44,44,44,82,44,44,44,44,44,464,139,1,1,1,1,1,1,
-456,456,44,44,82,44,44,44,44,44,477,478,44,44,44,44,44,44,44,44,44,44,44,457,460,1,1,1,1,1,
-456,456,44,44,44,44,44,44,44,44,479,480,44,44,44,44,44,44,44,82,44,44,44,132,139,1,1,1,1,1,
-456,456,44,44,44,44,44,44,44,44,44,481,44,44,44,44,44,44,44,44,44,44,44,132,142,1,1,1,1,1,
-456,456,44,44,102,103,103,104,44,44,44,482,483,483,483,483,483,483,483,484,483,483,483,132,139,1,1,1,1,1,
-456,456,44,44,108,109,109,110,44,44,44,485,44,44,44,44,44,44,44,485,44,44,44,132,139,1,1,1,1,1,
-456,456,44,44,115,116,117,118,44,44,44,485,44,44,44,44,44,44,44,485,44,44,44,486,489,1,467,1,1,1,
-456,456,44,44,44,44,481,44,44,44,44,485,44,44,44,492,493,493,494,485,44,44,44,464,139,1,1,1,1,1,
-456,456,44,44,44,44,495,483,483,483,483,496,497,44,44,498,499,499,500,501,44,44,44,464,139,1,1,1,1,1,
-456,456,44,44,82,44,44,44,44,44,44,485,44,44,44,502,503,504,505,44,44,44,44,464,457,460,1,1,1,1,
-456,456,44,44,44,44,44,44,44,44,44,485,44,44,44,44,44,481,44,44,44,44,44,82,464,139,1,1,1,1,
-456,456,44,44,44,44,44,44,44,44,44,482,483,483,483,483,483,506,497,44,44,44,44,44,464,139,1,1,1,1,
-456,456,507,44,44,44,44,44,44,44,44,485,44,44,44,44,44,44,44,44,44,44,463,463,464,139,1,1,1,1,
-456,456,463,463,463,463,463,44,44,44,44,485,44,44,44,44,44,82,44,44,463,463,463,463,464,139,1,1,1,1,
-456,456,463,463,463,463,463,44,44,44,44,485,44,44,44,44,44,44,44,44,463,463,463,463,464,139,1,1,1,1,
-456,456,456,456,456,456,456,456,456,456,456,508,509,456,456,456,456,456,456,456,456,456,456,456,456,139,1,1,1,1
+713,713,713,713,713,713,713,713,713,713,713,713,713,713,713,713,713,713,713,713,713,713,714,715,716,1,1,1,1,1,1,1,
+713,713,719,719,720,720,720,720,719,719,719,721,722,719,719,719,719,719,723,719,719,719,719,715,716,1,1,173,1,1,1,1,
+713,713,719,720,720,720,720,720,719,719,719,726,727,719,719,719,719,719,719,719,719,719,719,715,716,1,1,1,1,1,1,1,
+713,713,719,719,720,720,720,719,719,719,719,728,729,719,719,719,719,730,719,719,719,719,719,715,716,1,1,1,1,1,1,1,
+713,713,719,719,719,719,719,719,719,719,719,731,732,719,719,719,719,719,719,719,719,719,719,715,716,1,1,1,1,1,1,1,
+713,713,719,719,730,719,719,719,719,719,719,733,734,719,719,719,719,735,719,719,719,719,719,715,716,1,1,1,173,1,1,1,
+713,713,719,719,719,719,719,719,719,719,719,719,736,737,719,719,719,719,719,719,719,719,719,715,716,1,1,1,1,1,1,1,
+738,738,738,738,738,738,738,738,738,738,738,738,739,740,738,738,738,738,738,738,738,738,738,741,716,1,1,1,1,1,1,1,
+742,742,743,743,744,743,743,743,743,743,743,743,747,748,743,743,749,749,749,749,749,744,749,750,716,1,1,1,1,1,1,1,
+742,742,751,751,752,753,753,753,754,751,751,751,747,748,751,751,751,755,756,756,756,757,751,750,716,1,1,1,1,1,1,1,
+742,742,751,751,758,759,759,759,760,751,751,751,747,748,751,751,751,761,762,762,762,763,751,750,716,1,1,1,1,1,1,1,
+742,742,751,751,764,765,766,765,767,751,751,751,747,748,751,751,751,768,769,770,769,771,751,750,716,1,1,1,1,1,1,1,
+742,742,751,751,751,751,772,751,751,751,751,751,747,748,751,751,751,751,751,772,751,751,751,750,716,1,1,1,1,1,1,1,
+742,742,751,773,751,751,774,775,775,775,775,775,776,777,775,775,775,775,775,778,751,751,773,750,716,1,1,1,1,1,1,1,
+742,742,751,751,751,751,751,751,751,751,751,751,747,748,751,751,779,779,779,779,780,781,779,782,716,1,1,1,1,1,1,1,
+783,783,784,784,784,784,784,784,784,784,784,784,785,786,784,784,787,787,787,787,788,789,787,790,716,1,1,1,1,1,1,1,
+791,791,792,793,792,792,792,792,792,792,792,792,794,795,792,796,123,123,123,123,797,798,123,799,716,1,1,1,1,1,1,1,
+791,791,800,800,800,800,801,801,801,800,800,800,794,795,800,796,127,127,127,127,797,798,127,799,716,1,1,1,1,1,1,1,
+791,791,800,801,801,801,801,801,800,800,800,800,794,795,800,796,150,127,127,127,797,798,151,799,716,1,1,1,1,1,1,1,
+791,791,800,801,801,801,801,801,800,800,800,800,794,795,800,796,166,166,166,166,167,168,166,802,716,1,1,173,1,1,1,1,
+791,791,800,800,803,800,800,800,800,800,800,800,794,795,800,796,804,804,804,804,179,179,180,170,805,1,1,1,1,1,1,1,
+791,791,800,800,800,800,800,800,800,800,800,800,794,795,800,796,808,808,808,808,179,179,186,1,1,1,1,1,1,1,1,1,
+791,791,801,801,801,801,800,800,800,800,800,800,794,795,800,796,180,170,170,170,170,170,805,1,1,1,173,1,1,1,1,1,
+791,791,801,801,801,801,801,800,800,800,800,800,794,795,800,796,716,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+791,791,791,791,791,791,800,800,800,800,800,800,794,795,800,796,716,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+791,791,791,791,791,791,791,791,791,791,791,791,794,795,791,809,716,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
 </data>
  </layer>
  <objectgroup id="2" name="objects">
-  <object id="1" name="warp" x="176" y="96" width="16" height="16"><properties><property name="to_map" value="lighthouse"/><property name="to_x" type="int" value="4"/><property name="to_y" type="int" value="5"/><property name="facing" value="up"/></properties></object>
-  <object id="2" name="warp" x="96" y="160" width="16" height="16"><properties><property name="to_map" value="lamplight_clinic"/><property name="to_x" type="int" value="5"/><property name="to_y" type="int" value="6"/><property name="facing" value="up"/></properties></object>
-  <object id="3" name="warp" x="272" y="208" width="16" height="16"><properties><property name="to_map" value="bram_cottage"/><property name="to_x" type="int" value="3"/><property name="to_y" type="int" value="5"/><property name="facing" value="up"/></properties></object>
-  <object id="4" name="warp" x="32" y="256" width="16" height="16"><properties><property name="to_map" value="salt_mine_deep"/><property name="to_x" type="int" value="27"/><property name="to_y" type="int" value="3"/><property name="facing" value="up"/></properties></object>
-  <object id="5" name="trigger" x="64" y="240" width="16" height="16"><properties><property name="script" value="lamplight_arrive"/><property name="when" value="enter"/><property name="unless_flag" value="flats_open"/></properties></object>
-  <object id="6" name="sign" x="208" y="96" width="16" height="16"><properties><property name="dialog" value="LAMPLIGHT POINT|'The light is kept.'|East: Tidewrack Shore, by water only."/></properties></object>
-  <object id="7" name="npc" x="336" y="112" width="16" height="16"><properties><property name="display" value="Ilse's Friend"/><property name="sprite" value="npc-girl"/><property name="facing" value="left"/><property name="script" value="lamplight_girl"/></properties></object>
-  <object id="8" name="trainer" x="288" y="256" width="16" height="16"><properties><property name="display" value="Sailor Briggs"/><property name="sprite" value="npc-sailor"/><property name="facing" value="left"/><property name="sight" type="int" value="3"/><property name="party" value="pelipper:47|kingler:47|sharpedo:48"/><property name="prize" type="int" value="2880"/><property name="flag" value="beat_briggs"/><property name="before" value="Briggs: Ferry's not running and nobody's awake to sail with. Battle me!"/><property name="after" value="Briggs: Bram's punt's the only boat left on this side."/></properties></object>
-  <object id="9" name="npc" x="224" y="240" width="16" height="16"><properties><property name="display" value="Ansel"/><property name="sprite" value="hero-ansel"/><property name="facing" value="down"/><property name="script" value="spar_lamplight"/><property name="visible_if" value="hero_wren"/></properties></object>
-  <object id="10" name="npc" x="224" y="240" width="16" height="16"><properties><property name="display" value="Wren"/><property name="sprite" value="hero-wren"/><property name="facing" value="down"/><property name="script" value="spar_lamplight"/><property name="visible_if" value="hero_tamsin"/></properties></object>
-  <object id="11" name="npc" x="224" y="240" width="16" height="16"><properties><property name="display" value="Tamsin"/><property name="sprite" value="hero-tamsin"/><property name="facing" value="down"/><property name="script" value="spar_lamplight"/><property name="visible_if" value="hero_ansel"/></properties></object>
-  <object id="12" name="npc" x="368" y="112" width="16" height="16"><properties><property name="display" value="Bram's Punt"/><property name="sprite" value="npc-none"/><property name="facing" value="down"/><property name="script" value="bram_punt"/></properties></object>
-  <object id="13" name="spawn" x="48" y="256" width="16" height="16"><properties></properties></object>
+  <object id="1" name="warp" x="192" y="80" width="16" height="16"><properties><property name="to_map" value="lighthouse"/><property name="to_x" type="int" value="4"/><property name="to_y" type="int" value="5"/><property name="facing" value="up"/></properties></object>
+  <object id="2" name="warp" x="96" y="176" width="16" height="16"><properties><property name="to_map" value="lamplight_clinic"/><property name="to_x" type="int" value="5"/><property name="to_y" type="int" value="6"/><property name="facing" value="up"/></properties></object>
+  <object id="3" name="warp" x="304" y="176" width="16" height="16"><properties><property name="to_map" value="bram_cottage"/><property name="to_x" type="int" value="3"/><property name="to_y" type="int" value="5"/><property name="facing" value="up"/></properties></object>
+  <object id="4" name="warp" x="48" y="256" width="16" height="16"><properties><property name="to_map" value="salt_mine_deep"/><property name="to_x" type="int" value="27"/><property name="to_y" type="int" value="3"/><property name="facing" value="up"/></properties></object>
+  <object id="5" name="trigger" x="64" y="272" width="16" height="16"><properties><property name="script" value="lamplight_arrive"/><property name="when" value="enter"/><property name="unless_flag" value="flats_open"/></properties></object>
+  <object id="6" name="sign" x="272" y="80" width="16" height="16"><properties><property name="dialog" value="LAMPLIGHT POINT|'The light is kept.'|East: Tidewrack Shore, by water only."/></properties></object>
+  <object id="7" name="npc" x="224" y="64" width="16" height="16"><properties><property name="display" value="Ilse's Friend"/><property name="facing" value="left"/><property name="sprite" value="npc-girl"/><property name="script" value="lamplight_girl"/></properties></object>
+  <object id="8" name="trainer" x="272" y="272" width="16" height="16"><properties><property name="display" value="Sailor Briggs"/><property name="sprite" value="npc-sailor"/><property name="facing" value="right"/><property name="sight" type="int" value="3"/><property name="party" value="pelipper:47|kingler:47|sharpedo:48"/><property name="prize" type="int" value="2880"/><property name="flag" value="beat_briggs"/><property name="before" value="Briggs: Ferry's not running and nobody's awake to sail with. Battle me!"/><property name="after" value="Briggs: Bram's punt's the only boat left on this side."/></properties></object>
+  <object id="9" name="npc" x="160" y="224" width="16" height="16"><properties><property name="display" value="Ansel"/><property name="sprite" value="hero-ansel"/><property name="facing" value="down"/><property name="script" value="spar_lamplight"/><property name="visible_if" value="hero_wren"/></properties></object>
+  <object id="10" name="npc" x="160" y="224" width="16" height="16"><properties><property name="display" value="Wren"/><property name="sprite" value="hero-wren"/><property name="facing" value="down"/><property name="script" value="spar_lamplight"/><property name="visible_if" value="hero_tamsin"/></properties></object>
+  <object id="11" name="npc" x="160" y="224" width="16" height="16"><properties><property name="display" value="Tamsin"/><property name="sprite" value="hero-tamsin"/><property name="facing" value="down"/><property name="script" value="spar_lamplight"/><property name="visible_if" value="hero_ansel"/></properties></object>
+  <object id="12" name="npc" x="336" y="336" width="16" height="16"><properties><property name="display" value="Bram's Punt"/><property name="facing" value="down"/><property name="sprite" value="npc-none"/><property name="script" value="bram_punt"/></properties></object>
+  <object id="13" name="spawn" x="64" y="256" width="16" height="16"><properties></properties></object>
  </objectgroup>
 </map>

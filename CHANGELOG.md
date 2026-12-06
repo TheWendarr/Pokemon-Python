@@ -39,7 +39,37 @@ All user-visible changes are documented here.
   `tools/velmire_story.py` (scripts, encounters, manifest); story in
   `examples/velmire/STORY.md`.
 
+### Velmire: terraced world, soundtrack and title
+- **Every town and route redesigned on terraces.** Maps now have per-tile
+  heights: cliff faces, rims and stone or wooden **stairs** between levels,
+  one-way drops, and towns stepping up the hillside (Ferrow's Landing climbs
+  from the quay; Saltreach sits in a basin under the Bureau terrace; the
+  Flats step down in salt shelves). The world rises as you head north.
+- **New tiles painted with codixel** (`tools/codixel.py`, a Python port of
+  mankidev/codixel): dithered grass, moss, peat, salt and sand, lit rock
+  faces and masonry, stairs, crags, conifers, glowing spores, yellow
+  flowers and three-frame animated sea, bog and flood water.
+- **An original 34-track soundtrack** (`tools/velmire_score.py`): a theme
+  for every town, route, dungeon and interior, wild / trainer / Choir /
+  Bureau / rival battles, minor, medium and major boss themes, the
+  Dreaming Bell's final battle, three victory fanfares, a heal jingle and
+  the dawn ending. Every loop runs 30 s or more.
+- **Animated title screen**: rain over the terraced cliffs, a drowned bell
+  tower, lantern boats and the lighthouse sweeping its beam through the
+  clouds.
+- `tools/velmire_check.py` flood-fills the overworld per story stage to
+  prove the gates hold; `tools/map_preview.py` renders maps to PNG.
+
 ### Engine additions (made for Velmire, usable by any game)
+- **Songbooks**: `<game>/audio/songs.json` holds a game's own synthesized
+  songs (richer synth: envelopes, vibrato, echo, chords, bell / pluck /
+  organ / glass voices, ten drum hits; seamless loops; rendered off the
+  main thread).
+- **Battle music per trainer**: trainer objects and `battle` steps take
+  `music` and `victory`; `victory_wild` / `victory_trainer` are used when a
+  game has them. New `music` script command.
+- **Animated title scenes** (`title.scene` in game.json): layered images,
+  frame strips, scrolling, additive light, rain, lightning, logo fade and bob.
 - `set_player {name, sprite}` script command and `{player}` in dialog text; both saved.
 - `visible_if` / `visible_unless` flags on NPCs and trainers.
 - `give_pokemon` accepts nature, ability, IVs/EVs, gender, shiny and nickname.

@@ -1,26 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <map version="1.10" orientation="orthogonal" renderorder="right-down" width="32" height="17" tilewidth="16" tileheight="16" infinite="0" nextobjectid="9">
- <properties><property name="music" value="route"/><property name="heal_point" value='{"map": "saltreach_clinic", "tile": [5, 6]}'/><property name="battle_bg" value="cave"/><property name="cave_encounters" type="bool" value="true"/><property name="encounter_chance" type="int" value="12"/><property name="escape_point" value='{"map": "saltreach", "tile": [2, 7]}'/></properties>
+ <properties><property name="music" value="salt_mine"/><property name="heal_point" value='{"map": "saltreach_clinic", "tile": [5, 6]}'/><property name="battle_bg" value="cave"/><property name="cave_encounters" type="bool" value="true"/><property name="encounter_chance" type="int" value="12"/><property name="escape_point" value='{"map": "saltreach", "tile": [3, 14]}'/></properties>
  <tileset firstgid="1" source="../tiles.tsx"/>
  <layer id="1" name="ground" width="32" height="17">
   <data encoding="csv">
-401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,
-401,401,401,401,401,402,402,402,402,402,402,402,402,402,402,401,401,401,401,402,402,402,402,403,402,402,402,401,401,401,401,401,
-401,401,401,401,402,402,402,401,401,402,402,404,402,402,402,402,402,401,401,402,402,402,405,402,402,402,402,401,401,401,401,401,
-401,401,401,402,402,401,401,401,401,402,402,404,402,402,401,401,402,402,402,402,402,402,402,401,401,402,402,402,401,401,401,401,
-401,401,402,402,401,401,401,401,401,402,402,404,402,402,401,401,402,402,402,402,402,402,402,401,401,402,402,402,402,402,401,401,
-401,401,402,402,401,401,402,402,402,402,402,404,402,402,402,402,402,402,402,402,401,401,401,401,402,402,402,402,402,402,401,401,
-401,402,402,402,401,401,402,402,402,402,402,404,402,402,402,401,401,401,401,401,401,402,402,402,402,402,402,402,402,402,401,401,
-401,402,402,402,401,401,402,402,402,402,402,407,402,402,402,402,402,401,401,401,402,402,402,402,402,401,401,401,402,402,401,401,
-401,402,402,402,402,402,401,401,402,402,402,402,402,402,402,402,402,402,402,402,402,402,401,401,402,401,401,401,402,402,401,401,
-401,401,402,402,402,402,402,401,401,401,401,401,401,401,401,401,401,401,401,401,401,402,402,401,401,402,402,401,401,402,401,401,
-401,401,401,402,402,402,402,402,401,401,401,401,401,401,402,402,402,401,401,401,401,401,401,402,402,402,402,402,401,402,401,401,
-401,401,401,401,402,402,402,402,402,401,401,401,402,402,402,402,402,402,402,401,401,401,402,402,402,401,401,402,402,402,401,401,
-401,401,401,401,402,402,402,402,402,402,402,402,402,402,402,401,401,401,402,402,402,402,402,401,401,401,401,402,402,402,401,401,
-401,401,401,401,401,402,402,401,401,402,402,402,402,402,402,402,402,402,402,403,403,402,402,401,401,401,401,401,402,402,401,401,
-401,401,401,401,401,401,402,401,401,402,402,402,401,401,401,401,402,402,402,402,402,402,401,401,401,401,401,401,402,402,401,401,
-401,401,401,401,401,401,402,402,401,402,402,402,402,401,401,402,402,402,402,402,402,402,402,402,402,402,402,402,402,401,401,401,
-401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401
+632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,
+632,632,632,632,632,633,633,633,633,633,633,633,633,633,633,632,632,632,632,633,633,633,633,634,633,633,633,632,632,632,632,632,
+632,632,632,632,633,633,633,632,632,633,633,635,633,633,633,633,633,632,632,633,633,633,636,633,633,633,633,632,632,632,632,632,
+632,632,632,633,633,632,632,632,632,633,633,635,633,633,632,632,633,633,633,633,633,633,633,632,632,633,633,633,632,632,632,632,
+632,632,633,633,632,632,632,632,632,633,633,635,633,633,632,632,633,633,633,633,633,633,633,632,632,633,633,633,633,633,632,632,
+632,632,633,633,632,632,633,633,633,633,633,635,633,633,633,633,633,633,633,633,632,632,632,632,633,633,633,633,633,633,632,632,
+632,633,633,633,632,632,633,633,633,633,633,635,633,633,633,632,632,632,632,632,632,633,633,633,633,633,633,633,633,633,632,632,
+632,633,633,633,632,632,633,633,633,633,633,638,633,633,633,633,633,632,632,632,633,633,633,633,633,632,632,632,633,633,632,632,
+632,633,633,633,633,633,632,632,633,633,633,633,633,633,633,633,633,633,633,633,633,633,632,632,633,632,632,632,633,633,632,632,
+632,632,633,633,633,633,633,632,632,632,632,632,632,632,632,632,632,632,632,632,632,633,633,632,632,633,633,632,632,633,632,632,
+632,632,632,633,633,633,633,633,632,632,632,632,632,632,633,633,633,632,632,632,632,632,632,633,633,633,633,633,632,633,632,632,
+632,632,632,632,633,633,633,633,633,632,632,632,633,633,633,633,633,633,633,632,632,632,633,633,633,632,632,633,633,633,632,632,
+632,632,632,632,633,633,633,633,633,633,633,633,633,633,633,632,632,632,633,633,633,633,633,632,632,632,632,633,633,633,632,632,
+632,632,632,632,632,633,633,632,632,633,633,633,633,633,633,633,633,633,633,634,634,633,633,632,632,632,632,632,633,633,632,632,
+632,632,632,632,632,632,633,632,632,633,633,633,632,632,632,632,633,633,633,633,633,633,632,632,632,632,632,632,633,633,632,632,
+632,632,632,632,632,632,633,633,632,633,633,633,633,632,632,633,633,633,633,633,633,633,633,633,633,633,633,633,633,632,632,632,
+632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632,632
 </data>
  </layer>
  <layer id="3" name="obstacles" width="32" height="17">
@@ -29,8 +29,8 @@
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,406,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,406,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,637,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,637,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -45,11 +45,11 @@
 </data>
  </layer>
  <objectgroup id="2" name="objects">
-  <object id="1" name="warp" x="112" y="240" width="16" height="16"><properties><property name="to_map" value="saltreach"/><property name="to_x" type="int" value="3"/><property name="to_y" type="int" value="4"/><property name="facing" value="down"/></properties></object>
+  <object id="1" name="warp" x="112" y="240" width="16" height="16"><properties><property name="to_map" value="saltreach"/><property name="to_x" type="int" value="3"/><property name="to_y" type="int" value="14"/><property name="facing" value="down"/></properties></object>
   <object id="2" name="trainer" x="128" y="96" width="16" height="16"><properties><property name="display" value="Miner Holt"/><property name="sprite" value="npc-miner"/><property name="facing" value="right"/><property name="sight" type="int" value="3"/><property name="party" value="boldore:44|excadrill:44"/><property name="flag" value="beat_holt"/><property name="prize" type="int" value="2640"/><property name="before" value="Holt: Choir's been carrying lanterns through here for weeks. You one of 'em?"/><property name="after" value="Holt: Not Choir, then. Mind the deep tunnel; it floods at high tide."/></properties></object>
   <object id="3" name="trainer" x="256" y="128" width="16" height="16"><properties><property name="display" value="Miner Greet"/><property name="sprite" value="npc-miner2"/><property name="facing" value="left"/><property name="sight" type="int" value="4"/><property name="party" value="onix:44|golem:44|boldore:44"/><property name="flag" value="beat_greet"/><property name="prize" type="int" value="2640"/><property name="before" value="Greet: Foreman sent you? Prove it!"/><property name="after" value="Greet: The ladder down's past the rails."/></properties></object>
-  <object id="4" name="trainer" x="224" y="176" width="16" height="16"><properties><property name="display" value="Acolyte Wick"/><property name="sprite" value="npc-choir2"/><property name="facing" value="right"/><property name="sight" type="int" value="4"/><property name="party" value="lampent:44|duskull:43|dusclops:44"/><property name="flag" value="beat_wick"/><property name="prize" type="int" value="2640"/><property name="before" value="Wick: Lanterns for the Sound. Brother Lute's orders. You'll go no further!"/><property name="after" value="Wick: Brother Lute is down the ladder. He won't be as gentle."/></properties></object>
-  <object id="5" name="trainer" x="304" y="224" width="16" height="16"><properties><property name="display" value="Acolyte Mere"/><property name="sprite" value="npc-choir"/><property name="facing" value="up"/><property name="sight" type="int" value="4"/><property name="party" value="banette:44|misdreavus:44"/><property name="flag" value="beat_mere"/><property name="prize" type="int" value="2640"/><property name="before" value="Mere: Can you hear it yet? Down here it's very loud."/><property name="after" value="Mere: Lute will stop you. He has to."/></properties></object>
+  <object id="4" name="trainer" x="224" y="176" width="16" height="16"><properties><property name="display" value="Acolyte Wick"/><property name="sprite" value="npc-choir2"/><property name="facing" value="right"/><property name="sight" type="int" value="4"/><property name="party" value="lampent:44|duskull:43|dusclops:44"/><property name="flag" value="beat_wick"/><property name="prize" type="int" value="2640"/><property name="before" value="Wick: Lanterns for the Sound. Brother Lute's orders. You'll go no further!"/><property name="after" value="Wick: Brother Lute is down the ladder. He won't be as gentle."/><property name="music" value="battle_choir"/></properties></object>
+  <object id="5" name="trainer" x="304" y="224" width="16" height="16"><properties><property name="display" value="Acolyte Mere"/><property name="sprite" value="npc-choir"/><property name="facing" value="up"/><property name="sight" type="int" value="4"/><property name="party" value="banette:44|misdreavus:44"/><property name="flag" value="beat_mere"/><property name="prize" type="int" value="2640"/><property name="before" value="Mere: Can you hear it yet? Down here it's very loud."/><property name="after" value="Mere: Lute will stop you. He has to."/><property name="music" value="battle_choir"/></properties></object>
   <object id="6" name="warp" x="352" y="32" width="16" height="16"><properties><property name="to_map" value="salt_mine_deep"/><property name="to_x" type="int" value="6"/><property name="to_y" type="int" value="2"/><property name="facing" value="down"/></properties></object>
   <object id="7" name="sign" x="352" y="16" width="16" height="16"><properties><property name="script" value="mine_item_1"/></properties></object>
   <object id="8" name="spawn" x="96" y="240" width="16" height="16"><properties></properties></object>

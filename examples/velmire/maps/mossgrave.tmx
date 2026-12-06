@@ -1,60 +1,74 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" orientation="orthogonal" renderorder="right-down" width="28" height="17" tilewidth="16" tileheight="16" infinite="0" nextobjectid="12">
- <properties><property name="music" value="town"/><property name="heal_point" value='{"map": "mossgrave_clinic", "tile": [5, 6]}'/><property name="battle_bg" value="forest"/><property name="fly_name" value="Mossgrave"/><property name="connect_south" value="peatwater_causeway"/><property name="offset_south" type="int" value="2"/><property name="connect_north" value="glowcap_wood"/><property name="offset_north" type="int" value="0"/><property name="border" type="int" value="5"/></properties>
+<map version="1.10" orientation="orthogonal" renderorder="right-down" width="30" height="24" tilewidth="16" tileheight="16" infinite="0" nextobjectid="12">
+ <properties><property name="music" value="mossgrave"/><property name="heal_point" value='{"map": "mossgrave_clinic", "tile": [5, 6]}'/><property name="battle_bg" value="forest"/><property name="fly_name" value="Mossgrave"/><property name="connect_south" value="peatwater_causeway"/><property name="offset_south" type="int" value="2"/><property name="connect_north" value="glowcap_wood"/><property name="offset_north" type="int" value="-1"/><property name="border" type="int" value="5"/></properties>
  <tileset firstgid="1" source="../tiles.tsx"/>
- <layer id="1" name="ground" width="28" height="17">
+ <layer id="1" name="ground" width="30" height="24">
   <data encoding="csv">
-5,5,5,5,5,5,251,5,5,5,5,5,5,253,253,5,5,5,5,5,5,5,5,5,5,5,5,5,
-5,5,5,5,5,5,254,5,5,5,5,5,5,255,256,257,5,5,5,5,5,5,5,5,5,5,5,5,
-5,5,257,260,261,261,261,261,262,253,253,263,253,264,265,253,253,253,253,253,253,257,5,5,5,5,5,5,
-5,5,253,266,267,267,267,267,268,253,253,253,253,264,265,253,253,269,253,253,253,253,272,273,273,274,5,5,
-5,5,253,275,276,277,276,277,278,253,253,253,253,279,280,253,253,253,253,253,253,253,281,282,282,283,5,5,
-5,5,253,275,276,277,284,277,278,253,253,253,253,253,285,253,253,253,253,253,253,253,286,287,288,289,5,5,
-5,5,253,263,253,253,290,253,253,253,253,253,253,253,291,256,253,253,253,253,253,253,286,292,288,289,5,5,
-5,5,253,253,253,253,293,294,294,294,294,294,294,294,295,296,294,294,294,294,294,294,294,297,253,253,5,5,
-5,5,257,253,253,253,253,253,253,253,253,253,263,253,264,265,253,253,253,253,253,263,253,253,253,257,5,5,
-5,5,253,253,298,299,299,300,253,253,301,253,253,253,264,265,253,253,253,302,303,303,304,253,253,253,5,5,
-5,5,253,253,305,306,306,307,253,253,253,253,253,253,264,265,253,253,253,308,309,309,310,253,253,253,5,5,
-5,5,253,253,311,312,313,314,253,253,253,263,253,253,264,265,253,253,253,315,316,317,318,253,263,253,5,5,
-5,5,253,253,253,290,253,253,253,253,253,253,253,253,264,265,253,253,253,253,253,290,253,253,253,253,5,5,
-5,5,253,253,253,293,294,294,294,294,294,294,294,294,295,296,294,294,294,294,294,319,253,253,253,253,5,5,
-5,5,257,253,253,253,253,253,253,253,253,253,253,253,264,265,253,253,253,253,257,253,253,253,253,253,5,5,
-5,5,5,257,253,253,253,263,253,253,253,253,253,253,320,321,253,253,253,253,253,253,263,253,253,257,5,5,
-5,5,5,5,5,5,5,5,5,5,5,5,5,255,322,5,5,5,5,5,5,5,5,5,5,5,5,5
+357,357,357,357,357,357,357,357,357,357,357,357,357,357,358,359,357,357,357,357,357,357,357,357,357,357,357,357,357,357,
+357,357,357,357,357,357,360,357,357,357,357,357,357,357,362,362,357,357,357,357,357,357,357,357,357,357,357,357,357,357,
+357,357,363,364,364,362,367,362,362,362,362,362,362,362,362,364,362,362,362,362,362,362,363,364,364,363,357,357,357,357,
+357,357,363,368,369,369,369,369,370,362,362,362,362,362,371,372,362,362,362,362,362,373,362,362,364,362,362,362,357,357,
+357,357,362,374,375,375,375,375,376,362,362,377,362,362,380,381,362,362,362,362,362,382,383,383,384,362,364,362,357,357,
+357,357,362,385,386,387,386,387,388,362,362,362,362,362,380,381,362,362,362,362,362,389,390,390,391,362,362,362,357,357,
+357,357,362,385,386,387,392,387,388,362,362,362,362,362,380,381,362,362,362,362,362,393,394,395,396,362,362,362,357,357,
+357,357,373,362,362,362,397,398,398,398,398,398,398,398,399,400,398,398,398,398,398,398,398,401,362,373,362,362,357,357,
+357,402,403,403,403,403,403,403,403,403,403,403,403,403,404,405,403,403,403,403,403,403,403,403,403,403,403,403,406,357,
+357,407,408,409,408,408,408,408,408,408,408,408,408,408,412,413,408,408,408,408,408,408,408,408,408,409,408,408,414,357,
+357,407,415,416,417,417,417,418,415,415,419,415,415,415,412,413,415,415,415,415,420,421,421,422,415,415,423,415,414,357,
+357,407,415,424,425,425,425,426,415,415,427,415,415,415,412,413,415,415,415,415,428,429,429,430,415,415,415,415,414,357,
+357,407,415,431,432,433,432,434,415,415,415,415,415,415,412,413,415,415,415,415,435,436,437,438,415,409,415,415,414,357,
+357,407,415,415,415,439,415,415,440,415,415,415,415,415,412,413,415,415,415,415,415,415,439,415,415,415,415,415,414,357,
+441,442,423,415,415,443,444,444,444,444,444,444,444,444,445,446,444,444,444,444,444,444,447,415,415,423,415,415,448,441,
+449,450,451,451,451,451,451,451,451,451,451,451,451,451,452,453,451,451,451,451,451,451,451,451,451,451,451,451,454,449,
+455,455,456,457,456,456,456,456,456,456,456,456,456,456,460,461,456,456,456,456,456,456,457,456,456,456,456,456,455,455,
+455,455,462,462,463,462,457,462,462,462,462,462,462,462,460,461,462,462,462,462,462,462,462,462,462,462,462,462,455,455,
+455,455,462,457,462,462,462,462,462,462,462,462,462,462,460,461,462,462,462,462,462,462,462,462,462,462,457,462,455,455,
+455,455,462,462,464,462,462,462,462,462,462,462,462,462,460,461,462,462,462,462,462,462,462,462,462,464,462,462,455,455,
+455,455,457,467,462,462,468,462,462,462,462,462,462,462,460,461,462,462,462,462,462,462,462,468,462,462,467,457,455,455,
+455,455,455,467,457,462,462,462,462,462,462,462,462,462,460,461,462,462,462,462,462,462,462,462,457,467,455,455,455,455,
+455,455,455,455,455,467,462,462,462,462,462,462,462,462,460,461,462,462,462,462,462,462,462,467,455,455,455,455,455,455,
+455,455,455,455,455,455,455,455,455,455,455,455,455,455,460,461,455,455,455,455,455,455,455,455,455,455,455,455,455,455
 </data>
  </layer>
- <layer id="3" name="obstacles" width="28" height="17">
+ <layer id="3" name="obstacles" width="30" height="24">
   <data encoding="csv">
-0,0,0,0,0,0,0,0,0,0,0,0,0,252,252,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,361,361,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 </data>
  </layer>
  <objectgroup id="2" name="objects">
-  <object id="1" name="warp" x="96" y="80" width="16" height="16"><properties><property name="to_map" value="mossgrave_chapel"/><property name="to_x" type="int" value="6"/><property name="to_y" type="int" value="7"/><property name="facing" value="up"/></properties></object>
+  <object id="1" name="warp" x="96" y="96" width="16" height="16"><properties><property name="to_map" value="mossgrave_chapel"/><property name="to_x" type="int" value="6"/><property name="to_y" type="int" value="7"/><property name="facing" value="up"/></properties></object>
   <object id="2" name="warp" x="368" y="96" width="16" height="16"><properties><property name="to_map" value="thorne_house"/><property name="to_x" type="int" value="4"/><property name="to_y" type="int" value="5"/><property name="facing" value="up"/></properties></object>
-  <object id="3" name="warp" x="80" y="176" width="16" height="16"><properties><property name="to_map" value="mossgrave_clinic"/><property name="to_x" type="int" value="5"/><property name="to_y" type="int" value="6"/><property name="facing" value="up"/></properties></object>
-  <object id="4" name="warp" x="336" y="176" width="16" height="16"><properties><property name="to_map" value="mossgrave_house"/><property name="to_x" type="int" value="6"/><property name="to_y" type="int" value="5"/><property name="facing" value="up"/></properties></object>
-  <object id="5" name="npc" x="128" y="224" width="16" height="16"><properties><property name="display" value="Woodcutter"/><property name="facing" value="down"/><property name="sprite" value="npc-sleeper4"/><property name="dialog" value="Asleep against a glowcap, axe across his knees.|...hush... it's nearly ringing..."/><property name="visible_unless" value="dawn"/></properties></object>
-  <object id="6" name="npc" x="176" y="144" width="16" height="16"><properties><property name="display" value="Bertie"/><property name="sprite" value="npc-boy"/><property name="facing" value="left"/><property name="script" value="headbutt_boy"/></properties></object>
-  <object id="7" name="sign" x="144" y="192" width="16" height="16"><properties><property name="dialog" value="MOSSGRAVE|'Where the wood keeps its own light.'|North: Glowcap Wood. South: Peatwater Causeway."/></properties></object>
-  <object id="8" name="npc" x="192" y="32" width="16" height="16"><properties><property name="display" value="Choir Acolyte"/><property name="sprite" value="npc-choir"/><property name="facing" value="down"/><property name="script" value="mossgrave_gate"/><property name="visible_unless" value="beat_hesper"/></properties></object>
-  <object id="9" name="trainer" x="304" y="96" width="16" height="16"><properties><property name="display" value="Acolyte Rue"/><property name="sprite" value="npc-choir2"/><property name="facing" value="left"/><property name="sight" type="int" value="3"/><property name="party" value="dusclops:41|munna:40"/><property name="prize" type="int" value="2580"/><property name="flag" value="beat_rue"/><property name="before" value="Rue: Shh. Don't you hear it? You will."/><property name="after" value="Rue: The Sister will sing you home."/></properties></object>
-  <object id="10" name="npc" x="352" y="224" width="16" height="16"><properties><property name="display" value="Villager"/><property name="sprite" value="npc-woman"/><property name="facing" value="down"/><property name="script" value="mossgrave_villager_dawn"/><property name="visible_if" value="dawn"/></properties></object>
-  <object id="11" name="spawn" x="80" y="192" width="16" height="16"><properties></properties></object>
+  <object id="3" name="warp" x="80" y="192" width="16" height="16"><properties><property name="to_map" value="mossgrave_clinic"/><property name="to_x" type="int" value="5"/><property name="to_y" type="int" value="6"/><property name="facing" value="up"/></properties></object>
+  <object id="4" name="warp" x="352" y="192" width="16" height="16"><properties><property name="to_map" value="mossgrave_house"/><property name="to_x" type="int" value="6"/><property name="to_y" type="int" value="5"/><property name="facing" value="up"/></properties></object>
+  <object id="5" name="npc" x="112" y="272" width="16" height="16"><properties><property name="display" value="Woodcutter"/><property name="facing" value="down"/><property name="sprite" value="npc-sleeper4"/><property name="dialog" value="Asleep against a glowcap, axe across his knees.|...hush... it's nearly ringing..."/><property name="visible_unless" value="dawn"/></properties></object>
+  <object id="6" name="npc" x="176" y="176" width="16" height="16"><properties><property name="display" value="Bertie"/><property name="facing" value="left"/><property name="sprite" value="npc-boy"/><property name="script" value="headbutt_boy"/></properties></object>
+  <object id="7" name="sign" x="128" y="208" width="16" height="16"><properties><property name="dialog" value="MOSSGRAVE|'Where the wood keeps its own light.'|North: Glowcap Wood. South: Peatwater Causeway."/></properties></object>
+  <object id="8" name="npc" x="224" y="32" width="16" height="16"><properties><property name="display" value="Choir Acolyte"/><property name="facing" value="down"/><property name="sprite" value="npc-choir"/><property name="script" value="mossgrave_gate"/><property name="visible_unless" value="beat_hesper"/></properties></object>
+  <object id="9" name="trainer" x="288" y="96" width="16" height="16"><properties><property name="display" value="Acolyte Rue"/><property name="sprite" value="npc-choir2"/><property name="facing" value="left"/><property name="sight" type="int" value="3"/><property name="party" value="dusclops:41|munna:40"/><property name="prize" type="int" value="2580"/><property name="flag" value="beat_rue"/><property name="before" value="Rue: Shh. Don't you hear it? You will."/><property name="after" value="Rue: The Sister will sing you home."/><property name="music" value="battle_choir"/></properties></object>
+  <object id="10" name="npc" x="368" y="288" width="16" height="16"><properties><property name="display" value="Villager"/><property name="facing" value="down"/><property name="sprite" value="npc-woman"/><property name="script" value="mossgrave_villager_dawn"/><property name="visible_if" value="dawn"/></properties></object>
+  <object id="11" name="spawn" x="80" y="208" width="16" height="16"><properties></properties></object>
  </objectgroup>
 </map>

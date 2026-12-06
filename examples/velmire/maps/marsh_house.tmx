@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <map version="1.10" orientation="orthogonal" renderorder="right-down" width="10" height="7" tilewidth="16" tileheight="16" infinite="0" nextobjectid="6">
- <properties><property name="music" value="town"/><property name="heal_point" value='{"map": "landing_clinic", "tile": [5, 6]}'/><property name="battle_bg" value="indoor"/></properties>
+ <properties><property name="music" value="ferrows_landing"/><property name="heal_point" value='{"map": "landing_clinic", "tile": [5, 6]}'/><property name="battle_bg" value="indoor"/></properties>
  <tileset firstgid="1" source="../tiles.tsx"/>
  <layer id="1" name="ground" width="10" height="7">
   <data encoding="csv">
-157,158,158,158,158,158,158,158,158,157,
-157,171,160,167,161,172,161,161,171,157,
-157,173,161,161,161,161,161,161,173,157,
-157,161,161,161,161,161,161,161,161,157,
-157,161,161,164,161,161,161,161,161,157,
-157,161,161,169,161,161,162,161,161,157,
-157,161,161,161,161,165,161,161,161,157
+201,202,202,202,202,202,202,202,202,201,
+201,215,204,211,205,216,205,205,215,201,
+201,217,205,205,205,205,205,205,217,201,
+201,205,205,205,205,205,205,205,205,201,
+201,205,205,208,205,205,205,205,205,201,
+201,205,205,213,205,205,206,205,205,201,
+201,205,205,205,205,209,205,205,205,201
 </data>
  </layer>
  <objectgroup id="2" name="objects">
-  <object id="1" name="warp" x="80" y="96" width="16" height="16"><properties><property name="to_map" value="ferrows_landing"/><property name="to_x" type="int" value="5"/><property name="to_y" type="int" value="17"/><property name="facing" value="down"/></properties></object>
+  <object id="1" name="warp" x="80" y="96" width="16" height="16"><properties><property name="to_map" value="ferrows_landing"/><property name="to_x" type="int" value="4"/><property name="to_y" type="int" value="22"/><property name="facing" value="down"/></properties></object>
   <object id="2" name="npc" x="16" y="48" width="16" height="16"><properties><property name="display" value="Pip"/><property name="sprite" value="npc-pip"/><property name="facing" value="down"/><property name="script" value="pip_asleep"/><property name="visible_unless" value="dawn"/></properties></object>
   <object id="3" name="npc" x="96" y="48" width="16" height="16"><properties><property name="display" value="Mother Marsh"/><property name="sprite" value="npc-sleeper3"/><property name="facing" value="down"/><property name="dialog" value="Tamsin's mother, asleep in the chair by the cold stove.|...Tam? ...Tam, the bell's ringing for supper..."/><property name="visible_unless" value="dawn"/></properties></object>
   <object id="4" name="npc" x="96" y="64" width="16" height="16"><properties><property name="display" value="Mother Marsh"/><property name="sprite" value="npc-woman"/><property name="facing" value="down"/><property name="script" value="marsh_mother_dawn"/><property name="visible_if" value="dawn"/></properties></object>

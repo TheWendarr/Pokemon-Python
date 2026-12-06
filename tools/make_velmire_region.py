@@ -132,7 +132,7 @@ def marguerite(R):
         "~~~~~~~~~~~~~~~~~~",
         "~~~~~~~~~~~~~~~~~~",
     ], ground="deck", water="sea", props=props(
-        music="title", weather="rain", battle_bg="water",
+        music="marguerite", weather="rain", battle_bg="water",
         border=0), markers={
         "a": {"spawn": {}},
         "b": npc("Capt. Brask", "npc-brask", "brask_deck"),
@@ -149,35 +149,41 @@ def marguerite(R):
 # ── 1. Ferrow's Landing ──────────────────────────────────────────────
 
 def ferrows_landing(R):
+    # A harbour town climbing from the quay in three walled terraces;
+    # the gate to the Causeway is at the top. Headland cliffs both sides.
     R.add(Map("ferrows_landing", [
         "TTTTTTTTTTTTTTX::XTTTTTTTTTTTTTT",
         "TTTTTTTTTTTTTTX::XTTTTTTTTTTTTTT",
-        "TT%%%%%.......L11L......%%%%TTTT",
-        "TT%%%%%......k.::.......%%%%.TTT",
-        "TT%%b%%..n.....::.......%%c%.TTT",
-        "TT..:..........::.........:..TTT",
-        "TT..::::::::::::::::::::::::.TTT",
-        "TT............::..............TT",
-        "TT....%%%%....::....%%%%......TT",
-        "TT.*..%%%%....::....%%%%..*...TT",
-        "TT....%d%%...p::....%e%%......TT",
-        "TT.....:......::.....:........TT",
-        "TT.....::::::::::::::::.......TT",
-        "TT*...........::..........*...TT",
-        "TT..%%%%......::......%%%%....TT",
-        "TT..%%%%......::......%%%%....TT",
-        "TT..%f%%..q...::......%%g%....TT",
-        "TT...:........::........:.....TT",
+        "TT@%%%%%.....L.11.L....%%%%%.@TT",
+        "TT.%%%%%..n...k::......%%%%%*.TT",
+        "TT.%%b%%.......::......%%c%%..TT",
+        "TT*..:.........z:........:...*TT",
         "TT...:::::::::::::::::::::....TT",
-        "TTJJ.......C.U.::....%%%..s...TT",
-        "TT.L...........::....%%%..L...TT",
-        "TT....t........::....%h%......TT",
-        "TT::::::::::::::::::::::::::::TT",
-        "~~~~~~~~~~~~~~~==~~~~~~~~~~~~~~~",
-        "~~~~~~~~~~~~~~~=i~~~~~~~~~~~~~~~",
-        "~~~~~~~~~~~~~~~==P~~~~~~~~~~~~~~",
-    ], ground="grass", path="cobble", water="sea", tree="conifer",
-        props=props(music="town", weather="rain", fly_name="Ferrow's Landing"),
+        "TT..L....w....::..........L...TT",
+        "TT.....*......::.......*......TT",
+        "TT............//..............TT",
+        "TT...........p.::.............TT",
+        "TT..%%%%%......::....%%%%%....TT",
+        "TT..%%%%%......::....%%%%%....TT",
+        "TT..%%d%%......::....%%e%%....TT",
+        "TT....:........::......:......TT",
+        "TT..L.::::::::::::::::::.L....TT",
+        "TT.........q...::...........*.TT",
+        "TT.............//..........[..TT",
+        "TT.............::..........:..TT",
+        "TT.%%%%..%%%%..::....%%%%..:..TT",
+        "TT.%%%%..%%%%..::....%%%%..:..TT",
+        "TT.%f%%..%%g%..::....%h%%..:..TT",
+        "TTJ.:.C.U..:.v.::.s...:....:L.TT",
+        "TT.:::t::::::y::::::::::::::..TT",
+        "TT.............[[.............TT",
+        "~~Q~~~~~~~~~~~~=i~~~~~~~~~~Q~~~~",
+        "~~~~~~~~~~~~~~~==P~~~~~~~Q~~~~~~",
+    ], heights=["44" + "d" * 28 + "44"] * 10 + ["44" + "c" * 28 + "44"] * 8
+        + ["44" + "b" * 28 + "44"] * 7 + ["0" * 32] * 2,
+        ground="grass", path="cobble", water="sea", tree="conifer",
+        props=props(music="ferrows_landing", weather="rain",
+                    fly_name="Ferrow's Landing"),
         markers={
         "1": trig("gate_check", unless="checked_in"),
         "k": npc("Officer Brin", "npc-officer", "officer_brin", facing="down"),
@@ -193,23 +199,24 @@ def ferrows_landing(R):
                      " still on his shoulder.|...the bell... ...the bell..."),
         "f": door("thatch", "marsh_house"),
         "g": door("cottage", "landing_cottage"),
-        "q": both(sleeper("Fishwife", "npc-sleeper3",
-                          "Zzz... Tide's in... ...hear it ringing?"),
-                  {}),
+        "q": sleeper("Fishwife", "npc-sleeper3",
+                     "Zzz... Tide's in... ...hear it ringing?"),
         "h": door("thatch", "eel_shack"),
         "s": npc("Dockhand", "npc-man", "landing_dockhand", facing="left"),
-        "t": npc("Lamplighter", "npc-oldman", "landing_lamplighter"),
+        "t": dict(tile="@path", **npc("Lamplighter", "npc-oldman",
+                                      "landing_lamplighter")),
         "i": both({"tile": "board_v"}, trig("arrive_landing", "autorun",
                                              unless="arrived")),
+        # where scripts put the player: the gate bounce and the dawn quay
+        "z": {"tile": "@path"},
+        "y": {"tile": "@path"},
+        "v": npc("Pip", "npc-pip-awake", "pip_dawn", facing="down",
+                 visible_if="dawn"),
+        "w": npc("Officer Hale", "npc-hale", "hale_postgame", facing="down",
+                 visible_if="dawn"),
     }, objects=[
-        ("trigger", 0, 25, {"script": "epilogue", "when": "autorun",
+        ("trigger", 0, 26, {"script": "epilogue", "when": "autorun",
                             "unless_flag": "epilogue_done"}),
-        ("npc", 16, 22, {"display": "Pip", "sprite": "npc-pip-awake",
-                         "facing": "up", "script": "pip_dawn",
-                         "visible_if": "dawn"}),
-        ("npc", 9, 7, {"display": "Officer Hale", "sprite": "npc-hale",
-                       "facing": "down", "script": "hale_postgame",
-                       "visible_if": "dawn"}),
     ]))
 
 
@@ -225,7 +232,7 @@ def landing_rooms(R):
         "#......T...#",
         "#....n.....#",
         "#....m.....#",
-    ], room=True, ground="wood", props=props(music="town", battle_bg="indoor"),
+    ], room=True, ground="wood", props=props(music="market", battle_bg="indoor"),
         markers={
         "m": {"tile": "mat", "to": ("ferrows_landing", "e")},
         "k": npc("Clerk Hollis", "npc-clerk", "shop_landing"),
@@ -243,7 +250,7 @@ def landing_rooms(R):
         "#............#",
         "#......m.....#",
     ], room=True, ground="wood", wall="wall_stone",
-        props=props(music="town", battle_bg="indoor"), markers={
+        props=props(music="bureau", battle_bg="indoor"), markers={
         "m": {"tile": "mat", "to": ("ferrows_landing", "b")},
         "h": npc("Capt. Hale", "npc-hale", "hale_post", visible_unless="left_landing"),
         "c": npc("Clerk Sallow", "npc-officer2", "bureau_clerk", facing="right"),
@@ -256,7 +263,7 @@ def landing_rooms(R):
         "#..T.....#",
         "#..H..P..#",
         "#....m...#",
-    ], room=True, ground="wood", props=props(music="town", battle_bg="indoor"),
+    ], room=True, ground="wood", props=props(music="ferrows_landing", battle_bg="indoor"),
         markers={
         "m": {"tile": "mat", "to": ("ferrows_landing", "f")},
     }, objects=[
@@ -279,7 +286,7 @@ def landing_rooms(R):
         "#.HTH....#",
         "#......P.#",
         "#...m....#",
-    ], room=True, ground="wood", props=props(music="town", battle_bg="indoor"),
+    ], room=True, ground="wood", props=props(music="ferrows_landing", battle_bg="indoor"),
         markers={
         "m": {"tile": "mat", "to": ("ferrows_landing", "g")},
     }, objects=[
@@ -302,7 +309,7 @@ def landing_rooms(R):
         "#........#",
         "#.....R..#",
         "#.m......#",
-    ], room=True, ground="wood", props=props(music="town", battle_bg="indoor"),
+    ], room=True, ground="wood", props=props(music="ferrows_landing", battle_bg="indoor"),
         markers={
         "m": {"tile": "mat", "to": ("ferrows_landing", "c")},
     }, objects=[
@@ -316,7 +323,7 @@ def landing_rooms(R):
         "#.T....#",
         "#......#",
         "#..m...#",
-    ], room=True, ground="wood", props=props(music="town", battle_bg="indoor"),
+    ], room=True, ground="wood", props=props(music="ferrows_landing", battle_bg="indoor"),
         markers={"m": {"tile": "mat", "to": ("ferrows_landing", "h")}},
         objects=[("npc", 4, 2, {"display": "Old Eel", "sprite": "npc-eel",
                                 "facing": "down", "script": "eel"})]))
@@ -333,7 +340,7 @@ def clinic(R, name, town, mk, nurse, heal, script):
         "#.T....T.#",
         "#....m...#",
     ], room=True, ground="tile", wall="wall_clinic",
-        props=props(music="town", heal=heal, battle_bg="indoor"), markers={
+        props=props(music="clinic", heal=heal, battle_bg="indoor"), markers={
         "m": {"tile": "mat", "to": (town, mk)},
     }, objects=[("npc", 5, 2, {"display": nurse, "sprite": "npc-nurse",
                                "facing": "down", "script": script}),
@@ -343,51 +350,69 @@ def clinic(R, name, town, mk, nurse, heal, script):
 # ── 2. Peatwater Causeway ────────────────────────────────────────────
 
 def causeway(R):
+    # From the Landing's ridge road, stairs drop to a peat shore and the
+    # boardwalks; banked peat islands rise out of the bog (wooden steps
+    # up their faces), and a stone stair climbs the far bank to Mossgrave.
+    left = [
+        "TT~~~~~~~~~~==", "TT~~~O~~~~~~==", "TT~~~~~~~~~~==",
+        "TT~I..,,..I~==", "TT~..,,,.d.~==", "TT~.,,,,..[-==",
+        "TT~.,,,...I~==", "TT~I..,,...~==", "TT~........~==",
+        "TT~~~~~~~~~~==", "TT~~O~~~~~~~==", "TT~~~~~~~~~~==",
+    ]
+    right = [
+        "~~~~~~~~~~~~TT", "~~~~~O~~~~~~TT", "~~~~~~~~~~~~TT",
+        "~~~~~~~~~O~~TT", "~~~~~~~~~~~~TT", "~~I..,,,..I~TT",
+        "~~..,,,,,..~TT", "~~.,,,...c.~TT", "--[..,,,...~TT",
+        "~~.,,,..I..~TT", "~~I........~TT", "~~.........~TT",
+    ]
+    bog = [a + b for a, b in zip(left, right)]
+    hum = "110" + "1" * 12 + "2" * 7 + "111" + "0" + "11"
+    isl = "110" + "1" * 22 + "0" + "11"
     R.add(Map("peatwater_causeway", [
-        "TTTTTTTTTTT::TTTTTTTTTTTTT",
-        "TTTTTTTT...::...TTTTTTTTTT",
-        "TTTT,,,,...::....,,,,TTTTT",
-        "TT~~~~~~~~~==~~~~~~~~~~~TT",
-        "TT~~~O~~~~~==~~~~O~~~~~~TT",
-        "TT~~~~~~~~~==~~~~~~~~~~~TT",
-        "TT~~I.....d==~~~~~~~~~~~TT",
-        "TT~~..,,,...=~~~~~~I~~~~TT",
-        "TT~~..,,,,...~~~~~..,,~~TT",
-        "TT~~~.,,,..==~~~~~.,,,~~TT",
-        "TT~~~~~~~~~==~~~O~~..,~~TT",
-        "TT~~~~O~~~~==~~~~~~~~~~~TT",
-        "TT~~~~~~~~~==------=~~~~TT",
-        "TT~~~~~~~~~~~~~~~~~=~~~~TT",
-        "TT~~~~~~~~~~~~~~~~~=~~~~TT",
-        "TT~~I.....~~~~~~~~~=~~~~TT",
-        "TT~~.,,,,.~~~~~...c..~~~TT",
-        "TT~~.,,,,..----=..,,..~~TT",
-        "TT~~..f...~~~~~=..,,,..~TT",
-        "TT~~~~~~~~~~~~~=...I..~~TT",
-        "TT~~~O~~~~~~~~~=~~~~~~~~TT",
-        "TT~~~~~~~~~~~~~=~~~~O~~~TT",
-        "TT~~~~~~~~=-----~~~~~~~~TT",
-        "TT~~~~~~~~=~~~~~~~~~~~~~TT",
-        "TT~~...g..=..~~~~~~~~~~~TT",
-        "TT~~.,,,,....,,,...e..~~TT",
-        "TT~~.,,,,.N..,,,,.....~~TT",
-        "TT~~I.,,,....,,,..,,,.~~TT",
-        "TT~~~....=.......,,,..~~TT",
-        "TT~~~~~~~=~~~~~~~~~~~~~~TT",
-        "TT~~O~~~~=~~~~~~~~~O~~~~TT",
-        "TT~~~~~~~=~~~~~~h~~~~~~~TT",
-        "TT~~~~~~~=--------=~~~~~TT",
-        "TT~~~~~~~~~~~~~~~~=~~~~~TT",
-        "TT~~~~O~~~~~~~~~~~=~~~~~TT",
-        "TT~~..,,,......k..=..~~~TT",
-        "TT~~.,,,,..I....,,:...~~TT",
-        "TT~~..,,,..,,,,.,,:...~~TT",
-        "TTTT.......,,,,...:...TTTT",
-        "TTTTTT..........:::..TTTTT",
-        "TTTTTTTTTTTTTTTT::TTTTTTTT",
-    ], ground="peat", path="dirt", water="bog", tall="sedge", tree="conifer",
-        props=props(weather="rain", battle_bg="forest", encounter_chance=8,
-                    fly_name=""),
+        "TTTTTTTTTTTT::TTTTTTTTTTTTTT",
+        "TTTT@.....,,uu,,....@TTTTTTT",
+        "TTT@..,,,,..::..,,,,..@.TTTT",
+        "TT@...,,,...::...,,,...I..TT",
+        "TT..........//............TT",
+        "TT.I..,,,...::...,,,..I...TT",
+        "TT...,,,....::....,,,,....TT",
+        "TT..........[[..........TTTT",
+        *bog,
+        "TT~~~~~~~~~~==~~~~~~~~O~~~TT",
+        "TT~I........[[..........I~TT",
+        "TT~..,,,....::....,,,....~TT",
+        "TT~.,,,,f...::...k,,,,...~TT",
+        "TT~.,,,.....::...*.......~TT",
+        "TT~I.,,,....::..,.g.,....~TT",
+        "TT~.,,,.....::.[......e..~TT",
+        "TT~I..,,....::...........~TT",
+        "TT~..,,,..n.::..,,,,.....~TT",
+        "TT~..,,,....::..,,,,.....~TT",
+        "TT~I........::..........I~TT",
+        "TT~.........[[...........~TT",
+        "TT~~~~~~~~~~==~~~~~~~~~~~~TT",
+        "TT~~~~O~~~~~==------h-~~~~TT",
+        "TT~~~~~~~~~~==~~~~~~~~~O~~TT",
+        "TTI.........[[...........ITT",
+        "TT..,,,.....::......,,,...TT",
+        "TT@@........//..........@@TT",
+        "TT@.,,,.....::.....,,,..@.TT",
+        "TT..,,,..I..::..I..,,,....TT",
+        "TTTT........::........TTTTTT",
+        "TTTTTTTTTTTT::TTTTTTTTTTTTTT",
+    ], heights=["2" * 28] * 5 + ["1" * 28] * 3
+        + ["11" + "0" * 24 + "11"] * 3
+        + ["110" + "1" * 8 + "0" * 15 + "11"] * 2
+        + ["110" + "1" * 8 + "00000" + "1" * 9 + "0" + "11"] * 4
+        + ["110" + "0" * 8 + "00000" + "1" * 9 + "0" + "11"] * 3
+        + ["11" + "0" * 24 + "11"]
+        + [isl] * 3 + [hum] * 4 + [isl] * 4
+        + ["11" + "0" * 24 + "11"] * 3
+        + ["1" * 28] * 2 + ["3" * 28] * 5,
+        ground="peat", path="dirt", water="bog", tall="sedge", tree="conifer",
+        rock="earth", crag="crag_earth",
+        props=props(music="peatwater_causeway", weather="rain",
+                    battle_bg="forest", encounter_chance=8, fly_name=""),
         markers={
         "d": trainer("Bog Guide Fen", "npc-guide",
                      "quagsire:41|toxicroak:42", "beat_fen",
@@ -406,63 +431,71 @@ def causeway(R):
                      "Corwin: Fish don't sleep. Not properly. Wanna see?",
                      "Corwin: Stunfisk on the flats down south, they say."
                      " Never seen one that wasn't asleep till now.",
-                     facing="down", sight=3),
+                     facing="right", sight=3),
         "e": trainer("Bog Guide Oona", "npc-guide2",
                      "lombre:41|ludicolo:43", "beat_oona",
                      "Oona: Another one through the cordon? The bog's not"
                      " a road, it's a mouth!",
                      "Oona: Mossgrave's past the cattails. Mind the"
-                     " singing.", facing="left", sight=4),
+                     " singing.", facing="down", sight=4),
         "g": trainer("Birdwatcher Lark", "npc-lass",
                      "noctowl:41|swellow:41|murkrow:41", "beat_lark",
                      "Lark: Noctowl don't sleep at night, did you know?"
                      " Neither do I now!",
                      "Lark: Saw lanterns over the water last night. Moving"
-                     " north. Humming.", facing="right", sight=3),
+                     " north. Humming.", facing="down", sight=3),
         "h": dict(tile="board_h", **trainer("Officer Dane", "npc-officer2",
                      "primeape:42|electabuzz:42", "beat_dane",
                      "Dane: Halt! Bureau checkpoint. Vital Spirit means"
                      " we don't nod off. It also means we don't back down!",
                      "Dane: Fine, fine. If you see the Choir, report it.",
-                     facing="down", sight=2)),
+                     facing="left", sight=2)),
         "k": sleeper("Officer Moll", "npc-sleeper-officer",
                      "A Bureau officer, asleep at his post. His Pokemon"
                      " is asleep too. Its ability was supposed to be"
                      " Insomnia.|...the bell... it's my turn on the bell..."),
+        "n": sign("PEATWATER CAUSEWAY|North: Mossgrave. South: Ferrow's"
+                  " Landing.|Keep to the boards."),
+        "u": dict(tile="@path", **trig("causeway_lanterns", "step",
+                                       time="night,evening")),
     }))
-    m = R.maps["peatwater_causeway"]
-    m.extra += [("sign", 10, 26, {"dialog": "PEATWATER CAUSEWAY|North:"
-                                  " Mossgrave. South: Ferrow's Landing."
-                                  "|Keep to the boards."}),
-                ("trigger", 11, 1, {"script": "causeway_lanterns",
-                                    "when": "step", "time": "night,evening"}),
-                ("trigger", 12, 1, {"script": "causeway_lanterns",
-                                    "when": "step", "time": "night,evening"})]
 
 
 # ── 3. Mossgrave ─────────────────────────────────────────────────────
 
 def mossgrave(R):
+    # A village on three mossy terraces: the chapel crowns the top one,
+    # walled by old stone; glowcaps light the stairs between them.
     R.add(Map("mossgrave", [
-        "TTTTTTTTTTTTTBBTTTTTTTTTTTTT",
-        "TTTTTTTTTTTTT::GTTTTTTTTTTTT",
-        "TTG%%%%%%..A.::......GTTTTTT",
-        "TT.%%%%%%....::..L....%%%%TT",
-        "TT.%%%%%%....::.......%%%%TT",
-        "TT.%%%c%%.....:.......%%%%TT",
-        "TT.A..:.......::......%b%%TT",
-        "TT....::::::::::::::::::..TT",
-        "TTG.........*.::.....*...GTT",
-        "TT..%%%%..Y...::...%%%%...TT",
-        "TT..%%%%......::...%%%%...TT",
-        "TT..%d%%...A..::...%%e%.A.TT",
-        "TT...:........::.....:....TT",
-        "TT...:::::::::::::::::....TT",
-        "TTG.....s.....::....G.....TT",
-        "TTTG...A......::......A..GTT",
-        "TTTTTTTTTTTTT::TTTTTTTTTTTTT",
-    ], ground="moss", path="dirt", tree="conifer", deco="small_caps",
-        props=props(music="town", heal="mossgrave", battle_bg="forest",
+        "TTTTTTTTTTTTTT::TTTTTTTTTTTTTT",
+        "TTTTTTTTTTTTTTBBTTTTTTTTTTTTTT",
+        "TT@GG.........aG......@GG@TTTT",
+        "TT@%%%%%%.....::.....A..G...TT",
+        "TT.%%%%%%..L..::.....%%%%.G.TT",
+        "TT.%%%%%%.....::.....%%%%...TT",
+        "TT.%%%c%%.....::..r..%%b%...TT",
+        "TT*...::::::::::::::::::.*..TT",
+        "TT............//............TT",
+        "TT.G..........::.........G..TT",
+        "TT.%%%%%..'...::....%%%%..A.TT",
+        "TT.%%%%%..Yk..::....%%%%....TT",
+        "TT.%%d%%......::....%%e%.G..TT",
+        "TT...:..n.....::......:.....TT",
+        "TT*..::::::::::::::::::..*..TT",
+        "TT............//............TT",
+        "TT.G..........::......G.....TT",
+        "TT..A.Gs......::............TT",
+        "TT.G..........::.......v..G.TT",
+        "TT..L.........::.........L..TT",
+        "TTG@..'.......::.......'..@GTT",
+        "TTT@G.........::........G@TTTT",
+        "TTTTT@........::.......@TTTTTT",
+        "TTTTTTTTTTTTTT::TTTTTTTTTTTTTT",
+    ], heights=["44" + "e" * 26 + "44"] * 9 + ["44" + "d" * 26 + "44"] * 7
+        + ["2" * 30] * 8,
+        ground="moss", path="dirt", tree="conifer", deco="small_caps",
+        rock="mossrock", crag="crag_moss",
+        props=props(music="mossgrave", heal="mossgrave", battle_bg="forest",
                     fly_name="Mossgrave"),
         markers={
         "c": door("chapel", "mossgrave_chapel"),
@@ -472,26 +505,24 @@ def mossgrave(R):
         "s": sleeper("Woodcutter", "npc-sleeper4",
                      "Asleep against a glowcap, axe across his knees."
                      "|...hush... it's nearly ringing..."),
-    }, objects=[
-        ("npc", 11, 9, {"display": "Bertie", "sprite": "npc-boy",
-                        "facing": "left", "script": "headbutt_boy"}),
-        ("sign", 9, 12, {"dialog": "MOSSGRAVE|'Where the wood keeps its"
-                         " own light.'|North: Glowcap Wood. South:"
-                         " Peatwater Causeway."}),
-        ("npc", 12, 2, {"display": "Choir Acolyte", "sprite": "npc-choir",
-                        "facing": "down", "script": "mossgrave_gate",
-                        "visible_unless": "beat_hesper"}),
-        ("trainer", 19, 6, {"display": "Acolyte Rue", "sprite": "npc-choir2",
-                            "facing": "left", "sight": 3,
-                            "party": "dusclops:41|munna:40", "prize": 2580,
-                            "flag": "beat_rue",
-                            "before": "Rue: Shh. Don't you hear it? You will.",
-                            "after": "Rue: The Sister will sing you home."}),
-        ("npc", 22, 14, {"display": "Villager", "sprite": "npc-woman",
-                         "facing": "down", "script": "mossgrave_villager_dawn",
-                         "visible_if": "dawn"}),
-    ]))
-    R.maps["mossgrave"].markers["_steeples"] = {(6, 0): "top", (6, 1): "body"}
+        "k": npc("Bertie", "npc-boy", "headbutt_boy", facing="left"),
+        "n": sign("MOSSGRAVE|'Where the wood keeps its own light.'|North:"
+                  " Glowcap Wood. South: Peatwater Causeway."),
+        "a": npc("Choir Acolyte", "npc-choir", "mossgrave_gate",
+                 visible_unless="beat_hesper"),
+        "r": {"trainer": {"display": "Acolyte Rue", "sprite": "npc-choir2",
+                          "facing": "left", "sight": 3,
+                          "party": "dusclops:41|munna:40", "prize": 2580,
+                          "flag": "beat_rue",
+                          "before": "Rue: Shh. Don't you hear it? You will.",
+                          "after": "Rue: The Sister will sing you home.",
+                          "music": "battle_choir"}},
+        "v": npc("Villager", "npc-woman", "mossgrave_villager_dawn",
+                 visible_if="dawn"),
+    }))
+    m = R.maps["mossgrave"]
+    cx, cy = m.at("c")
+    m.markers["_steeples"] = {(cx, cy - 5): "top", (cx, cy - 4): "body"}
 
 
 def mossgrave_rooms(R):
@@ -508,7 +539,7 @@ def mossgrave_rooms(R):
         "#==.==.==.=#",
         "#.....m....#",
     ], room=True, ground="stone", wall="wall_stone",
-        props=props(music="town", heal="mossgrave", battle_bg="indoor"),
+        props=props(music="chapel", heal="mossgrave", battle_bg="indoor"),
         markers={"m": {"tile": "mat", "to": ("mossgrave", "c")}},
         objects=[
         ("npc", 6, 2, {"display": "Sister Hesper", "sprite": "npc-hesper",
@@ -529,7 +560,7 @@ def mossgrave_rooms(R):
         "#.H......#",
         "#......P.#",
         "#...m....#",
-    ], room=True, ground="wood", props=props(music="town", heal="mossgrave",
+    ], room=True, ground="wood", props=props(music="mossgrave", heal="mossgrave",
                                              battle_bg="indoor"),
         markers={"m": {"tile": "mat", "to": ("mossgrave", "b")}},
         objects=[("npc", 6, 2, {"display": "Mags Thorne", "sprite": "npc-mags",
@@ -542,7 +573,7 @@ def mossgrave_rooms(R):
         "#..HTH...#",
         "#......P.#",
         "#.....m..#",
-    ], room=True, ground="wood", props=props(music="town", heal="mossgrave",
+    ], room=True, ground="wood", props=props(music="mossgrave", heal="mossgrave",
                                              battle_bg="indoor"),
         markers={"m": {"tile": "mat", "to": ("mossgrave", "e")}},
         objects=[("npc", 1, 3, {"display": "Mrs. Aster", "sprite": "npc-woman",
@@ -552,52 +583,58 @@ def mossgrave_rooms(R):
 # ── 4. Glowcap Wood ──────────────────────────────────────────────────
 
 def glowcap_wood(R):
+    # The wood climbs: a mossy step up from Mossgrave, then a long ridge
+    # of old stone the Bureau has claimed for its crates. A drop on the
+    # west side is a one-way shortcut back down.
     R.add(Map("glowcap_wood", [
-        "TTTTTTTTTTTTTTTT::TTTTTTTTTTTT",
-        "TTTGG.....,,,,..::....,,GGTTTT",
-        "TTG...GG..,,,,..::.d..,,,,.GTT",
-        "TT..A.GG........::....,,,,..TT",
-        "TT,,..TTTTTTTBTTTTT..,,,,..GTT",
-        "TT,,,..TTTTTT.TTTTT.........TT",
-        "TTG,,,...Y.....YTTTGGG...B..TT",
-        "TTTG..E..,,,,.....TTTT..A...TT",
-        "TTTTT...,,,,,..c...TT...,,,TTT",
-        "TTTTTTB..,,,..TTTT.TT..,,,,TTT",
-        "TT.....A....TTTTT...B..,,,..TT",
-        "TT..GG...,,,,.....TTTTTTT...TT",
-        "TT.,,,,.E.,,,,.Y...TTTTTT...TT",
-        "TT,,,,,...,,..TTT...,,,,....TT",
-        "TTT,,,....b..TTTT.,,,,,...G.TT",
-        "TTTT...TTTTTTTTTT..,,,....TTTT",
-        "TTTTB..TTTTTTTTTTTT...A...TTTT",
-        "TTG.....,,,,.....GGT..E...GTTT",
-        "TT..A...,,,,,..Y...TTTT.....TT",
-        "TT,,,,..,,,..TTTTT..TT..,,,,TT",
-        "TT,,,,....a..TTTTT......,,,,TT",
-        "TTT,,..GG.....TTTT..e...,,,TTT",
-        "TTTTG...GG....TTTTT......GTTTT",
-        "TTTTTTT......TTTTTTTT...TTTTTT",
-        "TTTTTTTT...BTTTTTTTTT...TTTTTT",
-        "TTTTTTTTT..TTTTTTTTTT.f.TTTTTT",
-        "TTTTTTTTT..,,,,..........TTTTT",
-        "TTTTTTTTTG.,,,,.Y..A.....TTTTT",
-        "TTTTTTTTTT...........GTTTTTTTT",
-        "TTTTTTTTTTTTT::TTTTTTTTTTTTTTT",
-    ], ground="moss", path="moss", tall="glowgrass", tree="conifer",
-        deco="small_caps",
-        props=props(heal="mossgrave", battle_bg="forest", encounter_chance=8),
+        "TTTTTTTTTTTTTTT::TTTTTTTTTTTTT",
+        "TTTG@.....,,,,.::...,,,,G@TTTT",
+        "TTG...@...,,,,.::...,,,,..GTTT",
+        "TT..A.@........::........,,,TT",
+        "TT,,..@@@@@@...::...@@@@@@..TT",
+        "TT,,,..Y.......::......Y...ATT",
+        "TTG,,,.....a...::.....GGG...TT",
+        "TTTG..E..,,,,..::.....TTTT..TT",
+        "TT..,,,,,......::.c...TT...,TT",
+        "TT..,,,........::...........TT",
+        "TT,,,@.........//.......@,..TT",
+        "TT,,,...CC.'...::...d....,,.TT",
+        "TT.,,..f.C...'.::...........TT",
+        "TT,,,..........::.....A.....TT",
+        "TTTTB..........::...........TT",
+        "TT,,...........//...........TT",
+        "TT,,,.....Y....::...Y......,TT",
+        "TTG...,,,..b...::...,,,,..GTTT",
+        "TT..A.,,,,.....::...,,,,....TT",
+        "TTE..,,,......e::...........TT",
+        "TT.,,,.........::........G..TT",
+        "TT..VVV........//...........TT",
+        "TT..,,,........::.....,,,,..TT",
+        "TTG.,,,,..Y....::....,,,,.G.TT",
+        "TTTG...........::..........TTT",
+        "TTTT...'.......::...'......TTT",
+        "TTTTT,,,.Y.....::.....,,,TTTTT",
+        "TTTTTG,,.......::.......GTTTTT",
+        "TTTTTTT........::......TTTTTTT",
+        "TTTTTTTTTTTTTTT::TTTTTTTTTTTTT",
+    ], heights=["5" * 30] * 10 + ["55555" + "6" * 20 + "55555"] * 6
+        + ["5" * 30] * 6 + ["4" * 30] * 8,
+        ground="moss", path="moss", tall="glowgrass", tree="conifer",
+        deco="small_caps", rock="mossrock", crag="crag_moss",
+        props=props(music="glowcap_wood", heal="mossgrave", battle_bg="forest",
+                    encounter_chance=8),
         markers={
         "d": trainer("Officer Vey", "npc-officer", "vigoroth:44|delibird:43",
                      "beat_vey",
                      "Vey: These crates are Bureau property. So's this"
                      " road!", "Vey: Just doing what Saltreach tells us.",
-                     facing="left", sight=4),
+                     facing="left", sight=4, music="battle_bureau"),
         "c": trainer("Mycologist Wen", "npc-scholar2",
                      "amoonguss:44|breloom:43|parasect:43", "beat_wen",
                      "Wen: The caps have been glowing brighter since the"
                      " Quiet. Help me test a theory!",
                      "Wen: Spores aren't the cause. I checked. I wish they"
-                     " were; spores I understand.", facing="down", sight=3),
+                     " were; spores I understand.", facing="left", sight=3),
         "b": trainer("Ranger Ashby", "npc-ranger", "leavanny:44|vespiquen:44",
                      "beat_ashby",
                      "Ashby: The Munna in here used to sleep all day. Now"
@@ -609,13 +646,13 @@ def glowcap_wood(R):
                      "Sorrel: The Sister sent word ahead of you. You took"
                      " her hymn. Give it back!",
                      "Sorrel: You can stop us singing. You can't stop the"
-                     " bell.", facing="right", sight=4),
+                     " bell.", facing="right", sight=4, music="battle_choir"),
         "e": trainer("Officer Tamm", "npc-officer2",
                      "electabuzz:44|magmar:44", "beat_tamm",
                      "Tamm: Another Munna-hugger? Saltreach is that way,"
                      " but you'll go through me!",
-                     "Tamm: Director Kade'll sort you out.", facing="down",
-                     sight=4),
+                     "Tamm: Director Kade'll sort you out.", facing="right",
+                     sight=2, music="battle_bureau"),
         "f": npc("Crated Munna", "npc-crate", "munna_crate"),
     }))
 
@@ -623,33 +660,44 @@ def glowcap_wood(R):
 # ── 5. Saltreach ─────────────────────────────────────────────────────
 
 def saltreach(R):
+    # Saltreach is cut into the white cliffs: the Bureau's headquarters
+    # glowers from a high walled terrace, the salt pans (and the pens)
+    # sit in the basin below, and the only road north squeezes between
+    # two crags where the Bureau keeps its barricade.
     R.add(Map("saltreach", [
-        "^^^^^^^^^^^^^XX::XX^^^^^^^^^^^^^",
-        "^^^^^^^^^^^^^..::..^^^^^^^^^^^^^",
-        "^^^S.......X...::...X......S^^^^",
-        "^^x^n..%%%%%%..::...........L.^^",
-        "^^R....%%%%%%..::..%%%%%....S.^^",
-        "^^.L...%%%%%%..::..%%%%%......^^",
-        "^^.....%%%b%%..::..%%c%%..S...^^",
-        "^^........:....::....:........^^",
-        "^^.::::::::::::::::::::::::::.^^",
-        "^^.:........q*.::.*...........^^",
-        "^^.:..FFFFFFFF.::..%%%%..%%%%.^^",
-        "^^.:..F......F.::..%%%%..%%%%.^^",
-        "^^.:..F.....yF.::..%d%%..%%e%.^^",
-        "^^.:..F......F.::....:.....:..^^",
-        "^^.:..FFFF:FFF.::....:::::::..^^",
-        "^^.:......:....::...........S.^^",
-        "^^.::::::::::::::::::::::::...^^",
-        "^^S.....%%%%...::.....L.......^^",
-        "^^......%%%%...::.......CCU...^^",
-        "^^......%%g%...::...........S.^^",
-        "^^...L....:....::......S......^^",
-        "^^^..S....::::::::.........^^^^^",
-        "^^^^^^^^^^^^^^::^^^^^^^^^^^^^^^^",
-    ], ground="salt", path="cobble", tree="cliff_salt", cliff="cliff_salt",
-        deco="flowers_w",
-        props=props(music="town", heal="saltreach", weather="sun",
+        "$$$$$$$$$$$$$$$X::X$$$$$$$$$$$$$$$",
+        "$$$$$$$$$$$$$$$X::X$$$$$$$$$$$$$$$",
+        "$$$$$$$$$$$$$$$$oq$$$$$$$$$$$$$$$$",
+        "$$" "S.........L" "." ".." "::" "..S......L...." "$$",
+        "$$" ".." "%%%%%%%" ".." "." ".." "::" "..." "%%%%%" "......" "$$",
+        "$$" "L." "%%%%%%%" ".." "." ".." "::" "..." "%%%%%" "...S.." "$$",
+        "$$" ".." "%%%%%%%" ".." "/" ".." "::" "..." "%%c%%" "......" "$$",
+        "$$" ".." "%%%b%%%" ".." "." ".." "::" ".....:........" "$$",
+        "$$" ".....:....." "." ".." "//" "......" "..w....." "$$",
+        "$$" "...m......." "." "..::......" "........" "$$",
+        "$$" "..........." "." "..::......" "/.%%%%%." "$$",
+        "$$" "..........." "." "..::FFFFFF" "..%%%%%." "$$",
+        "$$" "$x$........." "..::F...yF" "..%%d%%." "$$",
+        "$$" "SRS..n......" "..::F.h..F" "....:..." "$$",
+        "$$" "..%%%%...S.." "..::F....F" "....:.k." "$$",
+        "$$" "..%%%%......" "..::F....F" "..%%%%%." "$$",
+        "$$" "..%g%%..CCU." "..::FFaFFF" "..%%%%%." "$$",
+        "$$" "...:....L..." "..::...j.." "..%%e%%." "$$",
+        "$$" "...:::::::::" "::::::::::" "/...:..." "$$",
+        "$$" "S....S...L.." "..::......" "....:.u." "$$",
+        "$$" "S.....L......." "//" "......" "........" "$$",
+        "$$" "...S.........." "::" ".z...." "...S...." "$$",
+        "$$$$$" "..........." "::" "........." "$$$$$$$",
+        "$$$$$$$" "........." "::" "......." "$$$$$$$$$",
+        "$$$$$$$$$$" "......" "::" "...." "$$$$$$$$$$$$",
+        "$$$$$$$$$$$$$$$$::$$$$$$$$$$$$$$$$",
+    ], heights=["6" * 14 + "5" * 20] * 3
+        + ["66" + "g" * 12 + "5" * 10 + "f" * 8 + "55"] * 6
+        + ["66" + "g" * 12 + "4" * 10 + "f" * 8 + "55"] * 3
+        + ["4" * 24 + "f" * 8 + "55"] * 8 + ["5" * 34] * 6,
+        ground="salt", path="cobble", tree="crag_salt", deco="flowers_w",
+        rock="salt", crag="crag_salt",
+        props=props(music="saltreach", heal="saltreach", weather="sun",
                     battle_bg="sand", fly_name="Saltreach"),
         markers={
         "b": door("bureau", "bureau_hq"),
@@ -657,56 +705,50 @@ def saltreach(R):
         "d": door("clinic", "saltreach_clinic"),
         "e": door("market", "saltreach_market"),
         "g": door("salt", "saltreach_house"),
-        # rubble blocks the mine mouth until Rock Smash
+        # rubble blocks the mine mouth (at the cliff's foot) until Rock Smash
         "x": {"tile": "cave_mouth", "to": ("salt_mine", "m"),
-              "land": (1, 1, "down")},
+              "land": (0, 2, "down")},
         "n": sign("OLD SALT MINE - Velmire Salt Co.|DANGER: collapsed"
                   " workings. Entry by order of the Foreman only."),
-        "q": sign("SALTREACH|Cordon Bureau Headquarters.|South: Glowcap"
+        "w": sign("SALTREACH|Cordon Bureau Headquarters.|South: Glowcap"
                   " Wood. North: Brinewhite Flats (CLOSED)."),
         "y": npc("Penned Munna", "npc-munna", "pen_munna", facing="right"),
-    }, objects=[
         # the twins guard the pen gate; Hale waits inside
-        ("npc", 10, 14, {"display": "Officer Ada", "sprite": "npc-officer2",
-                        "facing": "down", "script": "twins",
-                        "visible_unless": "beat_twins"}),
-        ("npc", 11, 15, {"display": "Officer Ebb", "sprite": "npc-officer",
-                         "facing": "down", "script": "twins",
-                         "visible_unless": "beat_twins"}),
-        ("npc", 9, 11, {"display": "Capt. Hale", "sprite": "npc-hale",
-                        "facing": "down", "script": "hale_pens",
-                        "visible_unless": "beat_hale"}),
+        "a": npc("Officer Ada", "npc-officer2", "twins",
+                 visible_unless="beat_twins"),
+        "j": npc("Officer Ebb", "npc-officer", "twins",
+                 visible_unless="beat_twins"),
+        "h": npc("Capt. Hale", "npc-hale", "hale_pens",
+                 visible_unless="beat_hale"),
         # the barricade onto Brinewhite Flats
-        ("npc", 15, 2, {"display": "Officer Crane", "sprite": "npc-officer",
-                        "facing": "down", "script": "flats_guard",
-                        "visible_unless": "flats_open"}),
-        ("npc", 16, 2, {"display": "Officer Rook", "sprite": "npc-officer2",
-                        "facing": "down", "script": "flats_guard",
-                        "visible_unless": "flats_open"}),
+        "o": npc("Officer Crane", "npc-officer", "flats_guard",
+                 visible_unless="flats_open"),
+        "q": npc("Officer Rook", "npc-officer2", "flats_guard",
+                 visible_unless="flats_open"),
         # the traveller who spars with you here (hero B)
-        ("npc", 17, 9, {"display": "Tamsin", "sprite": "hero-tamsin",
-                        "facing": "left", "script": "spar_saltreach",
-                        "visible_if": "hero_wren"}),
-        ("npc", 17, 9, {"display": "Ansel", "sprite": "hero-ansel",
-                        "facing": "left", "script": "spar_saltreach",
-                        "visible_if": "hero_tamsin"}),
-        ("npc", 17, 9, {"display": "Wren", "sprite": "hero-wren",
-                        "facing": "left", "script": "spar_saltreach",
-                        "visible_if": "hero_ansel"}),
-        ("trainer", 25, 13, {"display": "Saltworker Gus", "sprite": "npc-miner",
-                             "facing": "left", "sight": 3,
-                             "party": "sandslash:43|hippopotas:43",
-                             "prize": 2700, "flag": "beat_gus",
-                             "before": "Gus: Twenty years raking salt, and"
-                             " now the Bureau's using my pans as a prison"
-                             " yard. I'm in a mood!",
-                             "after": "Gus: Ida's in the mine office if"
-                             " you're after the old tunnels."}),
-        ("npc", 26, 20, {"display": "Saltworker", "sprite": "npc-woman",
-                         "facing": "down", "script": "saltreach_worker"}),
-        ("npc", 5, 17, {"display": "Bureau Medic", "sprite": "npc-officer2",
-                        "facing": "right", "script": "saltreach_medic"}),
-    ]))
+        "z": {"also": [
+            ("npc", {"display": "Tamsin", "sprite": "hero-tamsin",
+                     "facing": "left", "script": "spar_saltreach",
+                     "visible_if": "hero_wren"}),
+            ("npc", {"display": "Ansel", "sprite": "hero-ansel",
+                     "facing": "left", "script": "spar_saltreach",
+                     "visible_if": "hero_tamsin"}),
+            ("npc", {"display": "Wren", "sprite": "hero-wren",
+                     "facing": "left", "script": "spar_saltreach",
+                     "visible_if": "hero_ansel"})]},
+        "k": {"trainer": {"display": "Saltworker Gus", "sprite": "npc-miner",
+                          "facing": "left", "sight": 3,
+                          "party": "sandslash:43|hippopotas:43",
+                          "prize": 2700, "flag": "beat_gus",
+                          "before": "Gus: Twenty years raking salt, and"
+                          " now the Bureau's using my pans as a prison"
+                          " yard. I'm in a mood!",
+                          "after": "Gus: Ida's in the mine office if"
+                          " you're after the old tunnels."}},
+        "u": npc("Saltworker", "npc-woman", "saltreach_worker"),
+        "m": npc("Bureau Medic", "npc-officer2", "saltreach_medic",
+                 facing="right"),
+    }))
 
 
 def saltreach_rooms(R):
@@ -721,7 +763,7 @@ def saltreach_rooms(R):
         "#....T.....#",
         "#..........#",
         "#....m.....#",
-    ], room=True, ground="wood", props=props(music="town", heal="saltreach",
+    ], room=True, ground="wood", props=props(music="market", heal="saltreach",
                                              battle_bg="indoor"),
         markers={"m": {"tile": "mat", "to": ("saltreach", "e")},
                  "k": npc("Clerk Ottilie", "npc-clerk", "shop_saltreach")}))
@@ -737,7 +779,7 @@ def saltreach_rooms(R):
         "#.!!........!!.#",
         "#.......m......#",
     ], room=True, ground="wood", wall="wall_stone",
-        props=props(music="town", heal="saltreach", battle_bg="indoor"),
+        props=props(music="bureau", heal="saltreach", battle_bg="indoor"),
         markers={"m": {"tile": "mat", "to": ("saltreach", "b")}},
         objects=[
         ("npc", 8, 2, {"display": "Director Kade", "sprite": "npc-kade",
@@ -755,7 +797,7 @@ def saltreach_rooms(R):
         "#..H.....#",
         "#.....!?.#",
         "#...m....#",
-    ], room=True, ground="wood", props=props(music="town", heal="saltreach",
+    ], room=True, ground="wood", props=props(music="saltreach", heal="saltreach",
                                              battle_bg="indoor"),
         markers={"m": {"tile": "mat", "to": ("saltreach", "c")}},
         objects=[("npc", 4, 2, {"display": "Foreman Rusk", "sprite": "npc-rusk",
@@ -768,7 +810,7 @@ def saltreach_rooms(R):
         "#..HTH...#",
         "#......P.#",
         "#..m.....#",
-    ], room=True, ground="wood", props=props(music="town", heal="saltreach",
+    ], room=True, ground="wood", props=props(music="saltreach", heal="saltreach",
                                              battle_bg="indoor"),
         markers={"m": {"tile": "mat", "to": ("saltreach", "g")}},
         objects=[("npc", 5, 2, {"display": "Old Wenna", "sprite": "npc-oldwoman",
@@ -797,7 +839,7 @@ def salt_mine(R):
         "######.m#....##..............###",
         "################################",
     ], room=False, ground="cave", wall="wall_mine",
-        props=props(music="route", heal="saltreach", battle_bg="cave",
+        props=props(music="salt_mine", heal="saltreach", battle_bg="cave",
                     cave_encounters=True, encounter_chance=12,
                     escape_point={"map": "saltreach", "tile": [2, 7]}),
         markers={
@@ -818,12 +860,13 @@ def salt_mine(R):
                      "Wick: Lanterns for the Sound. Brother Lute's"
                      " orders. You'll go no further!",
                      "Wick: Brother Lute is down the ladder. He won't"
-                     " be as gentle.", facing="right", sight=4),
+                     " be as gentle.", facing="right", sight=4,
+                     music="battle_choir"),
         "c": trainer("Acolyte Mere", "npc-choir", "banette:46|misdreavus:46",
                      "beat_mere",
                      "Mere: Can you hear it yet? Down here it's very"
                      " loud.", "Mere: Lute will stop you. He has to.",
-                     facing="up", sight=4),
+                     facing="up", sight=4, music="battle_choir"),
         "k": {"tile": "ladder", "to": ("salt_mine_deep", "u"),
               "land": (0, 1, "down")},
     }))
@@ -846,7 +889,7 @@ def salt_mine(R):
         "#####..CC..####.##..k.......##",
         "##############################",
     ], room=False, ground="cave", wall="wall_mine", water="flood",
-        props=props(music="route", heal="saltreach", battle_bg="cave",
+        props=props(music="salt_mine_deep", heal="saltreach", battle_bg="cave",
                     dark_cave=True, cave_encounters=True, encounter_chance=12,
                     escape_point={"map": "saltreach", "tile": [2, 7]}),
         markers={
@@ -863,7 +906,7 @@ def salt_mine(R):
                      " into a world that drowned them!",
                      "Lute: ...Bellwater's chapel. The Deacon is there."
                      " Go and see what you'd be taking from us.",
-                     facing="left", sight=5),
+                     facing="left", sight=5, music="battle_boss_medium"),
         "k": sign("A cache of unlit Choir lanterns, dozens of them, packed"
                   " in salt."),
     }))
@@ -874,38 +917,47 @@ def salt_mine(R):
 # ── 7. Brinewhite Flats ──────────────────────────────────────────────
 
 def brinewhite_flats(R):
+    # Salt terraces stepping down from Lamplight to Saltreach: hop down
+    # the kerbs, climb back by the stairs.
     R.add(Map("brinewhite_flats", [
-        "^^^^^^^^^^^^::^^^^^^^^^^^^^^",
-        "^^.......,,.::,,..S.....^^^^",
-        "^^.,,,...,,.::,,...,,,,...^^",
-        "^^.,,,S.....::..S...,,,...^^",
-        "^^VVVVVVVVV.::.VVVVVVVVVVV^^",
-        "^^......,,,.::.....,,,....^^",
-        "^^.S....,,,.::...a.,,,...S^^",
-        "^^..,,,,....::...........^^^",
-        "^^..,,,,.VVV::VVVVVVV....^^^",
-        "^^.......,,,::....,,,.....^^",
-        "^^...S...,,,::..S.,,,.....^^",
-        "^^,,,..b....::............^^",
-        "^^,,,..VVVVV::VVVVVVVV..S.^^",
-        "^^.........,::::..,,,,....^^",
-        "^^..S......,,.::..,,,,....^^",
-        "^^..,,,,......::...c......^^",
-        "^^..,,,,.....S::..........^^",
-        "^^VVVVVVVVVVV.::.VVVVVVVVV^^",
-        "^^......,,,,..::.....,,,..^^",
-        "^^.S....,,,,..::..S..,,,..^^",
-        "^^^^^^^^^^^^^^::^^^^^^^^^^^^",
-    ], ground="salt", path="salt", tall="saltgrass", tree="cliff_salt",
-        cliff="cliff_salt",
-        props=props(heal="saltreach", weather="sun", battle_bg="sand",
-                    encounter_chance=8),
+        "$$$$$$$$$$$$$::$$$$$$$$$$$$$$$",
+        "$$.......,,..::..,,,....S..$$$",
+        "$$.,,,...S...::...,,,,......$$",
+        "$$.,,,.......::.......,,,...$$",
+        "$$...S.......::...a.........$$",
+        "$$..,,,,.....::........,,,..$$",
+        "$$VVVVVVVVVV.//VVVVVVVVVVVVV$$",
+        "$$.....,,,...::...S...,,,..$$$",
+        "$$.S...,,,...::.........,,.$$$",
+        "$$..,,,,b....::........S...$$$",
+        "$$..,,,,.....::...,,,,....S$$$",
+        "$$...........::...,,,,......$$",
+        "$$VVVVVVVVVV.//.VVVVVVVVVVVV$$",
+        "$$.,,,.......::........S...$$$",
+        "$$.,,,..S....::...c........$$$",
+        "$$..,,,,.....::.....,,,,....$$",
+        "$$..,,,,.....::.....,,,,...S$$",
+        "$$S..........::.............$$",
+        "$$VVVVVVVVVVV//VVVVVVVVVVVVV$$",
+        "$$......,,,,.::.....,,,,....$$",
+        "$$.S....,,,,.::..S..,,,,....$$",
+        "$$...........::..........S..$$",
+        "$$$..........::...........$$$$",
+        "$$$$$........::........$$$$$$$",
+        "$$$$$$$$.....::.....$$$$$$$$$$",
+        "$$$$$$$$$$$$$::$$$$$$$$$$$$$$$",
+    ], heights=["8" * 30] * 7 + ["7" * 30] * 6 + ["6" * 30] * 6
+        + ["5" * 30] * 7,
+        ground="salt", path="salt", tall="saltgrass", tree="crag_salt",
+        rock="salt", crag="crag_salt",
+        props=props(music="brinewhite_flats", heal="saltreach", weather="sun",
+                    battle_bg="sand", encounter_chance=8),
         markers={
         "a": trainer("Officer Stroud", "npc-officer", "sandslash:47|krokorok:46",
                      "beat_stroud",
                      "Stroud: Flats are closed! ...How did you get up"
                      " here?", "Stroud: Kade's going to have my badge.",
-                     facing="left", sight=4),
+                     facing="left", sight=4, music="battle_bureau"),
         "b": trainer("Salt Raker Moira", "npc-woman", "hippowdon:47|gligar:46",
                      "beat_moira",
                      "Moira: The Bureau closed my pans. I've nothing to do"
@@ -916,73 +968,83 @@ def brinewhite_flats(R):
                      "vibrava:47|krokorok:47", "beat_fallow",
                      "Fallow: Halt! These flats are a quarantine zone!",
                      "Fallow: Fine. I didn't see you.", facing="left",
-                     sight=4),
+                     sight=4, music="battle_bureau"),
     }))
 
 
 # ── 8. Lamplight Point ───────────────────────────────────────────────
 
 def lamplight_point(R):
+    # The headland: the lighthouse on its crown, the village on a walled
+    # terrace below, and a long wooden stair down the sea cliff to Bram's
+    # jetty. The mine tunnel opens at the foot of the terrace wall.
+    town = "99" + "j" * 14 + "9" * 8 + "0" * 8
     R.add(Map("lamplight_point", [
-        "TTTTTTTTTTTTTTTTTTT~~~~~~~~~~~",
-        "TT..,,,,..........._~~~~~~~~~~",
-        "TT.,,,,,..%%.....L.._~~~~Q~~~~",
-        "TT..,,,...%%........_~~~~~~~~~",
-        "TT........%%....*....._~~~~~~~",
-        "TT..*.....%%...........~~~~~~~",
-        "TT........%a.......*...=~~~~~~",
-        "TT.........:...........=P~~~~~",
-        "TT..%%%%...::::::::::::=~~~~~~",
-        "TT..%%%%...:.......:...=~~~~~~",
-        "TT..%%b%...:.......:...~~~Q~~~",
-        "TT....:....:...%%%%:..._~~~~~~",
-        "TT....:::::::..%%%%:..._~~~~~~",
-        "TT..*......:...%%c%...._~~~~~~",
-        "TT.........:.....:.....*_~~~~~",
-        "TT..e......::::::::....._~~~~~",
-        "TTx........:..........,,_~~~~~",
-        "TT,,,,,....:.....*..,,,,_~~~~~",
-        "TT,,,,,....:........,,,,_~~~~~",
-        "TTTTTTTTTTT::TTTTTTTTTTTT~~~~~",
-    ], ground="grass", path="dirt", tall="tall", tree="broadleaf",
-        props=props(music="town", heal="lamplight", battle_bg="field",
-                    fly_name="Lamplight Point"),
+        "TTTTTTTTTTTTTTTTTTTTTT$$~~~~~~~~",
+        "TT..,,,,...%%.....L....$~~~Q~~~~",
+        "TT.,,,,,...%%..........$~~~~~~~~",
+        "TT..,,,....%%....*.....$~~~~~~~~",
+        "TT.........%%.l........$~~~~~~~~",
+        "TT..*......%a....n.....$~~~~Q~~~",
+        "TT..........::.........$~~~~~~~~",
+        "TT..........//.........$~~~~~~~~",
+        "TT..L.......::.......L.$~~~~~~~~",
+        "TT..%%%%%...::...%%%%%.$~~~~~~~~",
+        "TT..%%%%%...::...%%%%%.$~~~~~~~~",
+        "TT..%%b%%...::...%%c%%.$~~~~~~~~",
+        "TT....:.....::.....:...$~~~~~~~~",
+        "TT.*..::::::::::::::..*$~~~~~~~~",
+        "TT........v.::......[[.$~~~~~~~~",
+        "TT..........//......[[.$~~~~~~~~",
+        "TT.x........::......::..~~~~~~~~",
+        "TT..e.,,,...::...k..::..~~~~~~~~",
+        "TT.,,,,,....::..C...::U.~~~~~~~~",
+        "TT.,,,,,....::......[[..~~~Q~~~~",
+        "TT..*.......::......==~~~~~~~~~~",
+        "TT..........::......=pP~~~~~~~~~",
+        "TT,,,,......::..~~~~~~~~~~Q~~~~~",
+        "TT,,,,,.....::..~~~~~~~~~~~~~~~~",
+        "TTTTTT......::..~~~~~~~~~~~~~~~~",
+        "TTTTTTTTTTTT::TT~~~~~~~~~~~~~~~~",
+    ], heights=["A" * 24 + "0" * 8] * 8 + [town] * 8
+        + ["8" * 16 + "b" * 8 + "0" * 8] * 4 + ["8" * 16 + "0" * 16] * 6,
+        ground="grass", path="dirt", tall="tall", tree="broadleaf",
+        rock="granite", crag="crag",
+        props=props(music="lamplight_point", heal="lamplight",
+                    battle_bg="field", fly_name="Lamplight Point"),
         markers={
-        "a": both(door("lighthouse", "lighthouse"), {}),
+        "a": {"bldg": "lighthouse", "to": ("lighthouse", "m")},
         "b": door("cottage", "lamplight_clinic"),
         "c": door("inn", "bram_cottage"),
         "x": {"tile": "cave_mouth", "to": ("salt_mine_deep", "e"),
               "land": (1, 0, "right")},
         "e": trig("lamplight_arrive", "enter", unless="flats_open"),
-    }, objects=[
-        ("sign", 13, 6, {"dialog": "LAMPLIGHT POINT|'The light is kept.'"
-                         "|East: Tidewrack Shore, by water only."}),
-        ("npc", 21, 7, {"display": "Ilse's Friend", "sprite": "npc-girl",
-                        "facing": "left", "script": "lamplight_girl"}),
-        ("trainer", 18, 16, {"display": "Sailor Briggs", "sprite": "npc-sailor",
-                             "facing": "left", "sight": 3,
-                             "party": "pelipper:47|kingler:47|sharpedo:48",
-                             "prize": 2880, "flag": "beat_briggs",
-                             "before": "Briggs: Ferry's not running and"
-                             " nobody's awake to sail with. Battle me!",
-                             "after": "Briggs: Bram's punt's the only boat"
-                             " left on this side."}),
-        # the third traveller waits on the cliff path (hero C)
-        ("npc", 14, 15, {"display": "Ansel", "sprite": "hero-ansel",
-                         "facing": "down", "script": "spar_lamplight",
-                         "visible_if": "hero_wren"}),
-        ("npc", 14, 15, {"display": "Wren", "sprite": "hero-wren",
-                         "facing": "down", "script": "spar_lamplight",
-                         "visible_if": "hero_tamsin"}),
-        ("npc", 14, 15, {"display": "Tamsin", "sprite": "hero-tamsin",
-                         "facing": "down", "script": "spar_lamplight",
-                         "visible_if": "hero_ansel"}),
-        ("npc", 23, 7, {"display": "Bram's Punt", "sprite": "npc-none",
-                        "facing": "down", "script": "bram_punt"}),
-    ]))
-    m = R.maps["lamplight_point"]
-    # the lighthouse is two tiles wide and five tall: door on the left
-    m.markers["a"] = {"bldg": "lighthouse", "to": ("lighthouse", "m")}
+        "n": sign("LAMPLIGHT POINT|'The light is kept.'|East: Tidewrack"
+                  " Shore, by water only."),
+        "l": npc("Ilse's Friend", "npc-girl", "lamplight_girl",
+                 facing="left"),
+        "k": {"trainer": {"display": "Sailor Briggs", "sprite": "npc-sailor",
+                          "facing": "right", "sight": 3,
+                          "party": "pelipper:47|kingler:47|sharpedo:48",
+                          "prize": 2880, "flag": "beat_briggs",
+                          "before": "Briggs: Ferry's not running and"
+                          " nobody's awake to sail with. Battle me!",
+                          "after": "Briggs: Bram's punt's the only boat"
+                          " left on this side."}},
+        # the third traveller waits by the stair (hero C)
+        "v": {"also": [
+            ("npc", {"display": "Ansel", "sprite": "hero-ansel",
+                     "facing": "down", "script": "spar_lamplight",
+                     "visible_if": "hero_wren"}),
+            ("npc", {"display": "Wren", "sprite": "hero-wren",
+                     "facing": "down", "script": "spar_lamplight",
+                     "visible_if": "hero_tamsin"}),
+            ("npc", {"display": "Tamsin", "sprite": "hero-tamsin",
+                     "facing": "down", "script": "spar_lamplight",
+                     "visible_if": "hero_ansel"})]},
+        "p": dict(tile="board_v", **npc("Bram's Punt", "npc-none",
+                                        "bram_punt")),
+    }))
 
 
 def lamplight_rooms(R):
@@ -998,7 +1060,7 @@ def lamplight_rooms(R):
         " #..m...# ",
         "          ",
     ], room=True, ground="stone", wall="wall_stone",
-        props=props(music="town", heal="lamplight", battle_bg="indoor"),
+        props=props(music="lighthouse", heal="lamplight", battle_bg="indoor"),
         markers={
         "m": {"tile": "mat", "to": ("lamplight_point", "a")},
         "u": {"tile": "stairs_up", "to": ("lighthouse_top", "d"),
@@ -1015,7 +1077,7 @@ def lamplight_rooms(R):
         " ######## ",
         "          ",
     ], room=True, ground="wood", wall="wall_stone",
-        props=props(music="town", heal="lamplight", battle_bg="indoor"),
+        props=props(music="lighthouse", heal="lamplight", battle_bg="indoor"),
         markers={"d": {"tile": "stairs_down", "to": ("lighthouse", "u"),
                        "land": (0, 1, "down")}},
         objects=[("npc", 6, 4, {"display": "Ilse", "sprite": "npc-ilse",
@@ -1033,7 +1095,7 @@ def lamplight_rooms(R):
         "#..H.....#",
         "#........#",
         "#..m.....#",
-    ], room=True, ground="wood", props=props(music="town", heal="lamplight",
+    ], room=True, ground="wood", props=props(music="market", heal="lamplight",
                                              battle_bg="indoor"),
         markers={"m": {"tile": "mat", "to": ("lamplight_point", "c")}},
         objects=[("npc", 5, 3, {"display": "Clerk Juno", "sprite": "npc-clerk",
@@ -1043,27 +1105,37 @@ def lamplight_rooms(R):
 # ── 9. Tidewrack Shore ───────────────────────────────────────────────
 
 def tidewrack(R):
+    # Open water with sandbars and sea stacks between Lamplight and the
+    # Sound; Hale camps on the eastern bar.
     R.add(Map("tidewrack_shore", [
-        "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-        "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-        "~~~~~Q~~~~~~~~~~~~~~~~~Q~~~~~~~~~~",
-        "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-        "~~~~~~~~~~...~~~~~~~~~~~~~~~~~~~~~",
-        "~~~~~~~~~.,,,.~~~~~d~~~~~~~...~~~~",
-        "~~~~~~~~~.,,,..~~~~~~~~~~~..,,.~~~",
-        "~~~~~~~~~~.a..~~~~~~~~~~~..,,,..~~",
-        "~~~~~~~~~~~~~~~~~~~~~~~~~..J..K.~~",
-        "~~~~~~~~~~~~~~~~Q~~~~~~~~...b...~~",
-        "~~~~~~~~~~~~~~~~~~~~~~~~~.,,,,,.~~",
-        "~~~~~~~...~~~~~~~~~~~~~~~..,,,..~~",
-        "~~~~~~..,,.~~~~~~~~~~~~~~~..K...~~",
-        "~~~~~...,,,..~~~~~~e~~~~~~~...~~~~",
-        "~~~~~.,,..c..~~~~~~~~~~~~~~~~~~~~~",
-        "~~~~~~......~~~~~~~~~~~~~~~~~~~~~~",
-        "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-    ], ground="sand", path="sand", tall="beachgrass", tree="broadleaf",
-        props=props(heal="lamplight", weather="rain", battle_bg="water",
-                    encounter_chance=10),
+        "~" * 36,
+        "~~~~~Q~~~~~~~~~~~~~~~~~~~Q~~~~~~~~~~",
+        "~~~~~~~~~~~~~~~~~~d~~~~~~~~~~~~~~~~~",
+        "~~~~~~~~~...~~~~~~~~~~~~~~~~~~~~~~~~",
+        "~~~~~~~~.,$$..~~~~~~~~~~~~~...~~~~~~",
+        "~~~~~~~~.,$$,..~~~~~~~~~~~..,,.~~~~~",
+        "~~~~~~~~..,,.a.~~~~~~~~~~..,,,..~~~~",
+        "~~~~~~~~~.....~~~~~~~~~~..J..K..~~~~",
+        "~~~~~~~~~~~~~~~~Q~~~~~~~...b..$$~~~~",
+        "~~~~~~~~~~~~~~~~~~~~~~~~.,,,,.$$~~~~",
+        "~~~~~~~...~~~~~~~~~~~~~~..,,,..~~~~~",
+        "~~~~~~..,,.~~~~~~~~~~~~~~..K...~~~~~",
+        "~~~~~...,,,..~~~~~~e~~~~~~~...~~~~~~",
+        "~~~~~.,,..c..~~~~~~~~~~~~~~~~~~~~~~~",
+        "~~~~~~......~~~~~~~~~~~~~~~~~~Q~~~~~",
+        "~~~~~~~~~~~~~~~~~~~~~$$~~~~~~~~~~~~~",
+        "~~~~~~~~~~~~~~~~~~~~~$$~~~~~~~~~~~~~",
+        "~" * 36,
+    ], heights=["0" * 36] * 4
+        + ["0" * 10 + "22" + "0" * 24] * 2
+        + ["0" * 36] * 2
+        + ["0" * 30 + "22" + "0" * 4] * 2
+        + ["0" * 36] * 5
+        + ["0" * 21 + "22" + "0" * 13] * 2 + ["0" * 36],
+        ground="sand", path="sand", tall="beachgrass", tree="broadleaf",
+        rock="basalt", crag="crag",
+        props=props(music="tidewrack_shore", heal="lamplight", weather="rain",
+                    battle_bg="water", encounter_chance=10),
         markers={
         "a": trainer("Beachcomber Sal", "npc-backpacker",
                      "gastrodon:47|crawdaunt:47", "beat_sal",
@@ -1093,71 +1165,82 @@ def tidewrack(R):
 # ── 10. Bellwater Sound and the Drowned Chapel ───────────────────────
 
 def bellwater(R):
-    R.add(Map("bellwater_sound", [
-        "^^^^^^^^^^^^^^%%%%%^^^^^^^^^^^",
-        "^^^^^^^^^^^^^^%%%%%^^^^^^^^^^^",
-        "^^^^^^^^^^^^^^%%c%%^^^^^^^^^^^",
-        "^^^^^^^^^^^^^^..:..^^^^^^^^^^^",
-        "^^^^^^^^^^^^^^^.:.^^^^^^^^^^^^",
-        "~~~~~~~~~~~~^^^WWW^^^~~~~~~~~~",
-        "~~~~~~~~~~~~^^^WWW^^^~~~~~~~~~",
-        "~~~~~&~~~~~~~~~WWW~~~~~~~&~~~~",
+    # The drowned village, and above it the black sea cliff the chapel
+    # stands on: the only way up is the falls.
+    sound = [
+        "$$$$$$$$$$$$$$%%%%%$$$$$$$$$$$",
+        "$$$$$$$$$$$$$$%%%%%$$$$$$$$$$$",
+        "$$$$$$$$$$$$$$%%c%%$$$$$$$$$$$",
+        "$$$$$$$$$$$$$$..:..$$$$$$$$$$$",
+        "$$$$$$$$$$$$$$.~~~.$$$$$$$$$$$",
+        "$$$$$$$$$$$$$$$WWW$$$$$$$$$$$$",
+        "~~~~~~~~~~~~$$$WWW$$$~~~~~~~~~",
+        "~~~~~&~~~~~~$$$WWW$$$~~~~&~~~~",
         "~~~(++)~~~~~~~~~~~~~~~(+)~~~~~",
         "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
         "~~~~~~~~~a~~~~~~~~~~~~~~~~~~~~",
         "~~~~~~~~~~~~~&~~~~~~~&~~~~~~~~",
         "~~~~~~~~~~~~(++)~~~~(++)~~~~~~",
         "~&~~~~~~~~~~~~~~~~~~~~~~~b~~~~",
-        "(+)~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-        "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+        "(+)~~~~~~$$~~~~~~~~~~~~~~~~~~~",
+        "~~~~~~~~~$$~~~~~~~~~~~~~~~~~~~",
         "~~~~~~~~&~~~~~~~~~~~~~~~&~~~~~",
         "~~~~~~~(+)~~~~~~~~~~~~~(++)~~~",
         "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-        "~~~~~~~~~~~~d~~~~~~~~~~~~~~~~~",
-        "~~~~~~~~~~~~~~~~~~&~~~~~~~~~~~",
+        "~~~~~~~~~~~~d~~~~~~~~~~~~~$$~~",
+        "~~~~~~~~~~~~~~~~~~&~~~~~~~$$~~",
         "~~~~&~~~~~~~~~~~~(+)~~~~~~&~~~",
         "~~~(+)~~~~~~~~~~~~~~~~~~~(+)~~",
         "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
         "~~~~~~~~~~~~~...~~~~~~~~~~~~~~",
-        "~~~~~~~~~~~~..C..~~~~~~~~~~~~~",
+        "~~~~~~~~~~~~..C.n~~~~~~~~~~~~~",
         "~~~~~~~~~~~..U.....~~~~~~~~~~~",
-        "~~~~~~~~~~...........~~~~~~~~~",
-        "~~~~~~~~~~...L...L...~~~~~~~~~",
+        "~~~~~~~~~~..o...h....~~~~~~~~~",
+        "~~~~~~~~~~...L..+L...~~~~~~~~~",
         "~~~~~~~~~~..........~~~~~~~~~~",
         "~~~~~~~~~~~~~...~~~~~~~~~~~~~~",
         "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-    ], ground="sand", path="stone", water="sea", cliff="cliff",
-        props=props(heal="bellwater", weather="rain", battle_bg="water",
-                    encounter_chance=10, fly_name="Bellwater Sound"),
+    ]
+    sound[28] = sound[28].replace("+", ".")
+    R.add(Map("bellwater_sound", sound, heights=["3" * 30] * 6
+        + ["0" * 12 + "3" * 9 + "0" * 9] * 2 + ["0" * 30] * 6
+        + ["0" * 9 + "22" + "0" * 19] * 2 + ["0" * 30] * 3
+        + ["0" * 26 + "22" + "00"] * 2 + ["0" * 30] * 11,
+        ground="sand", path="stone", water="sea", rock="basalt",
+        crag="crag",
+        props=props(music="bellwater_sound", heal="bellwater", weather="rain",
+                    battle_bg="water", encounter_chance=10,
+                    fly_name="Bellwater Sound"),
         markers={
         "c": door("chapel", "drowned_chapel"),
         "a": trainer("Choir Elder Faye", "npc-choir2",
                      "gothorita:48|lampent:48|mismagius:48", "beat_faye",
                      "Faye: Turn your boat around. Some of us came here to"
                      " sleep.", "Faye: ...My husband's down there. In the"
-                     " dream, he isn't.", facing="down", sight=4),
+                     " dream, he isn't.", facing="down", sight=4,
+                     music="battle_choir"),
         "b": trainer("Choir Elder Ansgar", "npc-choir",
                      "banette:48|cofagrigus:48|sableye:48", "beat_ansgar",
                      "Ansgar: The Deacon said you'd come. He said you'd be"
                      " kind. Kindness is cruel here.",
                      "Ansgar: Go on, then. Ring your alarm clock.",
-                     facing="left", sight=4),
+                     facing="left", sight=4, music="battle_choir"),
         "d": trainer("Bureau Diver Krill", "npc-swimmer2",
                      "lanturn:49|jellicent:48", "beat_krill",
                      "Krill: Survey team! We've got two days to map the"
                      " Sound before they open the sea-gates. Out of the"
                      " way!", "Krill: Two days. Then none of this"
-                     " matters.", facing="right", sight=4),
-    }, objects=[
-        ("npc", 16, 28, {"display": "Medic Lorne", "sprite": "npc-officer2",
-                         "facing": "down", "script": "heal_bellwater"}),
-        ("npc", 12, 27, {"display": "Officer Sedge", "sprite": "npc-officer",
-                         "facing": "right", "script": "tent_officer"}),
-        ("sign", 16, 25, {"dialog": "BUREAU FIELD TENT - Bellwater Survey"
-                          "|Flood-gate countdown chalked on a board: 2"}),
-    ]))
+                     " matters.", facing="right", sight=4,
+                     music="battle_bureau"),
+        "h": npc("Medic Lorne", "npc-officer2", "heal_bellwater"),
+        "o": npc("Officer Sedge", "npc-officer", "tent_officer",
+                 facing="right"),
+        "n": sign("BUREAU FIELD TENT - Bellwater Survey|Flood-gate"
+                  " countdown chalked on a board: 2"),
+    }))
     m = R.maps["bellwater_sound"]
-    m.markers["_steeples"] = {(16, 0): "top"}
+    cx, cy = m.at("c")
+    m.markers["_steeples"] = {(cx, cy - 2): "top"}
     R.add(Map("drowned_chapel", [
         "##################",
         "#SS.....uu.....SS#",
@@ -1175,7 +1258,7 @@ def bellwater(R):
         "#................#",
         "#.......m........#",
     ], room=True, ground="stone", wall="wall_stone", water="flood",
-        props=props(music="route", heal="bellwater", battle_bg="indoor",
+        props=props(music="drowned_chapel", heal="bellwater", battle_bg="indoor",
                     cave_encounters=True, encounter_chance=14,
                     escape_point={"map": "bellwater_sound", "tile": [16, 4]}),
         markers={
@@ -1185,13 +1268,14 @@ def bellwater(R):
                      "Brannoch: You surfed across a drowned church to wake"
                      " people up. Do you hear yourself?",
                      "Brannoch: ...The Deacon's upstairs.", facing="right",
-                     sight=4),
+                     sight=4, music="battle_choir"),
         "b": trainer("Choir Elder Isolde", "npc-choir2",
                      "gothitelle:50|froslass:49", "beat_isolde",
                      "Isolde: Sixty years ago, the water came in through"
                      " those doors. We were children. We remember.",
                      "Isolde: Pillow's a good girl. She only did what"
-                     " Ilse asked.", facing="left", sight=4),
+                     " Ilse asked.", facing="left", sight=4,
+                     music="battle_choir"),
         "u": {"tile": "stairs_up", "to": ("belfry", "d"),
               "land": (0, 1, "down")},
     }))
@@ -1211,7 +1295,7 @@ def bellwater(R):
         " ######## ",
         "          ",
     ], room=True, ground="stone", wall="wall_stone",
-        props=props(music="title", heal="bellwater", battle_bg="indoor"),
+        props=props(music="belfry", heal="bellwater", battle_bg="indoor"),
         markers={"d": {"tile": "stairs_down", "to": ("drowned_chapel", "u"),
                        "land": (0, 1, "down")}},
         objects=[
@@ -1410,14 +1494,30 @@ def build_region() -> Region:
         f(R)
     # the seamless overworld: Landing -> Causeway -> Mossgrave -> Wood ->
     # Saltreach -> Flats -> Lamplight -> (east) Tidewrack -> (north) Sound
-    R.connect("ferrows_landing", "north", "peatwater_causeway", 15, 16)
-    R.connect("peatwater_causeway", "north", "mossgrave", 11, 13)
-    R.connect("mossgrave", "north", "glowcap_wood", 13, 13)
-    R.connect("glowcap_wood", "north", "saltreach", 16, 14)
-    R.connect("saltreach", "north", "brinewhite_flats", 15, 14)
-    R.connect("brinewhite_flats", "north", "lamplight_point", 12, 11)
-    R.connect("lamplight_point", "east", "tidewrack_shore", 0, 3)
+    R.connect("ferrows_landing", "north", "peatwater_causeway", 15, 12)
+    R.connect("peatwater_causeway", "north", "mossgrave", 12, 14)
+    R.connect("mossgrave", "north", "glowcap_wood", 14, 15)
+    R.connect("glowcap_wood", "north", "saltreach", 15, 16)
+    R.connect("saltreach", "north", "brinewhite_flats", 16, 13)
+    R.connect("brinewhite_flats", "north", "lamplight_point", 13, 12)
+    R.connect("lamplight_point", "east", "tidewrack_shore", 10, 0)
     R.connect("tidewrack_shore", "north", "bellwater_sound", 13, 13)
+    # positions that depend on the layouts
+    sr, bw = R.maps["saltreach"], R.maps["bellwater_sound"]
+    x, y = sr.at("x")
+    for name in ("salt_mine", "salt_mine_deep"):
+        R.maps[name].props["escape_point"] = {"map": "saltreach",
+                                              "tile": [x, y + 2]}
+    x, y = bw.at("c")
+    R.maps["drowned_chapel"].props["escape_point"] = {
+        "map": "bellwater_sound", "tile": [x, y + 1]}
+    x, y = bw.at("h")
+    HEAL["bellwater"] = {"map": "bellwater_sound", "tile": [x, y + 1]}
+    for m in R.maps.values():
+        if m.props.get("heal_point", {}).get("map") == "bellwater_sound":
+            m.props["heal_point"] = HEAL["bellwater"]
+    story.POS.update({(name, mk): list(m.at(mk)) for name, m in R.maps.items()
+                      for mk in m.pos})
     return R
 
 
@@ -1446,6 +1546,10 @@ def main():
     make_sprites()
     story.write(OUT, R)
     print(f"wrote {OUT}: {len(R.maps)} maps, {len(R.ts.keys)} tiles")
+    import velmire_music
+    import velmire_title
+    velmire_title.main()                 # title/*.png
+    velmire_music.main(["--quiet"])      # audio/songs.json
 
 
 if __name__ == "__main__":

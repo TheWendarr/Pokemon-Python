@@ -1,50 +1,50 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <map version="1.10" orientation="orthogonal" renderorder="right-down" width="30" height="32" tilewidth="16" tileheight="16" infinite="0" nextobjectid="9">
- <properties><property name="music" value="route"/><property name="heal_point" value='{"map": "bellwater_sound", "tile": [16, 29]}'/><property name="weather" value="rain"/><property name="battle_bg" value="water"/><property name="encounter_chance" type="int" value="10"/><property name="fly_name" value="Bellwater Sound"/><property name="connect_south" value="tidewrack_shore"/><property name="offset_south" type="int" value="0"/><property name="border" type="int" value="1"/></properties>
+ <properties><property name="music" value="bellwater_sound"/><property name="heal_point" value='{"map": "bellwater_sound", "tile": [16, 28]}'/><property name="weather" value="rain"/><property name="battle_bg" value="water"/><property name="encounter_chance" type="int" value="10"/><property name="fly_name" value="Bellwater Sound"/><property name="connect_south" value="tidewrack_shore"/><property name="offset_south" type="int" value="0"/><property name="border" type="int" value="1"/></properties>
  <tileset firstgid="1" source="../tiles.tsx"/>
  <layer id="1" name="ground" width="30" height="32">
   <data encoding="csv">
-565,565,565,565,565,565,565,565,565,565,565,565,565,565,566,567,568,567,569,565,565,565,565,565,565,565,565,565,565,565,
-565,565,565,565,565,565,565,565,565,565,565,565,565,565,570,571,571,571,572,565,565,565,565,565,565,565,565,565,565,565,
-565,565,565,565,565,565,565,565,565,565,565,565,565,565,573,574,575,574,576,565,565,565,565,565,565,565,565,565,565,565,
-565,565,565,565,565,565,565,565,565,565,565,565,565,565,537,537,577,537,537,565,565,565,565,565,565,565,565,565,565,565,
-565,565,565,565,565,565,565,565,565,565,565,565,565,565,565,537,578,537,565,565,565,565,565,565,565,565,565,565,565,565,
-551,551,551,551,551,551,551,551,551,551,551,557,565,565,565,579,579,579,565,565,565,560,551,551,551,551,551,551,551,551,
-1,1,1,1,1,1,1,1,1,1,1,541,565,565,565,579,579,579,565,565,565,545,1,1,1,1,1,1,1,1,
-1,1,1,1,1,582,1,1,1,1,1,548,551,551,551,579,579,579,551,551,551,554,1,1,1,582,1,1,1,1,
-1,1,1,585,588,588,591,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,585,588,591,1,1,1,1,1,
-1,1,1,1,1,1,1,1,525,528,531,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,541,537,545,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,548,551,554,1,1,582,1,1,1,1,1,1,1,582,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,1,1,1,585,588,588,591,1,1,1,1,585,588,588,591,525,528,531,1,1,1,
-1,582,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,541,537,545,1,1,1,
-585,588,591,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,548,551,554,1,1,1,
-1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,582,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,582,1,1,1,1,1,
-1,1,1,1,1,1,1,585,588,591,1,1,1,1,1,1,1,1,1,1,1,1,1,585,588,588,591,1,1,1,
-1,1,1,1,1,1,1,1,1,1,1,525,528,531,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,1,1,541,537,545,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,1,1,548,551,554,1,1,1,1,582,1,1,1,1,1,1,1,1,1,1,1,
-1,1,1,1,582,1,1,1,1,1,1,1,1,1,1,1,1,585,588,591,1,1,1,1,1,1,582,1,1,1,
-1,1,1,585,588,591,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,585,588,591,1,1,
-1,1,1,1,1,1,1,1,1,1,1,1,525,528,528,528,531,1,1,1,1,1,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,1,1,525,534,537,537,537,538,531,1,1,1,1,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,1,525,534,537,537,594,537,537,538,528,531,1,1,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,525,534,537,537,595,537,537,537,537,537,538,528,531,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,541,537,537,537,537,537,537,537,537,537,537,537,545,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,541,537,537,537,596,537,537,537,596,537,537,537,545,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,541,537,537,537,537,537,537,537,537,537,537,560,554,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,548,551,551,557,537,537,537,560,551,551,551,554,1,1,1,1,1,1,1,1,1,
-1,1,1,1,1,1,1,1,1,1,1,1,548,551,551,551,554,1,1,1,1,1,1,1,1,1,1,1,1,1
+871,871,871,871,871,871,871,871,871,871,871,871,871,871,872,873,874,873,875,871,871,871,871,871,871,871,871,871,871,871,
+871,871,871,871,871,871,871,871,871,871,871,871,871,871,876,877,877,877,878,871,871,871,871,871,871,871,871,871,871,871,
+871,871,871,871,871,871,871,871,871,871,871,871,871,871,879,880,881,880,882,871,871,871,871,871,871,871,871,871,871,871,
+871,871,871,871,871,871,871,871,871,871,871,871,871,871,883,883,884,883,883,871,871,871,871,871,871,871,871,871,871,871,
+885,885,885,885,885,885,885,885,885,885,885,885,871,871,883,886,889,892,883,871,871,885,885,885,885,885,885,885,885,885,
+895,895,895,895,895,895,895,895,895,895,895,895,896,871,871,897,897,897,871,871,900,895,895,895,895,895,895,895,895,895,
+850,850,850,850,850,850,850,850,850,850,850,862,901,885,885,897,897,897,885,885,902,865,850,850,850,850,850,850,850,850,
+1,1,1,1,1,903,1,1,1,1,1,834,906,895,895,897,897,897,895,895,907,838,1,1,1,903,1,1,1,1,
+1,1,1,908,911,911,914,1,1,1,1,847,850,850,850,853,1,847,850,850,850,853,908,911,914,1,1,1,1,1,
+1,1,1,1,1,1,1,1,825,828,831,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,834,837,838,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,847,850,853,1,1,903,1,1,1,1,1,1,1,903,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,908,911,911,914,1,1,1,1,908,911,911,914,825,828,831,1,1,1,
+1,903,1,1,1,1,1,1,825,828,828,831,1,1,1,1,1,1,1,1,1,1,1,1,834,837,838,1,1,1,
+908,911,914,1,1,1,1,1,834,857,858,838,1,1,1,1,1,1,1,1,1,1,1,1,847,850,853,1,1,1,
+1,1,1,1,1,1,1,1,834,859,860,838,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,903,850,850,853,1,1,1,1,1,1,1,1,1,1,1,1,903,1,1,1,1,1,
+1,1,1,1,1,1,1,908,911,914,1,1,1,1,1,1,1,1,1,1,1,1,1,908,911,911,914,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,825,828,831,1,1,1,1,1,1,1,1,1,1,1,825,828,828,831,1,
+1,1,1,1,1,1,1,1,1,1,1,834,837,838,1,1,1,1,1,1,1,1,1,1,1,834,857,858,838,1,
+1,1,1,1,1,1,1,1,1,1,1,847,850,853,1,1,1,1,903,1,1,1,1,1,1,834,859,860,838,1,
+1,1,1,1,903,1,1,1,1,1,1,1,1,1,1,1,1,908,911,914,1,1,1,1,1,847,903,850,853,1,
+1,1,1,908,911,914,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,908,911,914,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,825,828,828,828,831,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,825,841,837,837,837,844,831,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,825,841,837,837,917,837,918,844,828,831,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,825,841,837,837,919,837,837,837,837,837,844,828,831,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,834,837,837,837,837,837,837,837,837,837,837,837,838,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,834,837,837,837,920,837,837,837,920,837,837,837,838,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,834,837,837,837,837,837,837,837,837,837,837,865,853,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,847,850,850,862,837,837,837,865,850,850,850,853,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,847,850,850,850,853,1,1,1,1,1,1,1,1,1,1,1,1,1
 </data>
  </layer>
  <objectgroup id="2" name="objects">
   <object id="1" name="warp" x="256" y="32" width="16" height="16"><properties><property name="to_map" value="drowned_chapel"/><property name="to_x" type="int" value="8"/><property name="to_y" type="int" value="13"/><property name="facing" value="up"/></properties></object>
-  <object id="2" name="trainer" x="144" y="160" width="16" height="16"><properties><property name="display" value="Choir Elder Faye"/><property name="sprite" value="npc-choir2"/><property name="facing" value="down"/><property name="sight" type="int" value="4"/><property name="party" value="gothorita:46|lampent:46|mismagius:46"/><property name="flag" value="beat_faye"/><property name="prize" type="int" value="2760"/><property name="before" value="Faye: Turn your boat around. Some of us came here to sleep."/><property name="after" value="Faye: ...My husband's down there. In the dream, he isn't."/></properties></object>
-  <object id="3" name="trainer" x="400" y="208" width="16" height="16"><properties><property name="display" value="Choir Elder Ansgar"/><property name="sprite" value="npc-choir"/><property name="facing" value="left"/><property name="sight" type="int" value="4"/><property name="party" value="banette:46|cofagrigus:46|sableye:46"/><property name="flag" value="beat_ansgar"/><property name="prize" type="int" value="2760"/><property name="before" value="Ansgar: The Deacon said you'd come. He said you'd be kind. Kindness is cruel here."/><property name="after" value="Ansgar: Go on, then. Ring your alarm clock."/></properties></object>
-  <object id="4" name="trainer" x="192" y="304" width="16" height="16"><properties><property name="display" value="Bureau Diver Krill"/><property name="sprite" value="npc-swimmer2"/><property name="facing" value="right"/><property name="sight" type="int" value="4"/><property name="party" value="lanturn:47|jellicent:46"/><property name="flag" value="beat_krill"/><property name="prize" type="int" value="2820"/><property name="before" value="Krill: Survey team! We've got two days to map the Sound before they open the sea-gates. Out of the way!"/><property name="after" value="Krill: Two days. Then none of this matters."/></properties></object>
-  <object id="5" name="npc" x="256" y="448" width="16" height="16"><properties><property name="display" value="Medic Lorne"/><property name="sprite" value="npc-officer2"/><property name="facing" value="down"/><property name="script" value="heal_bellwater"/></properties></object>
-  <object id="6" name="npc" x="192" y="432" width="16" height="16"><properties><property name="display" value="Officer Sedge"/><property name="sprite" value="npc-officer"/><property name="facing" value="right"/><property name="script" value="tent_officer"/></properties></object>
+  <object id="2" name="trainer" x="144" y="160" width="16" height="16"><properties><property name="display" value="Choir Elder Faye"/><property name="sprite" value="npc-choir2"/><property name="facing" value="down"/><property name="sight" type="int" value="4"/><property name="party" value="gothorita:46|lampent:46|mismagius:46"/><property name="flag" value="beat_faye"/><property name="prize" type="int" value="2760"/><property name="before" value="Faye: Turn your boat around. Some of us came here to sleep."/><property name="after" value="Faye: ...My husband's down there. In the dream, he isn't."/><property name="music" value="battle_choir"/></properties></object>
+  <object id="3" name="trainer" x="400" y="208" width="16" height="16"><properties><property name="display" value="Choir Elder Ansgar"/><property name="sprite" value="npc-choir"/><property name="facing" value="left"/><property name="sight" type="int" value="4"/><property name="party" value="banette:46|cofagrigus:46|sableye:46"/><property name="flag" value="beat_ansgar"/><property name="prize" type="int" value="2760"/><property name="before" value="Ansgar: The Deacon said you'd come. He said you'd be kind. Kindness is cruel here."/><property name="after" value="Ansgar: Go on, then. Ring your alarm clock."/><property name="music" value="battle_choir"/></properties></object>
+  <object id="4" name="trainer" x="192" y="304" width="16" height="16"><properties><property name="display" value="Bureau Diver Krill"/><property name="sprite" value="npc-swimmer2"/><property name="facing" value="right"/><property name="sight" type="int" value="4"/><property name="party" value="lanturn:47|jellicent:46"/><property name="flag" value="beat_krill"/><property name="prize" type="int" value="2820"/><property name="before" value="Krill: Survey team! We've got two days to map the Sound before they open the sea-gates. Out of the way!"/><property name="after" value="Krill: Two days. Then none of this matters."/><property name="music" value="battle_bureau"/></properties></object>
+  <object id="5" name="npc" x="256" y="432" width="16" height="16"><properties><property name="display" value="Medic Lorne"/><property name="facing" value="down"/><property name="sprite" value="npc-officer2"/><property name="script" value="heal_bellwater"/></properties></object>
+  <object id="6" name="npc" x="192" y="432" width="16" height="16"><properties><property name="display" value="Officer Sedge"/><property name="facing" value="right"/><property name="sprite" value="npc-officer"/><property name="script" value="tent_officer"/></properties></object>
   <object id="7" name="sign" x="256" y="400" width="16" height="16"><properties><property name="dialog" value="BUREAU FIELD TENT - Bellwater Survey|Flood-gate countdown chalked on a board: 2"/></properties></object>
   <object id="8" name="spawn" x="256" y="48" width="16" height="16"><properties></properties></object>
  </objectgroup>

@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <map version="1.10" orientation="orthogonal" renderorder="right-down" width="12" height="8" tilewidth="16" tileheight="16" infinite="0" nextobjectid="4">
- <properties><property name="music" value="town"/><property name="heal_point" value='{"map": "saltreach_clinic", "tile": [5, 6]}'/><property name="battle_bg" value="indoor"/></properties>
+ <properties><property name="music" value="market"/><property name="heal_point" value='{"map": "saltreach_clinic", "tile": [5, 6]}'/><property name="battle_bg" value="indoor"/></properties>
  <tileset firstgid="1" source="../tiles.tsx"/>
  <layer id="1" name="ground" width="12" height="8">
   <data encoding="csv">
-157,158,158,158,158,158,158,158,158,158,158,157,
-157,159,159,161,161,160,160,161,161,159,159,157,
-157,161,161,161,161,161,161,161,161,161,161,157,
-157,161,163,163,163,161,161,161,161,161,161,157,
-157,161,161,161,161,161,161,161,162,161,161,157,
-157,161,161,161,161,164,161,161,161,161,161,157,
-157,161,161,161,161,161,161,161,161,161,161,157,
-157,161,161,161,161,165,161,161,161,161,161,157
+201,202,202,202,202,202,202,202,202,202,202,201,
+201,203,203,205,205,204,204,205,205,203,203,201,
+201,205,205,205,205,205,205,205,205,205,205,201,
+201,205,207,207,207,205,205,205,205,205,205,201,
+201,205,205,205,205,205,205,205,206,205,205,201,
+201,205,205,205,205,208,205,205,205,205,205,201,
+201,205,205,205,205,205,205,205,205,205,205,201,
+201,205,205,205,205,209,205,205,205,205,205,201
 </data>
  </layer>
  <objectgroup id="2" name="objects">
-  <object id="1" name="warp" x="80" y="112" width="16" height="16"><properties><property name="to_map" value="saltreach"/><property name="to_x" type="int" value="27"/><property name="to_y" type="int" value="13"/><property name="facing" value="down"/></properties></object>
+  <object id="1" name="warp" x="80" y="112" width="16" height="16"><properties><property name="to_map" value="saltreach"/><property name="to_x" type="int" value="28"/><property name="to_y" type="int" value="18"/><property name="facing" value="down"/></properties></object>
   <object id="2" name="npc" x="32" y="64" width="16" height="16"><properties><property name="display" value="Clerk Ottilie"/><property name="facing" value="down"/><property name="sprite" value="npc-clerk"/><property name="script" value="shop_saltreach"/></properties></object>
   <object id="3" name="spawn" x="80" y="96" width="16" height="16"><properties></properties></object>
  </objectgroup>

@@ -345,8 +345,22 @@ class ScriptRunner:
             self.game.push(BattleScene(self.game, party, wild=False,
                                        trainer_name=b.get("trainer"),
                                        weather=weather,
-                                       format=b.get("format", "single")))
+                                       format=b.get("format", "single"),
+                                       music=b.get("music") or None,
+                                       victory=b.get("victory") or None))
             return WAIT
+        if key == "music":
+            m = step["music"]
+            if isinstance(m, dict):
+                if m.get("name"):
+                    self.game.audio.play_music(m["name"], loop=m.get("loop", True))
+                else:
+                    self.game.audio.stop_music()
+            elif m:
+                self.game.audio.play_music(m)
+            else:
+                self.game.audio.stop_music()
+            return None
         if key == "shop":
             if self.parallel:
                 return None

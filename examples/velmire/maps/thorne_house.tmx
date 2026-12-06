@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <map version="1.10" orientation="orthogonal" renderorder="right-down" width="10" height="7" tilewidth="16" tileheight="16" infinite="0" nextobjectid="4">
- <properties><property name="music" value="town"/><property name="heal_point" value='{"map": "mossgrave_clinic", "tile": [5, 6]}'/><property name="battle_bg" value="indoor"/></properties>
+ <properties><property name="music" value="mossgrave"/><property name="heal_point" value='{"map": "mossgrave_clinic", "tile": [5, 6]}'/><property name="battle_bg" value="indoor"/></properties>
  <tileset firstgid="1" source="../tiles.tsx"/>
  <layer id="1" name="ground" width="10" height="7">
   <data encoding="csv">
-157,158,158,158,158,158,158,158,158,157,
-157,159,159,172,161,167,159,159,162,157,
-157,161,161,161,161,161,161,161,161,157,
-157,161,164,164,161,161,163,163,161,157,
-157,161,169,161,161,161,161,161,161,157,
-157,161,161,161,161,161,161,162,161,157,
-157,161,161,161,165,161,161,161,161,157
+201,202,202,202,202,202,202,202,202,201,
+201,203,203,216,205,211,203,203,206,201,
+201,205,205,205,205,205,205,205,205,201,
+201,205,208,208,205,205,207,207,205,201,
+201,205,213,205,205,205,205,205,205,201,
+201,205,205,205,205,205,205,206,205,201,
+201,205,205,205,209,205,205,205,205,201
 </data>
  </layer>
  <objectgroup id="2" name="objects">

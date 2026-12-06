@@ -49,6 +49,7 @@ class TrainerSpawn:
     sprite: str = ""               # character sheet file; "" -> npc.png
     visible_if: str = ""           # stand here only while this flag is set
     visible_unless: str = ""       # ...and not once this flag is set
+    music: str = ""                # battle song; "" -> battle_trainer
 
 
 @dataclass
@@ -136,7 +137,7 @@ class TileMap:
                     p.get("before", "...").split("|"),
                     p.get("after", "...").split("|"),
                     p.get("sprite", ""), p.get("visible_if", ""),
-                    p.get("visible_unless", "")))
+                    p.get("visible_unless", ""), p.get("music", "")))
             elif obj.name == "trigger":
                 self.triggers.append(TriggerSpawn(
                     t, p.get("script", ""), p.get("unless_flag", ""),

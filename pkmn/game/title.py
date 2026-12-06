@@ -1,7 +1,29 @@
-"""Title screen: logo / "Press Start" / New Game or Continue menu."""
+"""Title screen: logo / "Press Start" / New Game or Continue menu.
+
+game.json "title" keys: text, music, art (one still image), and an
+optional animated `scene`, drawn at its own pixel size and scaled up to
+the screen:
+
+    "scene": {"size": [256, 192], "layers": [
+        {"image": "title/sky.png"},
+        {"image": "title/clouds.png", "scroll": [0.15, 0]},   # px/frame, wraps
+        {"image": "title/beam.png", "frames": 16, "fps": 8, "blend": "add"},
+        {"image": "title/sea.png", "frames": 4, "fps": 4, "y": 120},
+        {"rain": {"count": 80, "speed": 3.5, "slant": 1.0,
+                  "color": [150, 170, 210]}},
+        {"flash": {"every": 420, "frames": 8, "color": [210, 220, 255],
+                   "alpha": 110}},
+        {"image": "title/logo.png", "x": 64, "y": 12, "fade_in": 45,
+         "bob": [1, 150]}],                   # amplitude px, period frames
+     "hide_text": true}
+
+An image layer with `frames` is a horizontal strip of equal frames.
+"""
 from __future__ import annotations
 
+import math
 import os
+import random
 
 import pygame
 
@@ -20,6 +42,8 @@ class TitleScene(Scene):
         music = ti.get("music", "title")
         game.audio.play_music(music)
         self._art = self._load_art(game, ti.get("art"))
+        self._scene = TitleArt.load(game.game_dir, ti.get("scene"))
+        self._hide_text = bool(ti.get("hide_text")) and self._scene is not None
         self._phase = "start"   # "start" | "menu"
         self._cursor = 0
         self._blink = 0
@@ -88,17 +112,22 @@ class TitleScene(Scene):
 
     def update(self) -> None:
         self._blink = (self._blink + 1) % 60
+        if self._scene:
+            self._scene.update()
 
     def draw(self, surf) -> None:
         surf.fill((8, 12, 24))
         font = self.game.assets.font
         big = self.game.assets.font_big
+        if self._scene:
+            self._scene.draw(surf)
 
         # title text
         title_surf = big.render(self._title_text, True, (240, 240, 220))
         tw = title_surf.get_width()
         ty = LOGICAL_H // 4
-        surf.blit(title_surf, (LOGICAL_W // 2 - tw // 2, ty))
+        if not self._hide_text:
+            surf.blit(title_surf, (LOGICAL_W // 2 - tw // 2, ty))
 
         # optional art
         art_y = ty + title_surf.get_height() + 16 * S
@@ -110,8 +139,12 @@ class TitleScene(Scene):
         if self._phase == "start":
             if self._blink < 40:
                 ps = font.render("Press START", True, (220, 220, 200))
-                surf.blit(ps, (LOGICAL_W // 2 - ps.get_width() // 2,
-                               LOGICAL_H * 5 // 8))
+                x, y = LOGICAL_W // 2 - ps.get_width() // 2, LOGICAL_H * 5 // 8
+                if self._scene:              # keep it legible over the art
+                    y = LOGICAL_H * 13 // 16
+                    sh = font.render("Press START", True, (10, 12, 24))
+                    surf.blit(sh, (x + S, y + S))
+                surf.blit(ps, (x, y))
         else:
             # draw menu box
             box_w, box_h = 120 * S, (len(self._options) * 16 + 12) * S
@@ -126,3 +159,108 @@ class TitleScene(Scene):
                                 TEXT, self._blink)
                 surf.blit(font.render(label, True, TEXT),
                           (bx + 16 * S, iy))
+
+
+class TitleArt:
+    """The animated title scene (see the module docstring)."""
+
+    def __init__(self, size, layers):
+        self.w, self.h = size
+        self.layers = layers
+        self.t = 0
+        self.canvas = pygame.Surface((self.w, self.h))
+        rnd = random.Random(7)
+        for ly in layers:
+            if "rain" in ly:
+                r = ly["rain"]
+                ly["_drops"] = [[rnd.uniform(0, self.w), rnd.uniform(0, self.h),
+                                 rnd.uniform(0.7, 1.3), rnd.choice((2, 3, 3, 4))]
+                                for _ in range(int(r.get("count", 60)))]
+
+    @classmethod
+    def load(cls, game_dir, spec):
+        if not spec or not isinstance(spec, dict):
+            return None
+        size = tuple(spec.get("size", (LOGICAL_W // S, LOGICAL_H // S)))
+        layers = []
+        try:
+            for raw in spec.get("layers", []):
+                ly = dict(raw)
+                if "image" in ly:
+                    path = os.path.join(game_dir, ly["image"])
+                    if not os.path.exists(path):
+                        continue
+                    img = pygame.image.load(path).convert_alpha()
+                    n = max(1, int(ly.get("frames", 1)))
+                    fw = img.get_width() // n
+                    ly["_frames"] = [img.subsurface((i * fw, 0, fw, img.get_height()))
+                                     for i in range(n)]
+                layers.append(ly)
+        except Exception:
+            return None
+        return cls(size, layers) if layers else None
+
+    def update(self):
+        self.t += 1
+        for ly in self.layers:
+            if "_drops" in ly:
+                r = ly["rain"]
+                sp, sl = float(r.get("speed", 3)), float(r.get("slant", 1))
+                for d in ly["_drops"]:
+                    d[0] += sl * d[2]
+                    d[1] += sp * d[2]
+                    if d[1] > self.h:
+                        d[1] -= self.h + 6
+                        d[0] = (d[0] * 7.31 + 13) % self.w
+                    if d[0] > self.w:
+                        d[0] -= self.w
+
+    def draw(self, surf):
+        c, t = self.canvas, self.t
+        c.fill((0, 0, 0))
+        for ly in self.layers:
+            if "_frames" in ly:
+                fr = ly["_frames"]
+                img = fr[int(t * ly.get("fps", 0) / 60) % len(fr)] if len(fr) > 1 else fr[0]
+                x, y = float(ly.get("x", 0)), float(ly.get("y", 0))
+                if "bob" in ly:
+                    amp, per = ly["bob"]
+                    y += round(amp * math.sin(2 * math.pi * t / max(1, per)))
+                fade = ly.get("fade_in")
+                if fade:
+                    img = img.copy()
+                    img.set_alpha(int(255 * min(1.0, t / fade)))
+                flags = pygame.BLEND_RGB_ADD if ly.get("blend") == "add" else 0
+                sx, sy = ly.get("scroll", (0, 0))
+                if sx or sy:
+                    iw, ih = img.get_size()
+                    ox = int(x + sx * t) % iw
+                    oy = int(y + sy * t) % ih if sy else int(y)
+                    for dx in (ox - iw, ox):
+                        c.blit(img, (dx, oy), special_flags=flags)
+                        if sy:
+                            c.blit(img, (dx, oy - ih), special_flags=flags)
+                else:
+                    c.blit(img, (int(x), int(y)), special_flags=flags)
+            elif "_drops" in ly:
+                r = ly["rain"]
+                col = tuple(r.get("color", (150, 170, 210)))
+                sl = float(r.get("slant", 1)) / max(0.1, float(r.get("speed", 3)))
+                for x, y, k, ln in ly["_drops"]:
+                    pygame.draw.line(c, col, (int(x), int(y)),
+                                     (int(x - sl * ln), int(y - ln)))
+            elif "flash" in ly:
+                f = ly["flash"]
+                every, n = int(f.get("every", 400)), int(f.get("frames", 8))
+                k = t % every
+                if k < n:
+                    a = int(f.get("alpha", 100) * (1 - k / n) *
+                            (0.6 if k in (1, 2) else 1.0))
+                    o = pygame.Surface((self.w, self.h))
+                    o.fill(tuple(f.get("color", (220, 225, 255))))
+                    o.set_alpha(a)
+                    c.blit(o, (0, 0))
+        sw, sh = surf.get_size()
+        k = min(sw // self.w, sh // self.h) or 1
+        big = pygame.transform.scale(c, (self.w * k, self.h * k))
+        surf.blit(big, ((sw - self.w * k) // 2, (sh - self.h * k) // 2))

@@ -282,7 +282,8 @@ class TimelineMixin:
         self._posted = True
         st = self.game.state
         if self.eng.winner == P1:
-            self.game.audio.play_music("victory", loop=False)
+            self.game.audio.play_music(
+                getattr(self, "victory_music", "victory"), loop=False)
         if self.eng.winner == "caught" and self.eng.caught_pokemon is not None:
             mon = self.eng.caught_pokemon
             st.register_caught(mon.species_id)

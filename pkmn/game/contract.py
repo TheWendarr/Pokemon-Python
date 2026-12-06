@@ -130,7 +130,8 @@ OBJECT_TYPES: dict[str, set[str]] = {
     "npc":     {"display", "facing", "dialog", "heal", "script",
                 "visible_unless", "visible_if", "sprite"},
     "trainer": {"display", "facing", "sight", "party", "prize", "flag",
-                "before", "after", "sprite", "visible_if", "visible_unless"},
+                "before", "after", "sprite", "visible_if", "visible_unless",
+                "music"},
     "trigger": {"script", "unless_flag", "when", "time"},
     "sign":    {"dialog", "script"},
     "spawn":   set(),
@@ -144,7 +145,7 @@ TRIGGER_WHEN: set[str] = {"step", "enter", "autorun", "parallel"}
 # if/while/event-pages: flag, var, self_switch, item, money, not, all, any.
 SCRIPT_COMMANDS: set[str] = {
     # dialogue / flow
-    "say", "wait", "choice", "shop", "pc", "battle",
+    "say", "wait", "choice", "shop", "pc", "battle", "music",
     # state: flags / money / items / badges
     "heal", "give_item", "give_money", "take_money",
     "set_flag", "clear_flag", "give_pokemon", "give_badge",

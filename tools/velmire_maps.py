@@ -21,6 +21,7 @@ import pygame
 
 import art
 import velmire_art as V
+import velmire_terrain as VT
 
 T = 16
 FRAMES, FRAME_MS = 3, 320
@@ -28,12 +29,54 @@ FRAMES, FRAME_MS = 3, 320
 # ── tile definitions ─────────────────────────────────────────────────
 # name -> (painter(s, ground_painter, phase), flags, animated)
 GROUNDS = {
-    "grass": V.grass, "peat": V.peat, "moss": V.moss, "salt": V.salt,
-    "sand": V.sand, "cobble": V.cobble, "dirt": V.dirt, "cave": V.cave_floor,
+    "grass": VT.grass, "peat": VT.peat, "moss": VT.moss, "salt": VT.salt,
+    "sand": VT.sand, "cobble": VT.cobble, "dirt": VT.dirt, "cave": V.cave_floor,
     "wood": V.floor_wood, "tile": V.floor_tile, "stone": V.floor_stone,
+    "flagstone": VT.stone_floor,
     "deck": lambda s: V.boardwalk(s, True),
 }
-WATERS = {"sea": V.water, "bog": V.bog_water, "flood": V.water_inside}
+WATERS = {"sea": lambda s, p: VT.water(s, p, "sea"),
+          "bog": lambda s, p: VT.water(s, p, "bog"),
+          "flood": lambda s, p: VT.water(s, p, "flood")}
+
+
+def ground_painter(gk):
+    """Painter for a ground key: a ground name, optionally suffixed
+    '^level' (higher terraces are lit a little brighter), or an
+    elevation key tuple (rim, notch, shadow) whose ground shows."""
+    if isinstance(gk, tuple):
+        return lambda s: paint_elev(s, gk)
+    base, _, lvl = gk.partition("^")
+    f = GROUNDS[base]
+    if not lvl or lvl == "0":
+        return f
+
+    def p(s):
+        f(s)
+        VT.tint(s, int(lvl))
+    return p
+
+
+def paint_elev(s, key):
+    kind, gname, style = key[0], key[1], key[2]
+    g = ground_painter(gname)
+    if kind == "rim":
+        VT.rim(s, g, style, *key[3:])
+    elif kind == "notch":
+        VT.notch(s, g, style, key[3])
+    elif kind == "shadow":
+        VT.shadow(s, g, style=style)
+    elif kind == "face":
+        part, side, lip = key[3:6]
+        VT.face(s, g, style, part, side, lip)
+    elif kind == "stairs":
+        skind, left, right, wood = key[3:7]
+        VT.stairs(s, g, style, skind, left, right, wood)
+    elif kind == "drop":                       # a face you can hop down
+        VT.face(s, g, style, "face", key[3], True)
+        VT.ledge_lip(s, style)
+    else:
+        raise ValueError(key)
 
 
 def _g(f):
@@ -52,8 +95,10 @@ def _anim(f, *a):
 
 TILES = {
     # walkable decoration
-    "flowers": (_on(V.flowers), {}, False),
-    "flowers_w": (_on(V.flowers, petal=(236, 236, 246)), {}, False),
+    "flowers": (_on(VT.flowers), {}, False),
+    "flowers_w": (_on(VT.flowers, petal=(236, 236, 246)), {}, False),
+    "flowers_y": (_on(VT.flowers, petal=(240, 200, 90), seed=35), {}, False),
+    "spores": (_on(VT.glow_specks), {}, False),
     "small_caps": (_g(V.small_caps), {}, False),
     "board_v": (_g(V.boardwalk), {}, False),
     "board_h": (_g(lambda s: V.boardwalk(s, True)), {}, False),
@@ -61,11 +106,11 @@ TILES = {
     "nets": (_on(V.nets), {}, False),
     "dark": (_g(lambda s: s.fill((20, 16, 22))), {}, False),
     # tall grass (wild encounters)
-    "sedge": (_g(V.sedge), {"grass": True}, False),
-    "glowgrass": (_g(V.glowgrass), {"grass": True}, False),
-    "saltgrass": (_g(V.salt_grass), {"grass": True}, False),
-    "beachgrass": (_g(V.beach_grass), {"grass": True}, False),
-    "tall": (_g(V.tall_grass), {"grass": True}, False),
+    "sedge": (_g(VT.sedge), {"grass": True}, False),
+    "glowgrass": (_g(VT.glowgrass), {"grass": True}, False),
+    "saltgrass": (_g(VT.saltgrass), {"grass": True}, False),
+    "beachgrass": (_g(VT.beachgrass), {"grass": True}, False),
+    "tall": (_g(VT.tall), {"grass": True}, False),
     # water
     "lily": (_anim(V.lily), {"surf": True}, True),
     "waterfall": (_anim(V.waterfall), {"surf": True, "waterfall": True}, True),
@@ -76,16 +121,24 @@ TILES = {
     "sunk_m": (_anim(lambda s, p: V.sunken_roof(s, "", p)), {"blocked": True}, True),
     "sunk_r": (_anim(lambda s, p: V.sunken_roof(s, "r", p)), {"blocked": True}, True),
     # solid
-    "conifer": (_on(V.conifer), {"blocked": True}, False),
-    "broadleaf": (_on(V.broadleaf), {"blocked": True}, False),
+    "conifer": (_on(VT.conifer), {"blocked": True}, False),
+    "broadleaf": (_on(VT.broadleaf), {"blocked": True}, False),
+    "darkpine": (_on(VT.conifer, ramp=[(10, 24, 30), (18, 40, 44), (28, 62, 58),
+                                        (46, 90, 74), (78, 122, 96)], seed=29),
+                 {"blocked": True}, False),
     "glowcap": (lambda s, g, p: V.glowcap(s, p, g), {"blocked": True}, True),
     "headbutt": (_on(V.headbutt_tree), {"blocked": True, "headbutt_tree": True}, False),
     "cattail": (_g(V.cattail), {"blocked": True}, False),
     "stump": (_on(V.stump), {"blocked": True}, False),
-    "boulder": (_on(V.boulder), {"blocked": True}, False),
+    "boulder": (_on(VT.boulder), {"blocked": True}, False),
+    "boulder_salt": (_on(VT.boulder, "salt"), {"blocked": True}, False),
+    "crag": (_g(VT.crag), {"blocked": True}, False),
+    "crag_salt": (_g(lambda s: VT.crag(s, "salt")), {"blocked": True}, False),
+    "crag_moss": (_g(lambda s: VT.crag(s, "mossrock")), {"blocked": True}, False),
+    "crag_earth": (_g(lambda s: VT.crag(s, "earth")), {"blocked": True}, False),
     "salt_pile": (_g(V.salt_pile), {"blocked": True}, False),
-    "cliff": (_g(V.cliff), {"blocked": True}, False),
-    "cliff_salt": (_g(lambda s: V.cliff(s, (200, 194, 184))), {"blocked": True}, False),
+    "cliff": (_g(VT.crag), {"blocked": True}, False),
+    "cliff_salt": (_g(lambda s: VT.crag(s, "salt")), {"blocked": True}, False),
     "cliff_top": (_on(V.cliff_top), {"blocked": True}, False),
     "cave_wall": (_g(V.cave_wall), {"blocked": True}, False),
     "cave_mouth": (_g(V.cave_entrance), {}, False),
@@ -100,9 +153,9 @@ TILES = {
     "crate": (_on(V.crate), {"blocked": True}, False),
     "barrel": (_on(V.barrel), {"blocked": True}, False),
     # one-way ledges
-    "ledge_down": (_on(V.ledge, "down"), {"ledge_down": True}, False),
-    "ledge_left": (_on(V.ledge, "left"), {"ledge_left": True}, False),
-    "ledge_right": (_on(V.ledge, "right"), {"ledge_right": True}, False),
+    "ledge_down": (_on(VT.ledge, "down"), {"ledge_down": True}, False),
+    "ledge_left": (_on(VT.ledge, "left"), {"ledge_left": True}, False),
+    "ledge_right": (_on(VT.ledge, "right"), {"ledge_right": True}, False),
     # field-move obstacles: drawn on an upper layer over the ground
     "bramble": (_on(V.bramble), {"blocked": True, "cuttable": True}, False),
     "rubble": (_on(V.rubble), {"blocked": True, "rock_smash": True}, False),
@@ -139,6 +192,8 @@ TILES = {
     "bell_br": (_g(lambda s: V.bell_great(s, "br")), {"blocked": True}, False),
 }
 UPPER = {"bramble", "rubble"}           # live on the upper layer
+WATERY = {"@water", "lily", "waterfall", "sea_rock", "punt", "chimney",
+          "sunk_l", "sunk_m", "sunk_r", "board_v", "board_h"}
 
 # map-relative roles a legend char can name
 ROLES = {".": "@ground", ":": "@path", "~": "@water", ",": "@tall",
@@ -155,7 +210,8 @@ OUTDOOR = {
     "H": "rails", "M": "minecart", "Z": "mine_beam", "E": "stump",
     "&": "chimney", "(": "sunk_l", "+": "sunk_m", ")": "sunk_r",
     "N": "sign", "A": "small_caps", "D": "cave_mouth", "!": "dark",
-    "%": "@bldg",
+    "%": "@bldg", "/": "@stairs", "[": "@woodstairs", "$": "@crag",
+    "?": "flowers_y", "'": "spores", "@": "darkpine",
 }
 ROOM = {
     "#": "@wall", "Y": "wall_win", "K": "books", "J": "jars", "C": "counter",
@@ -209,14 +265,16 @@ class Tileset:
     def _paint(self, s, key):
         kind = key[0]
         if kind == "ground":
-            GROUNDS[key[1]](s)
+            ground_painter(key[1])(s)
+        elif kind == "elev":
+            paint_elev(s, key[1:])
         elif kind == "water":
             WATERS[key[1]](s, key[-1])
         elif kind == "tile":
             _, name, ground = key[:3]
             phase = key[3] if len(key) > 3 else 0
             paint = TILES[name][0]
-            paint(s, GROUNDS[ground], phase)
+            paint(s, ground_painter(ground), phase)
         elif kind == "edge":
             _, inner_kind, inner, outer, mask = key[:5]
             phase = key[5] if len(key) > 5 else 0
@@ -224,9 +282,9 @@ class Tileset:
             if inner_kind == "water":
                 WATERS[inner](a, phase)
             else:
-                GROUNDS[inner](a)
+                ground_painter(inner)(a)
             b = pygame.Surface((T, T))
-            GROUNDS[outer](b)
+            ground_painter(outer)(b)
             if inner_kind == "water":
                 art.blend_edges(s, a, b, mask, depth=(2, 4),
                                 foam=(222, 238, 250) if inner == "sea" else None)
@@ -235,7 +293,7 @@ class Tileset:
                                 rim=art.shade(a.get_at((8, 8))[:3], -0.22))
         elif kind == "bldg":
             _, style, part, ground = key
-            GROUNDS[ground](s)
+            ground_painter(ground)(s)
             top = pygame.Surface((T, T), pygame.SRCALPHA)
             if style == "lighthouse":
                 V.lighthouse(top, part)
@@ -288,7 +346,8 @@ class Map:
     def __init__(self, name, rows, *, room=False, ground="grass",
                  path=None, water="sea", tall="tall", tree="conifer",
                  deco="flowers", cliff="cliff", wall="wall", props=None,
-                 markers=None, objects=None):
+                 markers=None, objects=None, heights=None, rock="granite",
+                 crag="crag"):
         self.name = name
         w = max(len(r) for r in rows)
         bad = [i for i, r in enumerate(rows) if len(r) != w]
@@ -300,6 +359,12 @@ class Map:
         self.ground, self.path, self.water = ground, path or ground, water
         self.tall, self.tree, self.deco = tall, tree, deco
         self.cliff, self.wall = cliff, wall
+        self.rock, self.crag = rock, crag
+        self.heights = None
+        if heights:
+            if len(heights) != self.h or any(len(r) != w for r in heights):
+                raise ValueError(f"{name}: heights grid is not {w}x{self.h}")
+            self.heights = [list(r) for r in heights]
         self.props = dict(props or {})
         self.markers = markers or {}
         self.extra = objects or []          # (kind, x, y, props)
@@ -341,9 +406,68 @@ class Map:
         if c in ("lily", "waterfall", "sea_rock", "punt", "chimney",
                  "sunk_l", "sunk_m", "sunk_r"):
             return "water"
+        if c in ("@stairs", "@woodstairs"):
+            return "path"
         if c in ("@path", "board_v", "board_h", "mat"):
+            ev = self.elev(x, y)
+            if ev and ev[0] in ("face", "rim"):
+                return "other"
             return "path"
         return "other"
+
+    # ── elevation ────────────────────────────────────────────────────
+    def level(self, x, y):
+        """(level, masonry?) of a cell; outside the map, the nearest
+        edge cell (so map borders never grow rims)."""
+        if not self.heights:
+            return 0, False
+        x = min(max(x, 0), self.w - 1)
+        y = min(max(y, 0), self.h - 1)
+        ch = self.heights[y][x]
+        if ch.isdigit():
+            return int(ch), False
+        if "A" <= ch <= "J":                    # natural rock, 10-19
+            return 10 + ord(ch) - ord("A"), False
+        if "a" <= ch <= "t":                    # masonry terraces, 0-19
+            return ord(ch) - ord("a"), True
+        raise ValueError(f"{self.name}: bad height {ch!r} at {x},{y}")
+
+    def L(self, x, y):
+        return self.level(x, y)[0]
+
+    def rock_at(self, x, y):
+        return "masonry" if self.level(x, y)[1] else self.rock
+
+    def elev(self, x, y):
+        """What the terrain does at this cell because of height changes:
+        ('face', part, side, lip), ('rim', n, w, e), ('notch', corner),
+        ('shadow',) or None."""
+        if not self.heights:
+            return None
+        if self.cell(x, y) in WATERY:           # water just lies at its level
+            return None
+        h0 = self.L(x, y)
+
+        def lower(dx, dy):
+            return self.L(x + dx, y + dy) < h0
+        n, s_, w, e = lower(0, -1), lower(0, 1), lower(-1, 0), lower(1, 0)
+        side = ("l" if w else "") + ("r" if e else "")
+        if s_:
+            above = (self.L(x, y - 1) == h0 and y > 0
+                     and self.L(x, y + 1) <= h0 - 2)
+            return ("face", "face", side, not above)
+        if (y + 2 < self.h and self.L(x, y + 1) == h0
+                and self.L(x, y + 2) <= h0 - 2):
+            return ("face", "face_top", side, True)
+        if n or w or e:
+            return ("rim", n, w, e)
+        for corner, dx, dy in (("nw", -1, -1), ("ne", 1, -1),
+                               ("sw", -1, 1), ("se", 1, 1)):
+            if lower(dx, dy):
+                return ("notch", corner)
+        if self.L(x, y - 1) > h0:
+            return ("shadow",)
+        return None
 
     def mask(self, x, y, kind) -> int:
         def out(xx, yy):
@@ -419,25 +543,61 @@ class Map:
 
     def resolve(self, ts: Tileset, x, y):
         """(ground_id, upper_id or None) for one cell."""
-        g = self.ground
+        lv = self.L(x, y)
+        g = self.ground if self.room or not self.heights else f"{self.ground}^{lv}"
+        pathg = self.path if self.room or not self.heights else f"{self.path}^{lv}"
+        style = self.rock_at(x, y)
+        ev = self.elev(x, y)
         if (x, y) in self.buildings:
             style, part = self.buildings[(x, y)]
             flags = {} if (x, y) in self.doors else {"blocked": True}
             return ts.get(("bldg", style, part, g), flags), None
         c = self.cell(x, y)
+        if c in ("@stairs", "@woodstairs"):
+            kind = "face"
+            if ev and ev[0] == "face":
+                kind = ev[1]
+            elif ev and ev[0] == "rim":
+                kind = "back" if ev[1] else "side"
+            is_st = lambda xx: (0 <= xx < self.w and self.rows[y][xx] in "/[")
+            key = ("elev", "stairs", g, style, kind, not is_st(x - 1),
+                   not is_st(x + 1), c == "@woodstairs")
+            return ts.get(key), None
+        if ev and ev[0] == "face":
+            _, part, side, lip = ev
+            if c == "ledge_down" and part == "face":
+                return ts.get(("elev", "drop", g, style, side),
+                              {"ledge_down": True}), None
+            if c not in ("@ground", "@tree", "@crag", "@cliff"):
+                raise ValueError(f"{self.name}: {c} on a cliff face at {x},{y}")
+            return ts.get(("elev", "face", g, style, part, side, lip),
+                          {"blocked": True}), None
+        edge_flags = {}
+        if ev and ev[0] == "rim":
+            if c in ("@path", "board_v", "board_h", "@water"):
+                raise ValueError(f"{self.name}: {c} on a terrace rim at {x},{y}"
+                                 " (use stairs)")
+            g = ("rim", g, style, *ev[1:])
+            edge_flags = {"blocked": True}
+        elif ev and ev[0] == "notch":
+            g = ("notch", g, style, ev[1])
+        elif ev and ev[0] == "shadow" and c in ("@ground", "@tall"):
+            g = ("shadow", g, style)
         if c == "@ground":
-            return ts.get(("ground", g)), None
+            return ts.get(("ground", g), edge_flags or None), None
         if c == "@path":
-            if self.path != g and not self.room:
+            gplain = g if isinstance(g, str) else g[1]
+            if self.path != self.ground and not self.room:
                 m = self.mask(x, y, "path")
                 if m:
-                    return ts.get(("edge", "ground", self.path, g, m)), None
-            return ts.get(("ground", self.path)), None
+                    return ts.get(("edge", "ground", pathg, gplain, m)), None
+            return ts.get(("ground", pathg)), None
         if c == "@water":
             m = self.mask(x, y, "water")
             surf = {"surf": True}
             if m:
-                return ts.get(("edge", "water", self.water, g, m), surf, True), None
+                gplain = g if isinstance(g, str) else g[1]
+                return ts.get(("edge", "water", self.water, gplain, m), surf, True), None
             return ts.get(("water", self.water), surf, True), None
         if c == "@tall":
             c = self.tall
@@ -447,6 +607,8 @@ class Map:
             c = self.deco
         elif c == "@cliff":
             c = self.cliff
+        elif c == "@crag":
+            c = self.crag
         elif c == "@wall":
             below = self.rows[y + 1][x] if y + 1 < self.h else "#"
             face = below not in ("#", " ", "^") and self.legend.get(below) != "@wall"
@@ -460,9 +622,11 @@ class Map:
         if c in GROUNDS:
             return ts.get(("ground", c)), None
         paint, flags, animated = TILES[c]
+        if edge_flags:
+            flags = dict(flags, **edge_flags)
         tid = ts.get(("tile", c, g), flags, animated)
         if c in UPPER:
-            return ts.get(("ground", g)), tid
+            return ts.get(("ground", g), edge_flags or None), tid
         return tid, None
 
 
@@ -567,6 +731,8 @@ class Region:
                 for kind in OBJ_KEYS:
                     if kind in spec:
                         objs.append((kind, x, y, dict(spec[kind])))
+                for kind, p in spec.get("also", ()):
+                    objs.append((kind, x, y, dict(p)))
         for kind, x, y, p in m.extra:
             objs.append((kind, x, y, dict(p)))
         if not any(o[0] == "spawn" for o in objs):

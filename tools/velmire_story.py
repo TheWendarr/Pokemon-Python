@@ -52,18 +52,35 @@ def ALL(*c):
     return {"all": list(c)}
 
 
+# (map, marker) -> [x, y], filled in by make_velmire_region.build_region
+# so scripts can name places on the maps instead of hard-coding tiles.
+POS: dict = {}
+
+
+def warp_to(map_id, marker, facing):
+    x, y = POS[(map_id, marker)]
+    return {"warp": {"map": map_id, "x": x, "y": y, "facing": facing}}
+
+
 def by_hero(wren, tamsin, ansel):
     """Run a different step list for each traveller."""
     return if_flag("hero_wren", wren,
                    [if_flag("hero_tamsin", tamsin, ansel)])
 
 
-def battle(name, party, flag_=None, prize=0, fmt="single"):
+def battle(name, party, flag_=None, prize=0, fmt="single", music=None,
+           victory="victory_boss"):
+    """A scripted battle. Story battles are boss fights: they take a boss
+    `music` (see tools/velmire_score.py) and the boss victory fanfare."""
     b = {"trainer": name, "party": party, "prize": prize}
     if flag_:
         b["flag"] = flag_
     if fmt != "single":
         b["format"] = fmt
+    if music:
+        b["music"] = music
+    if victory:
+        b["victory"] = victory
     return {"battle": b}
 
 
@@ -347,7 +364,7 @@ def scripts() -> dict:
         say("Capt. Brask: Ferrow's Landing. Hold on to something; there's"
             " nobody awake on the quay to catch a rope."),
         {"screen": {"kind": "fade", "color": [0, 0, 0], "frames": 40}},
-        {"warp": {"map": "ferrows_landing", "x": 16, "y": 24, "facing": "up"}},
+        warp_to("ferrows_landing", "i", "up"),
     ]
     S["brask_deck"] = [say("Capt. Brask: Rain's not letting up. It never"
                            " does, coming into the delta.")]
@@ -383,7 +400,7 @@ def scripts() -> dict:
             " without checking in at the Bureau Post first.",
             "Officer Brin: That's the building with the slate roof. I"
             " know. They all look grey in this rain."),
-        {"warp": {"map": "ferrows_landing", "x": 15, "y": 4, "facing": "down"}},
+        warp_to("ferrows_landing", "z", "down"),
     ]
     S["officer_brin"] = pages(
         when(None, say("Officer Brin: My Pokemon has Insomnia. I've got"
@@ -574,7 +591,8 @@ def scripts() -> dict:
              say("Sister Hesper: The Deacon says the bell rings for everyone"
                  " we've lost. In the dream, they come back.",
                  "Sister Hesper: I won't let you wake them up."),
-             battle("Sister Hesper", HESPER, "beat_hesper", 4400),
+             battle("Sister Hesper", HESPER, "beat_hesper", 4400,
+                    music="battle_boss_minor"),
              say("Sister Hesper: ...You fight like someone who has never"
                  " lost anybody.",
                  "Sister Hesper: Here. Read it, since you're so clever."),
@@ -697,7 +715,7 @@ def scripts() -> dict:
                  "Officer Ada: We do everything together, so we'll fight"
                  " you together!"),
              battle("Officers Ada & Ebb", TWINS, "beat_twins", 5400,
-                    fmt="double"),
+                    fmt="double", music="battle_boss_medium"),
              say("Officer Ebb: Two on two and we still lost?",
                  "Officer Ada: The Captain's inside. Don't tell him we let"
                  " you in."),
@@ -722,7 +740,8 @@ def scripts() -> dict:
                  " Tomorrow morning, every Munna and Musharna in this pen.",
                  "Capt. Hale: I'm not going to let you open that gate"
                  " on the strength of a hymn. Convince me."),
-             battle("Capt. Hale", HALE, "beat_hale", 7200),
+             battle("Capt. Hale", HALE, "beat_hale", 7200,
+                    music="battle_boss_medium"),
              say("Capt. Hale: ...All right. All right."),
              {"screen": {"kind": "flash", "color": [255, 255, 255],
                          "frames": 20}},
@@ -991,7 +1010,8 @@ def scripts() -> dict:
                       " You know that. You're keeping her here.",
                       "Deacon Aldous: I'm keeping her safe.")]),
              say("Deacon Aldous: I won't let you wake her."),
-             battle("Deacon Aldous", ALDOUS, "beat_aldous", 10800),
+             battle("Deacon Aldous", ALDOUS, "beat_aldous", 10800,
+                    music="battle_boss_major"),
              say("Deacon Aldous: ...",
                  "Deacon Aldous: She's behind the bell. Talk to her. If"
                  " she wants to wake, I won't stop her. I never could have."),
@@ -1035,7 +1055,7 @@ def scripts() -> dict:
                  " shaking with dream-mist.",
                  "The Dreaming Bell won't let her go!"),
              battle("The Dreaming Bell", DREAMING_BELL, "beat_bell", 0,
-                    fmt="double"),
+                    fmt="double", music="battle_final"),
              {"screen": {"kind": "flash", "color": [255, 255, 255],
                          "frames": 60}},
              say("The bell goes still. Pillow sinks to the floor and lies"
@@ -1050,6 +1070,7 @@ def scripts() -> dict:
                  " Nobody hurries her."),
              say("Ilse: ...Okay. Okay. I'm ready.",
                  "Ilse: Bellkeeper? You can ring it now. The real way."),
+             {"music": ""},
              {"screen": {"kind": "fade", "color": [255, 255, 255],
                          "frames": 90}},
              say("The bell rings once.",
@@ -1057,12 +1078,12 @@ def scripts() -> dict:
                  " the glowcaps and the bog, all the way down to the quay at"
                  " Ferrow's Landing, forty thousand people open their eyes."),
              flag("dawn"),
-             {"warp": {"map": "ferrows_landing", "x": 16, "y": 21,
-                       "facing": "down"}}),
+             warp_to("ferrows_landing", "y", "up")),
     )
     S["epilogue"] = pages(
         when(None),
         when(ALL(F("dawn"), NOT(F("epilogue_done"))),
+             {"music": "dawn"},
              {"screen": {"kind": "fade", "color": [255, 236, 200],
                          "frames": 60}},
              say("Ferrow's Landing. Morning. The rain has stopped.",
@@ -1104,7 +1125,8 @@ def scripts() -> dict:
              say("Capt. Hale: I've got a week's leave and nothing to do with"
                  " it. Do me a favour, {player}. One more battle. No"
                  " stakes this time."),
-             battle("Capt. Hale", HALE_REMATCH, "beat_hale2", 12000),
+             battle("Capt. Hale", HALE_REMATCH, "beat_hale2", 12000,
+                    music="battle_boss_major"),
              say("Capt. Hale: Ha! Still got it. Well. You've still got it."
                  " I'm just pleased to be awake.")),
         when(F("beat_hale2"),
@@ -1119,7 +1141,8 @@ def scripts() -> dict:
                  "Deacon Aldous: I saw her again, you know. My wife. She"
                  " told me off for keeping everyone up.",
                  "Deacon Aldous: Shall we? For old times' sake."),
-             battle("Deacon Aldous", ALDOUS_REMATCH, "beat_aldous2", 12600),
+             battle("Deacon Aldous", ALDOUS_REMATCH, "beat_aldous2", 12600,
+                    music="battle_boss_major"),
              say("Deacon Aldous: Thank you. That was the most awake I've"
                  " felt in sixty years.")),
         when(F("beat_aldous2"),
@@ -1195,7 +1218,8 @@ def spar(where):
         hi, dare, done = lines[(where, rival)]
         branches[me] = [say(hi, dare),
                         battle(HEROES[rival]["name"], spar_party(rival, lv),
-                               fl, lv * 80),
+                               fl, lv * 80, music="battle_rival",
+                               victory="victory_trainer"),
                         say(done)]
     return pages(
         when(None, by_hero(branches["wren"], branches["tamsin"],
@@ -1293,6 +1317,9 @@ ENCOUNTERS = {
 
 # ── manifest ─────────────────────────────────────────────────────────
 
+from velmire_title import LAYERS as TITLE_LAYERS  # noqa: E402
+
+
 def manifest(dex):
     return {
         "engine_version": "1.0",
@@ -1310,6 +1337,8 @@ def manifest(dex):
             "pokedex": True, "controls": True,
         },
         "settings": {"encounter_chance": 10},
+        "title": {"text": "Velmire", "music": "title", "hide_text": True,
+                  "scene": {"size": [256, 192], "layers": TITLE_LAYERS}},
         "dex": dex,
     }
 

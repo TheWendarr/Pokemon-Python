@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <map version="1.10" orientation="orthogonal" renderorder="right-down" width="10" height="8" tilewidth="16" tileheight="16" infinite="0" nextobjectid="5">
- <properties><property name="music" value="town"/><property name="heal_point" value='{"map": "lamplight_clinic", "tile": [5, 6]}'/><property name="battle_bg" value="indoor"/></properties>
+ <properties><property name="music" value="lighthouse"/><property name="heal_point" value='{"map": "lamplight_clinic", "tile": [5, 6]}'/><property name="battle_bg" value="indoor"/></properties>
  <tileset firstgid="1" source="../tiles.tsx"/>
  <layer id="1" name="ground" width="10" height="8">
   <data encoding="csv">
-510,510,510,510,510,510,510,510,510,510,
-510,323,324,324,324,324,324,324,323,510,
-510,323,511,512,326,513,514,515,323,510,
-510,323,326,326,326,326,326,326,323,510,
-510,323,326,516,517,326,326,326,323,510,
-510,323,326,326,326,518,326,326,323,510,
-510,323,326,326,329,326,326,326,323,510,
-510,510,510,510,510,510,510,510,510,510
+810,810,810,810,810,810,810,810,810,810,
+810,469,470,470,470,470,470,470,469,810,
+810,469,811,812,472,813,814,815,469,810,
+810,469,472,472,472,472,472,472,469,810,
+810,469,472,816,817,472,472,472,469,810,
+810,469,472,472,472,818,472,472,469,810,
+810,469,472,472,475,472,472,472,469,810,
+810,810,810,810,810,810,810,810,810,810
 </data>
  </layer>
  <objectgroup id="2" name="objects">
-  <object id="1" name="warp" x="64" y="96" width="16" height="16"><properties><property name="to_map" value="lamplight_point"/><property name="to_x" type="int" value="11"/><property name="to_y" type="int" value="7"/><property name="facing" value="down"/></properties></object>
+  <object id="1" name="warp" x="64" y="96" width="16" height="16"><properties><property name="to_map" value="lamplight_point"/><property name="to_x" type="int" value="12"/><property name="to_y" type="int" value="6"/><property name="facing" value="down"/></properties></object>
   <object id="2" name="warp" x="80" y="32" width="16" height="16"><properties><property name="to_map" value="lighthouse_top"/><property name="to_x" type="int" value="5"/><property name="to_y" type="int" value="3"/><property name="facing" value="down"/></properties></object>
   <object id="3" name="npc" x="64" y="48" width="16" height="16"><properties><property name="display" value="Bram Moreau"/><property name="sprite" value="npc-bram"/><property name="facing" value="down"/><property name="script" value="bram"/></properties></object>
   <object id="4" name="spawn" x="64" y="80" width="16" height="16"><properties></properties></object>

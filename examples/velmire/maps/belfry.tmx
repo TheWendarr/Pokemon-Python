@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <map version="1.10" orientation="orthogonal" renderorder="right-down" width="10" height="9" tilewidth="16" tileheight="16" infinite="0" nextobjectid="7">
- <properties><property name="music" value="title"/><property name="heal_point" value='{"map": "bellwater_sound", "tile": [16, 29]}'/><property name="battle_bg" value="indoor"/></properties>
+ <properties><property name="music" value="belfry"/><property name="heal_point" value='{"map": "bellwater_sound", "tile": [16, 28]}'/><property name="battle_bg" value="indoor"/></properties>
  <tileset firstgid="1" source="../tiles.tsx"/>
  <layer id="1" name="ground" width="10" height="9">
   <data encoding="csv">
-510,510,510,510,510,510,510,510,510,510,
-510,323,324,324,324,324,324,324,323,510,
-510,323,325,668,669,326,326,325,323,510,
-510,323,326,670,671,326,326,326,323,510,
-510,323,326,326,326,326,326,326,323,510,
-510,323,326,326,326,326,326,326,323,510,
-510,323,326,326,326,672,326,326,323,510,
-510,323,323,323,323,323,323,323,323,510,
-510,510,510,510,510,510,510,510,510,510
+810,810,810,810,810,810,810,810,810,810,
+810,469,470,470,470,470,470,470,469,810,
+810,469,471,992,993,472,472,471,469,810,
+810,469,472,994,995,472,472,472,469,810,
+810,469,472,472,472,472,472,472,469,810,
+810,469,472,472,472,472,472,472,469,810,
+810,469,472,472,472,996,472,472,469,810,
+810,469,469,469,469,469,469,469,469,810,
+810,810,810,810,810,810,810,810,810,810
 </data>
  </layer>
  <objectgroup id="2" name="objects">

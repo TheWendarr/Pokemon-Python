@@ -214,6 +214,9 @@ class Game:
         self.top.handle(self.input)
         if self.scenes:
             self.top.update()
+        update_audio = getattr(self.audio, "update", None)
+        if update_audio:
+            update_audio()
         self.input.clear_frame()
 
     def _open_window(self, fullscreen: bool) -> None:

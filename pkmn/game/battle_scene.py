@@ -79,7 +79,8 @@ __all__ = ["BattleScene"] + [
 class BattleScene(TimelineMixin, DrawMixin, DoublesMixin, Scene):
     def __init__(self, game, foe_party, *, wild: bool = True,
                  trainer_name: str | None = None, weather: str | None = None,
-                 backdrop: str | None = None, format: str = "single"):
+                 backdrop: str | None = None, format: str = "single",
+                 music: str | None = None, victory: str | None = None):
         super().__init__(game)
         st = game.state
         self.wild = wild
@@ -102,7 +103,13 @@ class BattleScene(TimelineMixin, DrawMixin, DoublesMixin, Scene):
         for fp in foe_party:                 # Pokedex: these have been seen
             st.register_seen(fp.species_id)
         self.ai = (RandomAI(P2, st.rng) if wild else GreedyAI(P2, st.rng))
-        game.audio.play_music("battle_wild" if wild else "battle_trainer")
+        default = "battle_wild" if wild else "battle_trainer"
+        game.audio.play_music(music if music and game.audio.has_music(music)
+                              else default)
+        # victory jingle: explicit, else victory_wild / victory_trainer,
+        # else the plain "victory" every game has
+        v = victory or ("victory_wild" if wild else "victory_trainer")
+        self.victory_music = v if game.audio.has_music(v) else "victory"
         self.mode = "anim"
         self.cursor = 0
         self.cursors = {"menu": 0, "moves": 0, "bag": 0}   # remembered per mode

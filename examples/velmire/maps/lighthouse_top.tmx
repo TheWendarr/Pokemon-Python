@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <map version="1.10" orientation="orthogonal" renderorder="right-down" width="10" height="8" tilewidth="16" tileheight="16" infinite="0" nextobjectid="6">
- <properties><property name="music" value="town"/><property name="heal_point" value='{"map": "lamplight_clinic", "tile": [5, 6]}'/><property name="battle_bg" value="indoor"/></properties>
+ <properties><property name="music" value="lighthouse"/><property name="heal_point" value='{"map": "lamplight_clinic", "tile": [5, 6]}'/><property name="battle_bg" value="indoor"/></properties>
  <tileset firstgid="1" source="../tiles.tsx"/>
  <layer id="1" name="ground" width="10" height="8">
   <data encoding="csv">
-519,519,519,519,519,519,519,519,519,519,
-519,157,166,166,166,166,166,166,157,519,
-519,157,171,167,161,520,167,160,157,519,
-519,157,173,161,161,161,161,161,157,519,
-519,157,161,161,164,161,161,161,157,519,
-519,157,521,161,161,161,162,161,157,519,
-519,157,157,157,157,157,157,157,157,519,
-519,519,519,519,519,519,519,519,519,519
+819,819,819,819,819,819,819,819,819,819,
+819,201,210,210,210,210,210,210,201,819,
+819,201,215,211,205,820,211,204,201,819,
+819,201,217,205,205,205,205,205,201,819,
+819,201,205,205,208,205,205,205,201,819,
+819,201,821,205,205,205,206,205,201,819,
+819,201,201,201,201,201,201,201,201,819,
+819,819,819,819,819,819,819,819,819,819
 </data>
  </layer>
  <objectgroup id="2" name="objects">

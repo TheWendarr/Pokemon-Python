@@ -1,30 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <map version="1.10" orientation="orthogonal" renderorder="right-down" width="18" height="15" tilewidth="16" tileheight="16" infinite="0" nextobjectid="9">
- <properties><property name="music" value="route"/><property name="heal_point" value='{"map": "bellwater_sound", "tile": [16, 29]}'/><property name="battle_bg" value="indoor"/><property name="cave_encounters" type="bool" value="true"/><property name="encounter_chance" type="int" value="14"/><property name="escape_point" value='{"map": "bellwater_sound", "tile": [16, 4]}'/></properties>
+ <properties><property name="music" value="drowned_chapel"/><property name="heal_point" value='{"map": "bellwater_sound", "tile": [16, 28]}'/><property name="battle_bg" value="indoor"/><property name="cave_encounters" type="bool" value="true"/><property name="encounter_chance" type="int" value="14"/><property name="escape_point" value='{"map": "bellwater_sound", "tile": [16, 3]}'/></properties>
  <tileset firstgid="1" source="../tiles.tsx"/>
  <layer id="1" name="ground" width="18" height="15">
   <data encoding="csv">
-323,324,324,324,324,324,324,324,324,324,324,324,324,324,324,324,324,323,
-323,325,325,326,326,326,326,326,513,513,326,326,326,326,326,325,325,323,
-323,326,326,326,326,326,326,326,326,326,326,326,326,326,326,326,326,323,
-323,599,602,605,605,605,605,608,326,326,611,605,605,605,605,614,617,323,
-323,328,620,623,626,626,629,632,326,326,620,623,626,626,629,632,328,323,
-323,611,635,632,328,328,620,632,326,326,620,632,328,328,620,638,608,323,
-323,641,629,644,647,602,635,632,326,326,620,638,614,647,650,623,653,323,
-323,328,620,632,326,620,420,632,326,326,620,420,632,326,620,632,328,323,
-323,611,656,659,647,650,420,632,326,326,620,420,644,647,662,665,608,323,
-323,620,632,328,328,620,420,632,326,326,620,420,632,328,328,620,632,323,
-323,620,638,605,605,635,420,638,605,605,635,420,638,605,605,635,632,323,
-323,641,626,626,629,420,420,420,420,420,420,420,420,623,626,626,653,323,
-323,328,326,326,641,626,626,626,626,626,626,626,626,653,326,326,328,323,
-323,326,326,326,326,326,326,326,326,326,326,326,326,326,326,326,326,323,
-323,326,326,326,326,326,326,326,329,326,326,326,326,326,326,326,326,323
+469,470,470,470,470,470,470,470,470,470,470,470,470,470,470,470,470,469,
+469,471,471,472,472,472,472,472,813,813,472,472,472,472,472,471,471,469,
+469,472,472,472,472,472,472,472,472,472,472,472,472,472,472,472,472,469,
+469,923,926,929,929,929,929,932,472,472,935,929,929,929,929,938,941,469,
+469,474,944,947,950,950,953,956,472,472,944,947,950,950,953,956,474,469,
+469,935,959,956,474,474,944,956,472,472,944,956,474,474,944,962,932,469,
+469,965,953,968,971,926,959,956,472,472,944,962,938,971,974,947,977,469,
+469,474,944,956,472,944,651,956,472,472,944,651,956,472,944,956,474,469,
+469,935,980,983,971,974,651,956,472,472,944,651,968,971,986,989,932,469,
+469,944,956,474,474,944,651,956,472,472,944,651,956,474,474,944,956,469,
+469,944,962,929,929,959,651,962,929,929,959,651,962,929,929,959,956,469,
+469,965,950,950,953,651,651,651,651,651,651,651,651,947,950,950,977,469,
+469,474,472,472,965,950,950,950,950,950,950,950,950,977,472,472,474,469,
+469,472,472,472,472,472,472,472,472,472,472,472,472,472,472,472,472,469,
+469,472,472,472,472,472,472,472,475,472,472,472,472,472,472,472,472,469
 </data>
  </layer>
  <objectgroup id="2" name="objects">
   <object id="1" name="warp" x="128" y="224" width="16" height="16"><properties><property name="to_map" value="bellwater_sound"/><property name="to_x" type="int" value="16"/><property name="to_y" type="int" value="3"/><property name="facing" value="down"/></properties></object>
-  <object id="2" name="trainer" x="64" y="112" width="16" height="16"><properties><property name="display" value="Choir Elder Brannoch"/><property name="sprite" value="npc-choir"/><property name="facing" value="right"/><property name="sight" type="int" value="4"/><property name="party" value="dusknoir:48|chandelure:47"/><property name="flag" value="beat_brannoch"/><property name="prize" type="int" value="2880"/><property name="before" value="Brannoch: You surfed across a drowned church to wake people up. Do you hear yourself?"/><property name="after" value="Brannoch: ...The Deacon's upstairs."/></properties></object>
-  <object id="3" name="trainer" x="208" y="112" width="16" height="16"><properties><property name="display" value="Choir Elder Isolde"/><property name="sprite" value="npc-choir2"/><property name="facing" value="left"/><property name="sight" type="int" value="4"/><property name="party" value="gothitelle:48|froslass:47"/><property name="flag" value="beat_isolde"/><property name="prize" type="int" value="2880"/><property name="before" value="Isolde: Sixty years ago, the water came in through those doors. We were children. We remember."/><property name="after" value="Isolde: Pillow's a good girl. She only did what Ilse asked."/></properties></object>
+  <object id="2" name="trainer" x="64" y="112" width="16" height="16"><properties><property name="display" value="Choir Elder Brannoch"/><property name="sprite" value="npc-choir"/><property name="facing" value="right"/><property name="sight" type="int" value="4"/><property name="party" value="dusknoir:48|chandelure:47"/><property name="flag" value="beat_brannoch"/><property name="prize" type="int" value="2880"/><property name="before" value="Brannoch: You surfed across a drowned church to wake people up. Do you hear yourself?"/><property name="after" value="Brannoch: ...The Deacon's upstairs."/><property name="music" value="battle_choir"/></properties></object>
+  <object id="3" name="trainer" x="208" y="112" width="16" height="16"><properties><property name="display" value="Choir Elder Isolde"/><property name="sprite" value="npc-choir2"/><property name="facing" value="left"/><property name="sight" type="int" value="4"/><property name="party" value="gothitelle:48|froslass:47"/><property name="flag" value="beat_isolde"/><property name="prize" type="int" value="2880"/><property name="before" value="Isolde: Sixty years ago, the water came in through those doors. We were children. We remember."/><property name="after" value="Isolde: Pillow's a good girl. She only did what Ilse asked."/><property name="music" value="battle_choir"/></properties></object>
   <object id="4" name="warp" x="128" y="16" width="16" height="16"><properties><property name="to_map" value="belfry"/><property name="to_x" type="int" value="5"/><property name="to_y" type="int" value="5"/><property name="facing" value="up"/></properties></object>
   <object id="5" name="warp" x="144" y="16" width="16" height="16"><properties><property name="to_map" value="belfry"/><property name="to_x" type="int" value="5"/><property name="to_y" type="int" value="5"/><property name="facing" value="up"/></properties></object>
   <object id="6" name="sign" x="32" y="208" width="16" height="16"><properties><property name="script" value="chapel_item"/></properties></object>

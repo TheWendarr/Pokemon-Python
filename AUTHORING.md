@@ -27,6 +27,8 @@ yourgame/
   scripts.json       event scripts (optional)
   encounters.json    wild tables per map (optional)
   audio/music/       .ogg/.mp3/.wav files override the procedural synth tracks
+  audio/songs.json   optional songbook: your own synthesized songs (see "Audio")
+  title/*.png        optional animated title-scene layers (see "title" below)
   ui/box.png         optional 9-slice art for text boxes (see "UI skin")
   ui/panel.png       optional 9-slice art for dark menu / battle panels
   battle/<biome>.png optional battle backdrop art (see "Battle presentation")
@@ -57,6 +59,27 @@ yourgame/
 | `whiteout` | Respawn after loss. Omit to reuse `start`. |
 | `starter` | Omit `moves` for last-four level-up moves. `null` → empty party (walking-sim mode). |
 | `dex` | Restricts which species your content may reference. Omit to allow the full 649-species catalog. |
+| `title` | Optional title screen: `text`, `music` (default `title`), `art` (one still image), `hide_text`, and an animated `scene` (below). |
+
+The title `scene` is drawn at its own pixel `size` (default 256×192) and
+scaled up to the screen. Its `layers` stack in order:
+
+```json
+"title": {"text": "My Game", "music": "title", "hide_text": true,
+  "scene": {"size": [256, 192], "layers": [
+    {"image": "title/sky.png"},
+    {"image": "title/clouds.png", "scroll": [0.15, 0]},
+    {"image": "title/beam.png", "frames": 16, "fps": 8, "blend": "add"},
+    {"image": "title/sea.png", "frames": 4, "fps": 4, "y": 140},
+    {"rain": {"count": 80, "speed": 3.5, "slant": 1, "color": [150, 170, 210]}},
+    {"flash": {"every": 420, "frames": 8, "alpha": 110}},
+    {"image": "title/logo.png", "y": 12, "fade_in": 45, "bob": [1, 150]}]}}
+```
+
+An image layer with `frames` is a horizontal strip of equal frames played at
+`fps`; `scroll` (pixels per frame) wraps the image; `blend: "add"` lightens
+(for light beams and glows); `fade_in` (frames) and `bob` (amplitude,
+period) animate a logo. `rain` and `flash` (lightning) are procedural.
 
 ---
 
@@ -169,7 +192,7 @@ Ledges need no capability — they are pure tile behavior.
 | `npc` | `display`, `facing`; one of `dialog` (`"line\|next page"`) or `script`; optional: `heal`, `visible_if`, `visible_unless`, `sprite` |
 | `sign` | `dialog` or `script` |
 | `trigger` | `script`, optional: `unless_flag`, `when` (`"step"` or `"enter"`), `time` (phase list e.g. `"night,evening"`) |
-| `trainer` | `display`, `facing`, `sight`, `party` (`"krabby:7\|wingull:7@oran-berry"`), `prize`, `flag`, optional: `before`, `after`, `sprite`, `visible_if`, `visible_unless` |
+| `trainer` | `display`, `facing`, `sight`, `party` (`"krabby:7\|wingull:7@oran-berry"`), `prize`, `flag`, optional: `before`, `after`, `sprite`, `visible_if`, `visible_unless`, `music` (battle song) |
 
 Trainers spot the player along their facing within `sight` tiles, walk over, and battle.
 `flag` is set on defeat to gate rematches. A trainer's `party` may also be
@@ -219,7 +242,14 @@ Scripts are command lists run by a compiled VM. All state persists in saves.
 
 **World / NPC**
 `warp {map, x, y, facing}`, `move_npc {name, to}`, `face_npc {name, facing}`, `hide_npc`,
-`move_route`, `screen {kind, color, frames, alpha}`, `battle {trainer, party, prize, flag, format?}`
+`move_route`, `screen {kind, color, frames, alpha}`,
+`battle {trainer, party, prize, flag, format?, music?, victory?}` — `music`
+and `victory` name the battle song and win fanfare (defaults:
+`battle_trainer` and `victory_trainer`, falling back to `victory`)
+
+**Audio**
+`music "name"` (or `{name, loop}`) — switch the music now, e.g. for a
+cutscene; `""` stops it. The next map change plays that map's music again.
 
 **Player**
 `set_player {name?, sprite?}` — renames the player and swaps the walking
@@ -412,6 +442,35 @@ built-in track for that game. `.ogg`, `.mp3`, and `.wav` play out of the box. `.
 plays only with `"midi": true` in settings (requires a system soft-synth).
 
 Built-in songs: `title`, `town`, `route`, `battle_wild`, `battle_trainer`, `victory`, `heal`.
+
+Battles also look for `victory_wild` / `victory_trainer` and fall back to
+`victory`. A trainer object or `battle` step can name any song as its
+`music` (a boss theme, say).
+
+**Songbook.** A game can ship its own synthesized music as data in
+`<game>/audio/songs.json`; its songs override built-ins of the same name
+and are rendered in the background the first time they play (the current
+music keeps going until the new song is ready).
+
+```json
+{"songs": {"harbour": {"bpm": 104, "loop": true, "tracks": [
+  {"inst": "pulse50", "vol": 0.35, "pan": 0.4, "vib": [0.2, 5.5, 0.3],
+   "echo": [0.75, 0.35, 0.28], "notes": "c5:1 f5:1 a5:1.5 g5:0.5"},
+  {"inst": "tri", "vol": 0.45, "notes": "f2:2 c3:2"},
+  {"inst": "drum", "vol": 0.3, "notes": "K:1 H:0.5 H:0.5 S:1 H:1"}]}}}
+```
+
+`notes` is `token:beats` pairs; a token is a note (`c#4`), a MIDI number,
+`r` (rest), a chord (`c4+e4+g4`), or for `drum` a hit: `K` kick, `S`
+snare, `H` closed hat, `O` open hat, `C` crash, `T`/`t` low/high tom, `X`
+clap, `P` shaker, `B` boom. Instruments: `pulse12`, `pulse25`, `pulse50`,
+`tri`, `saw`, `sine`, `organ`, `wave`, `bell`, `pluck`, `glass`. Optional
+per track: `env` [attack, decay, sustain, release] (seconds / level),
+`vib` [depth in semitones, rate Hz, delay s], `echo` [delay beats,
+feedback, mix], `gate` (fraction of each note that sounds), `detune`
+(cents). Looped songs wrap their echo and release tails round to the
+start, so the loop point is seamless. `tools/velmire_music.py` is a
+worked example that writes a songbook from MML melodies and chord symbols.
 
 ```bash
 pkmn-audio --export-midi          # export MIDI versions to edit

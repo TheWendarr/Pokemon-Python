@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <map version="1.10" orientation="orthogonal" renderorder="right-down" width="12" height="9" tilewidth="16" tileheight="16" infinite="0" nextobjectid="6">
- <properties><property name="music" value="town"/><property name="heal_point" value='{"map": "mossgrave_clinic", "tile": [5, 6]}'/><property name="battle_bg" value="indoor"/></properties>
+ <properties><property name="music" value="chapel"/><property name="heal_point" value='{"map": "mossgrave_clinic", "tile": [5, 6]}'/><property name="battle_bg" value="indoor"/></properties>
  <tileset firstgid="1" source="../tiles.tsx"/>
  <layer id="1" name="ground" width="12" height="9">
   <data encoding="csv">
-323,324,324,324,324,324,324,324,324,324,324,323,
-323,325,325,326,326,327,327,326,326,325,325,323,
-323,326,326,326,326,326,326,326,326,326,326,323,
-323,328,328,326,328,328,326,328,328,326,328,323,
-323,326,326,326,326,326,326,326,326,326,326,323,
-323,328,328,326,328,328,326,328,328,326,328,323,
-323,326,326,326,326,326,326,326,326,326,326,323,
-323,328,328,326,328,328,326,328,328,326,328,323,
-323,326,326,326,326,326,329,326,326,326,326,323
+469,470,470,470,470,470,470,470,470,470,470,469,
+469,471,471,472,472,473,473,472,472,471,471,469,
+469,472,472,472,472,472,472,472,472,472,472,469,
+469,474,474,472,474,474,472,474,474,472,474,469,
+469,472,472,472,472,472,472,472,472,472,472,469,
+469,474,474,472,474,474,472,474,474,472,474,469,
+469,472,472,472,472,472,472,472,472,472,472,469,
+469,474,474,472,474,474,472,474,474,472,474,469,
+469,472,472,472,472,472,475,472,472,472,472,469
 </data>
  </layer>
  <objectgroup id="2" name="objects">
-  <object id="1" name="warp" x="96" y="128" width="16" height="16"><properties><property name="to_map" value="mossgrave"/><property name="to_x" type="int" value="6"/><property name="to_y" type="int" value="6"/><property name="facing" value="down"/></properties></object>
+  <object id="1" name="warp" x="96" y="128" width="16" height="16"><properties><property name="to_map" value="mossgrave"/><property name="to_x" type="int" value="6"/><property name="to_y" type="int" value="7"/><property name="facing" value="down"/></properties></object>
   <object id="2" name="npc" x="96" y="32" width="16" height="16"><properties><property name="display" value="Sister Hesper"/><property name="sprite" value="npc-hesper"/><property name="facing" value="down"/><property name="script" value="hesper"/></properties></object>
   <object id="3" name="npc" x="48" y="64" width="16" height="16"><properties><property name="display" value="Sleeper"/><property name="sprite" value="npc-sleeper1"/><property name="facing" value="down"/><property name="visible_unless" value="dawn"/><property name="dialog" value="Laid out in the aisle with a blanket. Someone has folded their hands."/></properties></object>
   <object id="4" name="npc" x="128" y="96" width="16" height="16"><properties><property name="display" value="Sleeper"/><property name="sprite" value="npc-sleeper2"/><property name="facing" value="down"/><property name="visible_unless" value="dawn"/><property name="dialog" value="...Mum? ...I'm coming, Mum, wait for me..."/></properties></object>

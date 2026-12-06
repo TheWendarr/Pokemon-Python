@@ -418,7 +418,7 @@
    "warp": {
     "map": "ferrows_landing",
     "x": 16,
-    "y": 24,
+    "y": 25,
     "facing": "up"
    }
   }
@@ -485,7 +485,7 @@
    "warp": {
     "map": "ferrows_landing",
     "x": 15,
-    "y": 4,
+    "y": 5,
     "facing": "down"
    }
   }
@@ -946,7 +946,9 @@
         }
        ],
        "prize": 4400,
-       "flag": "beat_hesper"
+       "flag": "beat_hesper",
+       "music": "battle_boss_minor",
+       "victory": "victory_boss"
       }
      },
      {
@@ -1292,7 +1294,9 @@
        ],
        "prize": 5400,
        "flag": "beat_twins",
-       "format": "double"
+       "format": "double",
+       "music": "battle_boss_medium",
+       "victory": "victory_boss"
       }
      },
      {
@@ -1397,7 +1401,9 @@
         }
        ],
        "prize": 7200,
-       "flag": "beat_hale"
+       "flag": "beat_hale",
+       "music": "battle_boss_medium",
+       "victory": "victory_boss"
       }
      },
      {
@@ -1677,7 +1683,9 @@
           }
          ],
          "prize": 3600,
-         "flag": "beat_spar_saltreach"
+         "flag": "beat_spar_saltreach",
+         "music": "battle_rival",
+         "victory": "victory_trainer"
         }
        },
        {
@@ -1747,7 +1755,9 @@
             }
            ],
            "prize": 3600,
-           "flag": "beat_spar_saltreach"
+           "flag": "beat_spar_saltreach",
+           "music": "battle_rival",
+           "victory": "victory_trainer"
           }
          },
          {
@@ -1814,7 +1824,9 @@
             }
            ],
            "prize": 3600,
-           "flag": "beat_spar_saltreach"
+           "flag": "beat_spar_saltreach",
+           "music": "battle_rival",
+           "victory": "victory_trainer"
           }
          },
          {
@@ -2130,7 +2142,9 @@
           }
          ],
          "prize": 3840,
-         "flag": "beat_spar_lamplight"
+         "flag": "beat_spar_lamplight",
+         "music": "battle_rival",
+         "victory": "victory_trainer"
         }
        },
        {
@@ -2200,7 +2214,9 @@
             }
            ],
            "prize": 3840,
-           "flag": "beat_spar_lamplight"
+           "flag": "beat_spar_lamplight",
+           "music": "battle_rival",
+           "victory": "victory_trainer"
           }
          },
          {
@@ -2267,7 +2283,9 @@
             }
            ],
            "prize": 3840,
-           "flag": "beat_spar_lamplight"
+           "flag": "beat_spar_lamplight",
+           "music": "battle_rival",
+           "victory": "victory_trainer"
           }
          },
          {
@@ -2458,7 +2476,9 @@
         }
        ],
        "prize": 10800,
-       "flag": "beat_aldous"
+       "flag": "beat_aldous",
+       "music": "battle_boss_major",
+       "victory": "victory_boss"
       }
      },
      {
@@ -2568,7 +2588,9 @@
        ],
        "prize": 0,
        "flag": "beat_bell",
-       "format": "double"
+       "format": "double",
+       "music": "battle_final",
+       "victory": "victory_boss"
       }
      },
      {
@@ -2595,6 +2617,9 @@
       "say": "Ilse: ...Okay. Okay. I'm ready.|Ilse: Bellkeeper? You can ring it now. The real way."
      },
      {
+      "music": ""
+     },
+     {
       "screen": {
        "kind": "fade",
        "color": [
@@ -2614,9 +2639,9 @@
      {
       "warp": {
        "map": "ferrows_landing",
-       "x": 16,
-       "y": 21,
-       "facing": "down"
+       "x": 13,
+       "y": 23,
+       "facing": "up"
       }
      }
     ]
@@ -2643,6 +2668,9 @@
      ]
     },
     "do": [
+     {
+      "music": "dawn"
+     },
      {
       "screen": {
        "kind": "fade",
@@ -2766,7 +2794,9 @@
         }
        ],
        "prize": 12000,
-       "flag": "beat_hale2"
+       "flag": "beat_hale2",
+       "music": "battle_boss_major",
+       "victory": "victory_boss"
       }
      },
      {
@@ -2863,7 +2893,9 @@
         }
        ],
        "prize": 12600,
-       "flag": "beat_aldous2"
+       "flag": "beat_aldous2",
+       "music": "battle_boss_major",
+       "victory": "victory_boss"
       }
      },
      {

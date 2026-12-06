@@ -38,6 +38,88 @@
   "settings": {
     "encounter_chance": 10
   },
+  "title": {
+    "text": "Velmire",
+    "music": "title",
+    "hide_text": true,
+    "scene": {
+      "size": [
+        256,
+        192
+      ],
+      "layers": [
+        {
+          "image": "title/sky.png"
+        },
+        {
+          "image": "title/clouds.png",
+          "scroll": [
+            0.12,
+            0
+          ]
+        },
+        {
+          "image": "title/beam.png",
+          "frames": 24,
+          "fps": 10,
+          "blend": "add"
+        },
+        {
+          "image": "title/land.png"
+        },
+        {
+          "image": "title/lights.png",
+          "frames": 4,
+          "fps": 3
+        },
+        {
+          "image": "title/sea.png",
+          "frames": 4,
+          "fps": 5,
+          "y": 140
+        },
+        {
+          "image": "title/boats.png",
+          "frames": 4,
+          "fps": 3,
+          "y": 140
+        },
+        {
+          "rain": {
+            "count": 90,
+            "speed": 3.6,
+            "slant": 1.1,
+            "color": [
+              120,
+              140,
+              180
+            ]
+          }
+        },
+        {
+          "flash": {
+            "every": 540,
+            "frames": 10,
+            "color": [
+              210,
+              220,
+              255
+            ],
+            "alpha": 120
+          }
+        },
+        {
+          "image": "title/logo.png",
+          "y": 10,
+          "fade_in": 60,
+          "bob": [
+            1,
+            160
+          ]
+        }
+      ]
+    }
+  },
   "dex": [
     "absol",
     "amoonguss",
