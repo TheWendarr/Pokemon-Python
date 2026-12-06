@@ -16,7 +16,7 @@ from .battle_timing import (_BACKDROPS, _WEATHER_SKY, BALL_D, CATCH_ABSORB,
 from .config import LOGICAL_H, LOGICAL_W, SCALE as S
 from .dialog import (BOX_BORDER, draw_more_marker, draw_panel,
                      draw_status_badge, draw_type_badge, fit_text,
-                     PANEL_DARK, PANEL_SEL, TYPE_PALETTE)
+                     PANEL_DARK, PANEL_SEL, status_badge_width, TYPE_PALETTE)
 
 
 def _out(u):
@@ -553,18 +553,22 @@ class DrawMixin:
         bp = self.display_mon[side]
         draw_panel(surf, rect, PANEL_DARK, BOX_BORDER, radius=4 * S)
         font = self.game.assets.font
-        FH = font.get_height()
-        # Name + level
-        surf.blit(font.render(f"{bp.name}", True, (250, 252, 255)),
-                  (rect.x + 6 * S, rect.y + 3 * S))
+        # Name, then the status tag and level on the right of the same row
+        # (the row above the HP bar, so the tag never covers the bar).
         lv = f"Lv{bp.level}"
         lw = font.size(lv)[0]
-        surf.blit(font.render(lv, True, (220, 236, 255)),
-                  (rect.right - lw - 5 * S, rect.y + 3 * S))
-        # Status badge (between name and Lv)
-        if bp.state.status:
-            draw_status_badge(surf, font, bp.state.status,
-                              rect.x + 6 * S, rect.y + 3 * S + FH + 1 * S)
+        lx = rect.right - lw - 5 * S
+        surf.blit(font.render(lv, True, (220, 236, 255)), (lx, rect.y + 3 * S))
+        right = lx - 3 * S
+        bw = status_badge_width(font, bp.state.status) if bp.state.status else 0
+        if bw:
+            right -= bw
+            draw_status_badge(surf, font, bp.state.status, right,
+                              rect.y + 2 * S)
+            right -= 3 * S
+        name = fit_text(font, bp.name, right - rect.x - 6 * S)
+        surf.blit(font.render(name, True, (250, 252, 255)),
+                  (rect.x + 6 * S, rect.y + 3 * S))
         # HP bar
         frac = max(0.0, min(1.0, self.disp_hp[side] / bp.max_hp))
         bar = pygame.Rect(rect.x + 6 * S, rect.y + 18 * S,

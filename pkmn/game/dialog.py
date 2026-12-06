@@ -46,6 +46,7 @@ TYPE_PALETTE: dict[str, tuple] = {
 STATUS_COLORS = {
     "poison":     (160,  64, 160),
     "bad-poison": (112,   0, 128),
+    "toxic":      (112,   0, 128),    # the battle engine's name for it
     "burn":       (240,  80,  48),
     "paralysis":  (200, 168,   0),
     "sleep":      (120, 120, 130),
@@ -53,7 +54,7 @@ STATUS_COLORS = {
     "fainted":    (168,  48,  56),
 }
 STATUS_LABELS = {
-    "poison": "PSN", "bad-poison": "TOX", "burn": "BRN",
+    "poison": "PSN", "bad-poison": "TOX", "toxic": "TOX", "burn": "BRN",
     "paralysis": "PAR", "sleep": "SLP", "freeze": "FRZ", "fainted": "FNT",
 }
 
@@ -94,6 +95,14 @@ def draw_stat_bar(surf, rect: pygame.Rect, value: int,
                   max_val: int = 255, color=(72, 136, 220)) -> None:
     """Stat fill bar (blue by default)."""
     ui.draw_bar(surf, rect, value / max(1, max_val), color)
+
+
+def status_badge_width(font, status: str) -> int:
+    """Width of the tag draw_status_badge draws (0 if none)."""
+    label = STATUS_LABELS.get(status)
+    if not (label and STATUS_COLORS.get(status)):
+        return 0
+    return font.size(label)[0] + 8 * S
 
 
 def draw_status_badge(surf, font, status: str, x: int, y: int) -> None:

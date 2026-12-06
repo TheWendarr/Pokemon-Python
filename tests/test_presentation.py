@@ -476,3 +476,42 @@ def test_status_and_stat_events_queue_sheet_animations():
     bs.anim["t"] = 10
     g.draw()
     pygame.quit()
+
+
+@needs_data
+def test_status_tag_sits_on_the_name_row_above_the_hp_bar():
+    from pkmn.battle.state import P2
+    from pkmn.core.pokemon import PokemonState
+    from pkmn.game.battle_scene import BattleScene
+    from pkmn.game.config import SCALE
+    from pkmn.game.dialog import STATUS_LABELS, status_badge_width
+    from pkmn.game.scene import Game
+    assert STATUS_LABELS["toxic"] == "TOX"         # the engine's name
+    pygame.display.set_mode((1, 1))
+    g = Game(headless=True, seed=4, mute=True)
+    wild = PokemonState.generate(g.data, "patrat", 3, rng=g.state.rng)
+    g.push(BattleScene(g, [wild], wild=True))
+    bs = g.top
+    font = g.assets.font
+    assert status_badge_width(font, "toxic") > 0
+    rect = pygame.Rect(0, 0, 110 * SCALE, 30 * SCALE)
+
+    def render(status):
+        bs.eng.active(P2).state.status = status
+        surf = pygame.Surface(rect.size)
+        surf.fill((0, 0, 0))
+        bs._draw_info(surf, P2, rect)
+        return surf
+
+    bs.revealed[P2] = True
+    bs.display_mon[P2] = bs.eng.active(P2)
+    plain = render(None)
+    for status in ("paralysis", "toxic"):
+        surf = render(status)
+        # everything the tag changes lies above the HP bar's rows
+        changed = [y for y in range(rect.height)
+                   for x in range(0, rect.width, SCALE)
+                   if surf.get_at((x, y)) != plain.get_at((x, y))]
+        assert changed and max(changed) < 18 * SCALE, status
+    bs.eng.active(P2).state.status = None
+    pygame.quit()
