@@ -1,0 +1,409 @@
+"""Builds and plays the battle's step timeline: engine events become
+timed text, HP, faint, throw, catch, EXP and level-up steps."""
+from __future__ import annotations
+
+from ..battle.engine import Phase
+from ..battle.events import E
+from ..battle.state import P1, P2
+from ..cli.battle_demo import format_event
+from ..core.experience import battle_exp, exp_total
+from ..core.pokemon import gain_exp
+from .battle_fx import FX_DUR
+from .battle_timing import (CATCH_BREAK_DUR, CATCH_CLICK_DUR,
+                            CATCH_SHAKE_DUR, CATCH_THROW_DUR, EXP_FILL_DUR,
+                            FAINT_DUR, FLASH_DUR, HP_LERP, HP_SNAP,
+                            INTRO_DUR, LEVELUP_DUR, LUNGE_DUR, THROW_DUR)
+from .config import LOGICAL_W, SCALE as S
+from .dialog import wrap_chunks
+
+
+class TimelineMixin:
+    """Turn the engine's events into timed steps and play them in order."""
+
+    # ── building the timeline ────────────────────────────────────────
+    def _say(self, text: str, anim=None) -> None:
+        """Wrap a string into one or more text steps (the lunge anim, if
+        any, rides only the first page)."""
+        if not text:
+            return
+        for i, lines in enumerate(wrap_chunks(self.game.assets.font,
+                                              text.strip(), LOGICAL_W - 28 * S)):
+            self.steps.append({"kind": "text", "lines": lines,
+                               "anim": anim if i == 0 else None})
+
+    def _say_page(self, lines, anim=None) -> None:
+        self.steps.append({"kind": "text", "lines": list(lines), "anim": anim})
+
+    def _enqueue(self, events) -> None:
+        for ev in events:
+            t, d, side = ev.type, ev.data, ev.side
+            if t in (E.TURN_START, E.BATTLE_END):
+                continue
+            if t == E.MOVE_USED:
+                fx = {"type": d.get("type", "normal"),
+                      "category": d.get("category", "physical"),
+                      "self": bool(d.get("self")),
+                      "seed": len(self.steps)}
+                self._say(format_event(ev), anim=("lunge", side, fx))
+            elif t == E.DAMAGE:
+                self.steps.append({"kind": "hp", "side": side,
+                                   "to": d["remaining_hp"]})
+                extra = []
+                if d.get("crit"):
+                    extra.append("A critical hit!")
+                eff = d.get("effectiveness", 1.0)
+                if eff > 1:
+                    extra.append("It's super effective!")
+                elif 0 < eff < 1:
+                    extra.append("It's not very effective...")
+                if extra:
+                    self._say_page([" ".join(extra)])
+            elif t == E.FAINT:
+                self.steps.append({"kind": "faint", "side": side, "sfx": "faint"})
+                self._say(format_event(ev))
+            elif t == E.SEND_IN:
+                name = d.get("pokemon", "")
+                if side == P1:                       # player throws a ball
+                    self._say(f"Go {name}!")
+                    self.steps.append({"kind": "throw", "side": P1,
+                                       "cry": self._cry_for(P1)})
+                elif self.wild:                      # wild foe just appears
+                    self.steps.append({"kind": "send", "side": P2,
+                                       "cry": self._cry_for(P2)})
+                    self._say(f"A wild {name} appeared!")
+                else:                                # trainer sends a ball
+                    self._say(f"{name} was sent out!")
+                    self.steps.append({"kind": "throw", "side": P2,
+                                       "cry": self._cry_for(P2)})
+            elif t == E.CATCH_ATTEMPT:
+                self._say(format_event(ev))          # "Threw a Ball at X!"
+                self.steps.append({"kind": "catch_throw", "sfx": "ball_throw"})
+            elif t == E.CATCH_SHAKE:
+                self.steps.append({"kind": "catch_shake", "sfx": "ball_shake"})
+            elif t == E.CATCH_SUCCESS:
+                self.steps.append({"kind": "catch_click", "sfx": "ball_click"})
+                self._say(format_event(ev))          # "Gotcha! X was caught!"
+            elif t == E.CATCH_FAIL:
+                self.steps.append({"kind": "catch_break", "sfx": "ball_break"})
+                self._say(format_event(ev))          # "It broke free!"
+            elif "remaining_hp" in d and side in (P1, P2):
+                self._say(format_event(ev))
+                self.steps.append({"kind": "hp", "side": side,
+                                   "to": d["remaining_hp"]})
+            else:
+                self._say(format_event(ev))
+
+    @staticmethod
+    def _hold(lines) -> int:
+        # linger ~2s (longer for longer text); always A/B-skippable
+        return max(110, min(190, 40 + sum(len(s) for s in lines) * 2))
+
+    @staticmethod
+    def _exp_frac(st) -> float:
+        """EXP bar fill fraction (0–1) for the given PokemonState."""
+        if st.level >= 100:
+            return 1.0
+        exp_at  = exp_total(st.species.growth_rate, st.level)
+        exp_nxt = exp_total(st.species.growth_rate, st.level + 1)
+        return max(0.0, min(1.0, (st.exp - exp_at) / max(1, exp_nxt - exp_at)))
+
+    def _enqueue_intro(self, trainer_name: str | None = None) -> None:
+        """Build the battle intro in the correct visual order:
+        trainer text → foe sends out → player sends out → entry effects."""
+        events = self.eng._start_events
+        p2_sendins = [e for e in events if e.type == E.SEND_IN and e.side == P2]
+        p1_sendins = [e for e in events if e.type == E.SEND_IN and e.side == P1]
+        others = [e for e in events
+                  if e.type not in (E.BATTLE_START, E.SEND_IN)]
+        if trainer_name:
+            self._say(f"{trainer_name} wants to battle!")
+        self._enqueue(p2_sendins)   # foe comes out first (trainer throws / wild appears)
+        self._enqueue(p1_sendins)   # player sends out second
+        self._enqueue(others)       # entry ability/weather effects after both are on field
+
+    # ── turn submission ──────────────────────────────────────────────
+    def _submit(self, action) -> None:
+        ev = self.eng.submit_turn(action, self.ai.choose_action(self.eng))
+        self._enqueue(ev)
+        self._award_exp(ev)
+        self._auto_replace_foe()
+        self.mode = "anim"
+        self.cur = None
+        self.cursor = 0
+
+    def _award_exp(self, events) -> None:
+        if not self.game.feature("experience"):
+            return
+        for ev in events:
+            if ev.type != E.FAINT or ev.side != P2:
+                continue
+            foe = self.eng.active(P2)
+            winner = self.eng.active(P1)
+            if winner.fainted:
+                continue
+            amount = battle_exp(foe.state.species.base_experience,
+                                foe.level, trainer=not self.wild,
+                                winner_level=winner.level)
+            self._award_evs(winner.state, foe.state.species.ev_yield)
+            st = winner.state
+            pre_frac = self._exp_frac(st)           # bar position before gain
+            res = gain_exp(st, self.game.data, amount)
+            self._say_page([f"{winner.name} gained {amount} EXP!"])
+            if not res["levels"]:
+                # No level-up: bar drifts from old position to new position.
+                self.steps.append({"kind": "exp", "from": pre_frac,
+                                   "to": self._exp_frac(st)})
+            else:
+                # One or more level-ups: bar fills to 100%, then a blue glow
+                # plays (with the SFX), then the level-up text, then the bar
+                # refills from 0 for the next level (or to the final position).
+                self.steps.append({"kind": "exp", "from": pre_frac, "to": 1.0})
+                for i, lvl in enumerate(res["levels"]):
+                    self.steps.append({"kind": "levelup"})   # glow + SFX
+                    self._say_page([f"{winner.name} grew to Lv{lvl}!"])
+                    last = i == len(res["levels"]) - 1
+                    self.steps.append({"kind": "exp", "from": 0.0,
+                                       "to": self._exp_frac(st) if last else 1.0})
+            for mid in res["moves"]:
+                self._say_page([f"{winner.name} learned "
+                                f"{self.game.data.move(mid).name}!"])
+            for mid in res.get("full_moves", []):
+                if self.game.feature("move_replacement"):
+                    self.pending_learns.append((winner.state, mid))
+                    self._say_page([f"{winner.name} wants to learn "
+                                    f"{self.game.data.move(mid).name}!"])
+                else:
+                    self._say_page([f"{winner.name} couldn't learn "
+                                    f"{self.game.data.move(mid).name}..."])
+            if res["evolution"] and self.game.feature("evolution"):
+                self._pending_evos.append((winner.state, res["evolution"]))
+
+    @staticmethod
+    def _award_evs(ps, ev_yield: dict) -> None:
+        """Award effort values from ev_yield, capping 252/stat and 510 total."""
+        if not ev_yield:
+            return
+        total = sum(ps.evs.values())
+        for stat, amount in ev_yield.items():
+            if total >= 510:
+                break
+            stat = stat.replace("-", "_")
+            current = ps.evs.get(stat, 0)
+            gain = min(amount, 252 - current, 510 - total)
+            if gain > 0:
+                ps.evs[stat] = current + gain
+                total += gain
+
+    def _auto_replace_foe(self) -> None:
+        while (self.eng.phase == Phase.WAITING_REPLACEMENT
+               and P2 in self.eng.pending_replacements):
+            idx = self.ai.choose_replacement(self.eng)
+            self._enqueue(self.eng.submit_replacement(P2, idx))
+
+    # ── when the timeline drains ─────────────────────────────────────
+    def _decide(self) -> None:
+        if self.eng.over and not self._posted:
+            self._queue_post_battle()
+            if self.steps:
+                return                       # play them, then decide again
+        if self.pending_learns:
+            self.mode = "learn"
+            self.cursor = 0
+            return
+        if self.eng.over:
+            if self._pending_evos:
+                from .evolution import EvolutionScene
+                for state, target in reversed(self._pending_evos):
+                    self.game.push(EvolutionScene(self.game, state, target))
+                self._pending_evos = []
+                return    # suspended under EvolutionScene(s); resumes after pop
+            self.mode = "done"
+            return
+        if self.eng.phase == Phase.WAITING_REPLACEMENT:
+            self._enter("party")
+            return
+        self._enter("menu")
+
+    _posted = False
+
+    def _queue_post_battle(self) -> None:
+        if self._posted:
+            return
+        self._posted = True
+        st = self.game.state
+        if self.eng.winner == P1:
+            self.game.audio.play_music("victory", loop=False)
+        if self.eng.winner == "caught" and self.eng.caught_pokemon is not None:
+            mon = self.eng.caught_pokemon
+            st.register_caught(mon.species_id)
+            if len(st.party) < 6:
+                st.party.append(mon)
+            else:
+                st.pc.append(mon)
+                self._say_page([f"{mon.nickname or mon.species_id.title()}"
+                                " was sent to the PC box."])
+        # Filter to valid evos (P1 won, mon still conscious).
+        # The cutscene (EvolutionScene) handles the evolve() call and text.
+        self._pending_evos = [
+            (m, t) for m, t in self._pending_evos
+            if self.eng.winner == P1 and m.current_hp > 0
+        ]
+        if self.eng.winner == P2:
+            st.heal_party()
+            st.map_id, st.tile, st.facing = self.game.whiteout_location()
+            self._say_page(["You whited out!",
+                            "You rushed back home to recover."])
+
+    def _skip_step(self) -> None:
+        k = self.cur["kind"]
+        if k == "text":
+            if not self.reveal.done:         # first press: finish the line
+                self.reveal.finish()
+                return
+            self.text_hold = 0
+            if self.anim and self.anim["type"] == "lunge":
+                self.anim = None
+        elif k == "hp":
+            s = self.cur["side"]
+            self.disp_hp[s] = self.hp_target[s]
+            self.flash[s] = 0
+        elif k == "faint":
+            if self.anim:
+                self.anim["t"] = self.anim["dur"]
+
+    # ── frame update: drive the timeline ─────────────────────────────
+    def update(self) -> None:
+        self.t += 1                              # frame counter (cursor bob)
+        if self.intro_t < INTRO_DUR:
+            self.intro_t += 1                    # timeline starts after it
+            return
+        if self.doubles:
+            return   # the doubles flow drives the engine synchronously
+        if self.mode in ("anim", "done"):
+            self.reveal.sync(self.message or ["..."])
+            self.reveal.tick(self.text_rate
+                             * (4 if getattr(self, "_ff", False) else 1))
+        for s in (P1, P2):
+            if self.flash[s] > 0:
+                self.flash[s] -= 1
+            cur, tgt = self.disp_hp[s], self.hp_target[s]
+            self.disp_hp[s] = tgt if abs(cur - tgt) < HP_SNAP \
+                else cur + (tgt - cur) * HP_LERP
+        if self.anim:
+            self.anim["t"] += 1
+            if self.anim["type"] == "exp_fill":
+                a = self.anim
+                progress = min(1.0, a["t"] / a["dur"])
+                self.disp_exp_frac = a["from"] + (a["to"] - a["from"]) * progress
+            if self.anim["t"] >= self.anim["dur"]:
+                kind = self.anim["type"]
+                if kind == "faint":
+                    self.faint[self.anim["side"]] = 1.0
+                elif kind == "catch_throw":
+                    self.foe_absorbed = True          # foe now inside the ball
+                    self.ball_pos = self._ball_rest()
+                elif kind == "catch_break":
+                    self.foe_absorbed = False          # foe pops back out
+                elif kind == "exp_fill":
+                    self.disp_exp_frac = self.anim["to"]  # snap to final
+                self.anim = None
+        if self.mode != "anim":
+            return
+        if self.cur is None:
+            self._advance_steps()
+            return
+        if self._step_done():
+            self.cur = None
+            self._advance_steps()
+
+    def _step_done(self) -> bool:
+        k = self.cur["kind"]
+        if k == "text":
+            if not self.reveal.done:
+                return False
+            if self.text_hold > 0:
+                self.text_hold -= 4 if getattr(self, "_ff", False) else 1
+            return self.text_hold <= 0 and self.anim is None
+        if k == "hp":
+            s = self.cur["side"]
+            return (abs(self.disp_hp[s] - self.hp_target[s]) < HP_SNAP
+                    and self.flash[s] == 0)
+        if k in ("faint", "throw", "exp", "levelup", "catch_throw",
+                 "catch_shake", "catch_click", "catch_break"):
+            return self.anim is None
+        return True
+
+    def _cry_for(self, side):
+        sp = self.eng.active(side).state.species
+        return getattr(sp, "dex", 0) or 0
+
+    def _advance_steps(self) -> None:
+        while self.cur is None:
+            if not self.steps:
+                self._decide()
+                return
+            step = self.steps.pop(0)
+            self.cur = step
+            if step.get("sfx"):
+                self.game.audio.play_sfx(step["sfx"])
+            if step.get("cry"):
+                self.game.audio.play_cry(step["cry"])
+            kind = step["kind"]
+            if kind == "text":
+                self.message = step["lines"]
+                self.text_hold = self._hold(step["lines"])
+                if step.get("anim"):
+                    atype, aside, *rest = step["anim"]
+                    fx = rest[0] if rest else None
+                    self.anim = {"type": atype, "side": aside, "t": 0,
+                                 "dur": LUNGE_DUR + (FX_DUR if fx else 0),
+                                 "fx": fx}
+            elif kind == "hp":
+                s = step["side"]
+                if step["to"] < self.disp_hp[s] - 0.5:
+                    self.flash[s] = FLASH_DUR
+                    self.game.audio.play_sfx("hit")
+                self.hp_target[s] = float(step["to"])
+            elif kind == "faint":
+                self.anim = {"type": "faint", "side": step["side"],
+                             "t": 0, "dur": FAINT_DUR}
+            elif kind == "send":
+                s = step["side"]
+                self.revealed[s] = True
+                self.display_mon[s] = self.eng.active(s)
+                self.faint[s] = 0.0
+                v = float(self.eng.active(s).current_hp)
+                self.disp_hp[s] = self.hp_target[s] = v
+                self.cur = None                  # instantaneous; load next
+                continue
+            elif kind == "throw":
+                s = step["side"]
+                self.revealed[s] = True
+                self.display_mon[s] = self.eng.active(s)
+                self.faint[s] = 0.0
+                v = float(self.eng.active(s).current_hp)
+                self.disp_hp[s] = self.hp_target[s] = v
+                self.anim = {"type": "throw", "side": s,
+                             "t": 0, "dur": THROW_DUR}
+            elif kind == "exp":
+                span = abs(step["to"] - step["from"])
+                dur = max(20, int(span * EXP_FILL_DUR))
+                self.disp_exp_frac = step["from"]
+                self.anim = {"type": "exp_fill", "t": 0, "dur": dur,
+                             "from": step["from"], "to": step["to"]}
+            elif kind == "levelup":
+                self.game.audio.play_sfx("level_up")
+                self.anim = {"type": "levelup", "t": 0, "dur": LEVELUP_DUR}
+            elif kind == "catch_throw":
+                self.anim = {"type": "catch_throw", "t": 0,
+                             "dur": CATCH_THROW_DUR}
+            elif kind == "catch_shake":
+                self.anim = {"type": "catch_shake", "t": 0,
+                             "dur": CATCH_SHAKE_DUR}
+            elif kind == "catch_click":
+                self.anim = {"type": "catch_click", "t": 0,
+                             "dur": CATCH_CLICK_DUR}
+            elif kind == "catch_break":
+                self.anim = {"type": "catch_break", "t": 0,
+                             "dur": CATCH_BREAK_DUR}
+            return

@@ -311,3 +311,50 @@ def test_evolution_scene_draws_every_phase():
         x, y = ev._at(ev._old_sprite)
         assert y + ev._old_sprite.get_height() < g.canvas.get_height()
     pygame.quit()
+
+
+# ── module split and doubles layout ──────────────────────────────────
+
+def test_split_modules_keep_their_old_import_paths():
+    from pkmn.game import battle_scene, menus
+    for name in ("PauseScene", "PartyScene", "SummaryScene", "PokedexScene",
+                 "BagScene", "ShopScene", "PCScene", "ChoiceScene",
+                 "ControlsScene", "BadgesScene", "FlyScene",
+                 "HeldItemPicker", "nav_list"):
+        assert hasattr(menus, name), name
+    for name in ("BattleScene", "INTRO_DUR", "LUNGE_DUR", "_BACKDROPS",
+                 "_WEATHER_SKY", "FOE_BOX", "PLAYER_BOX"):
+        assert hasattr(battle_scene, name), name
+
+
+@needs_data
+def test_doubles_battlers_stand_on_their_platforms():
+    import random
+    from pkmn.battle.state import P1, P2
+    from pkmn.core.pokemon import PokemonState
+    from pkmn.game.battle_scene import BattleScene
+    from pkmn.game.config import SCALE
+    from pkmn.game.overworld import OverworldScene
+    from pkmn.game.scene import Game
+    pygame.display.set_mode((1, 1))
+    g = Game(headless=True, seed=3, mute=True)
+    g.push(OverworldScene(g))
+    g.draw()
+    g.state.party.append(PokemonState.generate(g.data, "pidove", 8,
+                                               rng=random.Random(1)))
+    foes = [PokemonState.generate(g.data, s, 8, rng=random.Random(i))
+            for i, s in enumerate(("patrat", "lillipup"))]
+    g.push(BattleScene(g, foes, wild=False, trainer_name="Twins",
+                       format="double"))
+    bs = g.top
+    for _ in range(60):
+        g.tick()
+    g.draw()
+    for side in (P1, P2):
+        for slot in range(2):
+            x, y = bs._doubles_pos(side, slot)
+            w, h = bs._doubles_sprite(side, slot).get_size()
+            ax, ay = bs._doubles_anchor(side, slot)
+            assert (x + w // 2, y + h) == (ax, ay)       # feet on the anchor
+            assert ay % SCALE == 0
+    pygame.quit()

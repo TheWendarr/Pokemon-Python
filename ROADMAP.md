@@ -62,7 +62,7 @@ Planned approach:
 2. Parameterize target / defender through `_do_move` and the damage path
 3. Add target selection, spread-move iteration (×0.75 spread), and ally/redirection
 4. Order all actors per turn; handle per-slot faints and forced replacements
-5. Doubles battle UI and AI in `battle_scene.py`
+5. Doubles battle UI and AI (`battle_doubles.py`)
 
 Acceptance: a double battle resolves through the pure engine under test with `tests/test_doubles.py` passing; all existing single-battle tests unchanged.
 

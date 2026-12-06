@@ -42,6 +42,13 @@ All user-visible changes are documented here.
 - **Move effects.** After the lunge, a short animation in the move type's colour plays: slashes and an impact burst for physical moves, a projectile with a trail for special moves, and rising sparkles for status moves. `MOVE_USED` events now carry `move_id`, `type`, `category` and `self`.
 - The summary screen, Pokédex and evolution scene use the same cropped, pixel-scaled sprites, so creatures there are larger and crisp.
 
+### Code structure
+- **`menus.py` split into a `pkmn/game/menus/` package** with one module per screen group (`pause`, `party`, `summary`, `dex`, `bag`, `shop`, `choice`). The package re-exports every scene, so existing imports keep working.
+- **`battle_scene.py` split into mixins:** `battle_timeline.py` (event → step timeline), `battle_draw.py` (rendering), `battle_doubles.py` (double battles) and `battle_timing.py` (constants). `BattleScene` and every constant still import from `battle_scene`.
+- **Double battles get the new look:** platforms, cropped full-size battlers, readable info boxes stacked clear of the creatures, and "What will X do?" / "Which target?" prompts.
+- Fix: unselected entries in the in-battle bag, party and doubles lists were drawn in dark text on the dark panel and were nearly invisible; they are now light with a ▶ cursor on the selection.
+- Removed a few unused local variables found while splitting.
+
 ### Packaging and docs
 - `pkmn-lint` no longer rejects the documented `audio_volume`, `music_volume`, `sfx_volume` and `midi` settings.
 - New `pkmn-audio` command (list, export MIDI, render WAV) — previously documented only as `python -m pkmn.cli.audio`.

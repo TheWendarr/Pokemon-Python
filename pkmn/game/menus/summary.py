@@ -1,0 +1,228 @@
+"""The three-page creature summary (info, stats, moves)."""
+from __future__ import annotations
+
+import pygame
+
+from ..config import A, B, LEFT, LOGICAL_H, LOGICAL_W, RIGHT, SCALE as S
+from ..dialog import (BOX_BORDER, draw_panel, draw_stat_bar, draw_type_badge,
+                      PANEL_DARK, PANEL_MID, TYPE_PALETTE)
+from ..scene import Scene
+
+
+_NATURE_MODS: dict[str, tuple] = {
+    "hardy":   (None, None),     "lonely":   ("attack",          "defense"),
+    "brave":   ("attack",        "speed"),    "adamant":  ("attack",          "special_attack"),
+    "naughty": ("attack",        "special_defense"),
+    "bold":    ("defense",       "attack"),   "docile":   (None, None),
+    "relaxed": ("defense",       "speed"),    "impish":   ("defense",         "special_attack"),
+    "lax":     ("defense",       "special_defense"),
+    "timid":   ("speed",         "attack"),   "hasty":    ("speed",           "defense"),
+    "serious": (None, None),                 "jolly":    ("speed",           "special_attack"),
+    "naive":   ("speed",         "special_defense"),
+    "modest":  ("special_attack","attack"),   "mild":     ("special_attack",  "defense"),
+    "quiet":   ("special_attack","speed"),    "bashful":  (None, None),
+    "rash":    ("special_attack","special_defense"),
+    "calm":    ("special_defense","attack"),  "gentle":   ("special_defense", "defense"),
+    "sassy":   ("special_defense","speed"),   "careful":  ("special_defense", "special_attack"),
+    "quirky":  (None, None),
+}
+
+
+class SummaryScene(Scene):
+    translucent = True
+    _PAGES = ("INFO", "STATS", "MOVES")
+
+    def __init__(self, game, mon):
+        super().__init__(game)
+        self.mon = mon
+        self.page = 0
+
+    def handle(self, inp) -> None:
+        if LEFT in inp.pressed:
+            self.page = (self.page - 1) % len(self._PAGES)
+            self.game.audio.play_sfx("menu_move")
+        elif RIGHT in inp.pressed:
+            self.page = (self.page + 1) % len(self._PAGES)
+            self.game.audio.play_sfx("menu_move")
+        if A in inp.pressed or B in inp.pressed:
+            self.game.pop()
+
+    # ── shared header ──────────────────────────────────────────────────
+    def _draw_header(self, surf, font, big, m, sp, rect) -> None:
+        draw_panel(surf, rect, PANEL_DARK, BOX_BORDER, radius=6 * S)
+        # page tabs
+        tab_w = 38 * S
+        for ti, tab in enumerate(self._PAGES):
+            tx = rect.x + 6 * S + ti * (tab_w + 2 * S)
+            ty = rect.y + 3 * S
+            bg = (60, 90, 150) if ti == self.page else (30, 38, 58)
+            draw_panel(surf, pygame.Rect(tx, ty, tab_w, 14 * S), bg, None, radius=3 * S)
+            surf.blit(font.render(tab, True,
+                                  (255, 255, 255) if ti == self.page
+                                  else (120, 140, 170)),
+                      (tx + (tab_w - font.size(tab)[0]) // 2,
+                       ty + (14 * S - font.get_height()) // 2))
+        # name + level
+        name = m.nickname or sp.name
+        surf.blit(big.render(f"{name}  Lv{m.level}", True, (255, 255, 255)),
+                  (rect.x + 8 * S, rect.y + 20 * S))
+        # type badges
+        bx = rect.x + 8 * S
+        for t in sp.types:
+            r = draw_type_badge(surf, font, t, bx, rect.y + 36 * S)
+            bx = r.right + 4 * S
+        # shiny / gender / status
+        extras = []
+        if m.shiny:
+            extras.append(("★ SHINY", (255, 220, 64)))
+        gmap = {"male": ("♂", (100, 148, 240)), "female": ("♀", (240, 100, 160))}
+        if m.gender in gmap:
+            extras.append(gmap[m.gender])
+        if m.status:
+            from ..dialog import STATUS_COLORS, STATUS_LABELS
+            sl = STATUS_LABELS.get(m.status, "")
+            sc = STATUS_COLORS.get(m.status, (128, 128, 128))
+            if sl:
+                extras.append((sl, sc))
+        ex = rect.right - 6 * S
+        for lbl, col in reversed(extras):
+            w = font.size(lbl)[0] + 6 * S
+            ex -= w
+            surf.blit(font.render(lbl, True, col), (ex, rect.y + 22 * S))
+
+    # ── page 0 : INFO ──────────────────────────────────────────────────
+    def _draw_info(self, surf, font, big, m, sp, body) -> None:
+        from ...core.experience import exp_total
+        img = self.game.assets.battler_fit(
+            m.species_id, m.nickname or sp.name, (64 * S, 60 * S),
+            dex=getattr(sp, "dex", None))
+        surf.blit(img, (body.right - 40 * S - img.get_width() // 2,
+                        body.y + 66 * S - img.get_height()))
+        y = body.y + 8 * S
+        x = body.x + 8 * S
+        # metadata lines
+        ab = m.ability.replace("-", " ").title() if m.ability else "—"
+        lines = [
+            ("Dex No.",    f"#{getattr(sp, 'dex', 0) or 0:03d}"),
+            ("Species",    sp.name),
+            ("Nature",     m.nature.title() if m.nature else "—"),
+            ("Ability",    ab),
+            ("Friendship", str(m.friendship)),
+        ]
+        if m.held_item:
+            hit = self.game.data.item(m.held_item)
+            lines.append(("Held Item", hit.name if hit else m.held_item))
+        for lbl, val in lines:
+            surf.blit(font.render(lbl, True, (210, 228, 252)), (x, y))
+            surf.blit(font.render(val, True, (230, 240, 255)),
+                      (x + 48 * S, y))
+            y += 14 * S
+        # EXP
+        y += 4 * S
+        nxt = exp_total(sp.growth_rate, m.level + 1) if m.level < 100 else m.exp
+        surf.blit(font.render(f"EXP  {m.exp}   To next: {max(0, nxt - m.exp)}",
+                              True, (210, 228, 252)), (x, y))
+        y += 14 * S
+        exp_frac = (max(0, m.exp - exp_total(sp.growth_rate, m.level))
+                    / max(1, nxt - exp_total(sp.growth_rate, m.level))
+                    if m.level < 100 else 1.0)
+        from ..dialog import draw_stat_bar
+        draw_stat_bar(surf, pygame.Rect(x, y, 100 * S, 5 * S),
+                      int(exp_frac * 255), color=(72, 136, 220))
+
+    # ── page 1 : STATS ─────────────────────────────────────────────────
+    def _draw_stats(self, surf, font, big, m, sp, body) -> None:
+        boosted, lowered = _NATURE_MODS.get(
+            (m.nature or "").lower(), (None, None))
+        STAT_KEYS = ("hp", "attack", "defense", "special_attack",
+                     "special_defense", "speed")
+        STAT_LABELS = {
+            "hp": "HP", "attack": "Atk", "defense": "Def",
+            "special_attack": "SpAtk", "special_defense": "SpDef", "speed": "Spd",
+        }
+        # Max reference values for bar scaling (roughly base stat ceiling)
+        MAX_VALS = {
+            "hp": 714, "attack": 565, "defense": 545,
+            "special_attack": 565, "special_defense": 545, "speed": 540,
+        }
+        x = body.x + 10 * S
+        y = body.y + 6 * S
+        bar_x = x + 34 * S
+        bar_w = 120 * S
+        for key in STAT_KEYS:
+            max_hp = m.max_hp
+            label = STAT_LABELS[key]
+            if key == boosted:
+                lcol = (240, 100, 100)
+            elif key == lowered:
+                lcol = (100, 130, 240)
+            else:
+                lcol = (160, 185, 220)
+            surf.blit(font.render(label, True, lcol), (x, y))
+            # value
+            if key == "hp":
+                vtxt = f"{max(0, m.current_hp)}/{max_hp}"
+            else:
+                vtxt = str(m.stats.get(key, 0))
+            surf.blit(font.render(vtxt, True, (230, 245, 255)),
+                      (x + 22 * S, y))
+            # bar
+            bar_rect = pygame.Rect(bar_x, y + (font.get_height() - 7 * S) // 2,
+                                   bar_w, 7 * S)
+            raw = m.stats.get(key, 1)
+            draw_stat_bar(surf, bar_rect, raw, MAX_VALS.get(key, 400))
+            y += 18 * S
+
+    # ── page 2 : MOVES ─────────────────────────────────────────────────
+    def _draw_moves(self, surf, font, big, m, sp, body) -> None:
+        cols, rows = 2, 2
+        cw = body.width // cols
+        ch = (body.height - 4 * S) // rows
+        for i, slot in enumerate(m.moves[:4]):
+            col, row = i % cols, i // cols
+            cx = body.x + col * cw + 4 * S
+            cy = body.y + row * ch + 4 * S
+            cell = pygame.Rect(cx, cy, cw - 8 * S, ch - 8 * S)
+            mv = self.game.data.move(slot.move_id)
+            mtype = mv.type if mv else "typeless"
+            bg = TYPE_PALETTE.get(mtype, TYPE_PALETTE["typeless"])[0]
+            # Dimmed bg for the cell
+            bg_dim = tuple(max(0, int(c * 0.55 + 15)) for c in bg)
+            draw_panel(surf, cell, bg_dim,
+                       tuple(min(255, c + 40) for c in bg_dim), radius=4 * S)
+            # type badge top-left
+            badge = draw_type_badge(surf, font, mtype,
+                                    cell.x + 5 * S, cell.y + 5 * S)
+            # move name
+            mv_name = mv.name if mv else slot.move_id.replace("-", " ").title()
+            surf.blit(font.render(mv_name, True, (255, 255, 255)),
+                      (cell.x + 5 * S, badge.bottom + 4 * S))
+            # PP
+            pp_txt = f"PP {slot.pp}/{slot.pp_max}"
+            surf.blit(font.render(pp_txt, True,
+                                  (200, 220, 245) if slot.pp > 0
+                                  else (216, 72, 64)),
+                      (cell.x + 5 * S, cell.bottom - font.get_height() - 4 * S))
+
+    def draw(self, surf) -> None:
+        m, font, big = self.mon, self.game.assets.font, self.game.assets.font_big
+        sp = m.species
+        HDR_H = 52 * S
+        rect = pygame.Rect(6 * S, 6 * S, LOGICAL_W - 12 * S, LOGICAL_H - 12 * S)
+        header = pygame.Rect(rect.x, rect.y, rect.width, HDR_H)
+        body   = pygame.Rect(rect.x, rect.y + HDR_H + 2 * S,
+                             rect.width, rect.height - HDR_H - 2 * S)
+        self._draw_header(surf, font, big, m, sp, header)
+        draw_panel(surf, body, PANEL_MID, BOX_BORDER, radius=6 * S)
+        if self.page == 0:
+            self._draw_info(surf, font, big, m, sp, body)
+        elif self.page == 1:
+            self._draw_stats(surf, font, big, m, sp, body)
+        else:
+            self._draw_moves(surf, font, big, m, sp, body)
+        # navigation hint
+        hint = "< / > to switch pages   A/B: back"
+        hw = font.size(hint)[0] + 12 * S
+        hx = rect.x + (rect.width - hw) // 2
+        hy = body.bottom - 18 * S
+        surf.blit(font.render(hint, True, (205, 225, 252)), (hx, hy))

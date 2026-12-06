@@ -30,6 +30,11 @@ HORIZON = 70                                  # art-pixel row of the horizon
 # Platform centres and sizes in art pixels: (cx, cy, w, h). The foe's sits
 # on the far ground, the player's near the bottom (partly behind the box).
 PLATFORM = {"foe": (190, 84, 104, 22), "player": (66, 136, 140, 30)}
+# Double battles: two smaller platforms per side, slot 0 first. On the
+# player's side the left battler (slot 0) stands further back and the
+# right one (slot 1) in front.
+DOUBLE_PLATFORMS = {"foe": [(222, 80, 76, 16), (164, 86, 76, 16)],
+                    "player": [(48, 128, 92, 20), (112, 136, 100, 22)]}
 
 FX_DUR = 30                                   # frames of a move effect
 
@@ -50,9 +55,10 @@ def mix(a, b, k: float) -> tuple:
 # ── backdrops ────────────────────────────────────────────────────────
 
 def backdrop(biome: str, sky, ground, *, game_dir: str | None = None,
-             platforms: bool = True) -> pygame.Surface:
+             platforms: str | None = "single") -> pygame.Surface:
     """Full-canvas backdrop for `biome` (cached). `sky`/`ground` are the
-    palette colours (weather has already recoloured the sky)."""
+    palette colours (weather has already recoloured the sky); `platforms`
+    is "single", "double" or None."""
     key = (biome, tuple(sky), tuple(ground), game_dir, platforms)
     hit = _cache.get(key)
     if hit is not None:
@@ -62,7 +68,7 @@ def backdrop(biome: str, sky, ground, *, game_dir: str | None = None,
         out = custom
         if platforms:
             art = pygame.Surface((AW, AH), pygame.SRCALPHA)
-            _platforms(art, biome, ground)
+            _platforms(art, biome, ground, platforms)
             out = out.copy()
             out.blit(pygame.transform.scale(art, (LOGICAL_W, LOGICAL_H)),
                      (0, 0))
@@ -70,7 +76,7 @@ def backdrop(biome: str, sky, ground, *, game_dir: str | None = None,
         art = pygame.Surface((AW, AH))
         _paint(art, biome, tuple(sky), tuple(ground))
         if platforms:
-            _platforms(art, biome, ground)
+            _platforms(art, biome, ground, platforms)
         out = pygame.transform.scale(art, (LOGICAL_W, LOGICAL_H))
     if len(_cache) > 32:
         _cache.clear()
@@ -246,9 +252,17 @@ def _indoor(s, wall, floor) -> None:
         s.fill(shade(floor, -0.1), (x, HORIZON + 6, 1, AH))
 
 
-def _platforms(s, biome, ground) -> None:
-    for name in ("foe", "player"):
-        cx, cy, w, h = PLATFORM[name]
+def platform_rects(layout: str) -> list:
+    """(cx, cy, w, h) of every platform in a layout, far ones first."""
+    if layout == "double":
+        rects = DOUBLE_PLATFORMS["foe"] + DOUBLE_PLATFORMS["player"]
+    else:
+        rects = [PLATFORM["foe"], PLATFORM["player"]]
+    return sorted(rects, key=lambda r: r[1])
+
+
+def _platforms(s, biome, ground, layout="single") -> None:
+    for cx, cy, w, h in platform_rects(layout):
         r = pygame.Rect(0, 0, w, h)
         r.center = (cx, cy)
         if biome == "water":                           # foam ring on water

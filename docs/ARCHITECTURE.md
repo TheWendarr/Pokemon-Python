@@ -88,9 +88,20 @@ Multi-Z layers: tile layers carry an integer `z` property. `_merged(x, y, player
 
 Grid movement with pixel interpolation (so motion looks smooth at any frame rate). NPC collision + interaction, warp handling, encounter rolls, trainer line-of-sight. The surf mount, Cut clearing, Rock Smash clearing, Waterfall blocking, dark-cave overlay, day/night tinting, and seamless edge crossing all live here.
 
-### Battle scene (`pkmn/game/battle_scene.py`)
+### Battle scene (`pkmn/game/battle_scene.py` and friends)
 
-A state machine (msg / menu / moves / bag / party) over the pure engine. The engine resolves a whole turn and returns an ordered Event list; `_enqueue` translates events into timed steps:
+`BattleScene` is assembled from mixins, one concern per module:
+
+| Module | Holds |
+|--------|-------|
+| `battle_scene.py` | the class, `__init__`, input handling and the FIGHT / BAG / PKMN menus |
+| `battle_timeline.py` | `TimelineMixin`: engine events → timed steps, `update`, EXP / EV awards |
+| `battle_draw.py` | `DrawMixin`: backdrop, intro wipe, battlers, balls, move effects, info boxes, panels |
+| `battle_doubles.py` | `DoublesMixin`: double-battle input, turn flow and layout |
+| `battle_timing.py` | palettes, colours, animation timings and layout boxes |
+| `battle_fx.py` | painted backdrops, platforms and move-effect art |
+
+It is a state machine (msg / menu / moves / bag / party) over the pure engine. The engine resolves a whole turn and returns an ordered Event list; `_enqueue` translates events into timed steps:
 - `text` — message page, auto-advances; A/B skips
 - `hp` — eases `disp_hp[side]` toward the event's `remaining_hp`, with hit-flash on damage
 - `faint` — sinks and fades the sprite
@@ -98,7 +109,9 @@ A state machine (msg / menu / moves / bag / party) over the pure engine. The eng
 
 `disp_hp` tracks display targets independently of the engine's already-final HP values, so HP bars settle at correct intermediate values between sequential faints. Battle text comes from the same `format_event` as the CLI demo.
 
-### Menus and game systems (`pkmn/game/menus.py`, `pkmn/game/save.py`)
+### Menus and game systems (`pkmn/game/menus/`, `pkmn/game/save.py`)
+
+The `menus` package has one module per screen group — `pause` (pause menu, controls, badges, fly), `party` (party grid, held-item picker), `summary`, `dex`, `bag` (bag and the TM / PP move picker), `shop` (mart and PC), `choice` — and re-exports every scene, so `from pkmn.game.menus import PartyScene` works as before.
 
 Pause menu (party summary, order swap, held items, bag, Pokédex, Badges, Controls) runs as stacked scenes on top of the overworld. PC refuses to deposit your last able Pokémon. Save is atomic via `os.replace`. `GameState.to_dict()` / `from_dict()` round-trips party, PC box, bag, money, flags, vars, self-switches, badges, visited maps, and location.
 
@@ -112,7 +125,7 @@ Scripts compile to an instruction list. The runner holds an instruction pointer 
 
 `config.py` defines `SCALE = 4` over a 256×192 design grid: `BASE_TILE = 16` is the art grid, `TILE = 64` is the on-screen tile, `LOGICAL_W/H = 1024×768` is the canvas. All geometry and font sizes derive from these constants so changing `SCALE` rescales the whole UI uniformly.
 
-Art is authored at 16 px on disk (no regeneration when `SCALE` changes). `TileMap` upscales each tile to `TILE` at load with nearest-neighbour (cached). Gen 5 battlers (96 px) are upscaled to `SPRITE_PX` (192) via a crisp integer scale, never downscaled.
+Art is authored at 16 px on disk (no regeneration when `SCALE` changes). `TileMap` upscales each tile to `TILE` at load with nearest-neighbour (cached). Gen 5 battlers (96 px) are cached at `SPRITE_PX` (192) via a crisp integer scale; `Assets.battler_fit` then crops them to their visible pixels and draws one sprite pixel as `SCALE` screen pixels, stepping down in half-steps only for creatures too large for their slot.
 
 `Game._present` scales the 1024×768 canvas to the window. Default: largest integer 4:3 factor, centred. `--fill`: integer pre-scale then one gentle `smoothscale` to the exact window size. Headless mode renders 1:1.
 
