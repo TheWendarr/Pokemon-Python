@@ -80,9 +80,10 @@ class SummaryScene(Scene):
         if m.gender in gmap:
             extras.append(gmap[m.gender])
         if m.status:
-            from ..dialog import STATUS_COLORS, STATUS_LABELS
-            sl = STATUS_LABELS.get(m.status, "")
-            sc = STATUS_COLORS.get(m.status, (128, 128, 128))
+            from ..dialog import STATUS_COLORS, STATUS_LABELS, _status_key
+            sk = _status_key(m.status)
+            sl = STATUS_LABELS.get(sk, "")
+            sc = STATUS_COLORS.get(sk, (128, 128, 128))
             if sl:
                 extras.append((sl, sc))
         ex = rect.right - 6 * S

@@ -6,6 +6,7 @@ from ..battle.engine import Phase
 from ..battle.events import E
 from ..battle.state import P1, P2
 from ..cli.battle_demo import format_event
+from ..core.ids import Status, Volatile
 from ..core.experience import battle_exp, exp_total
 from ..core.pokemon import gain_exp
 from .battle_doubles import side_of
@@ -19,10 +20,10 @@ from .config import LOGICAL_W, SCALE as S
 from .dialog import wrap_chunks
 
 # Sheet animation played on a battler for each status condition.
-STATUS_FX = {"burn": "burn", "poison": "poison_bubbles",
-             "toxic": "poison_bubbles", "paralysis": "para_sparks",
-             "sleep": "sleep_z", "freeze": "ice_glint",
-             "confusion": "confusion", "curse": "cloud_dark"}
+STATUS_FX = {Status.BURN: "burn", Status.POISON: "poison_bubbles",
+             Status.TOXIC: "poison_bubbles", Status.PARALYSIS: "para_sparks",
+             Status.SLEEP: "sleep_z", Status.FREEZE: "ice_glint",
+             Volatile.CONFUSION: "confusion", Volatile.CURSE: "cloud_dark"}
 EVENT_FX = {E.ASLEEP: "sleep_z", E.FROZEN: "ice_glint",
             E.FULLY_PARALYZED: "para_sparks", E.CONFUSED: "confusion"}
 

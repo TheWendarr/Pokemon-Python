@@ -5,6 +5,7 @@ from __future__ import annotations
 import pygame
 
 from .config import A, B, LOGICAL_H, LOGICAL_W, SCALE as S
+from ..core.ids import Status, status_id
 from . import ui
 from .scene import Scene
 
@@ -43,20 +44,30 @@ TYPE_PALETTE: dict[str, tuple] = {
     "typeless": ((104, 104, 104), (255, 255, 255)),
 }
 
+# Status tags, keyed by the shared ids (pkmn.core.ids). "fainted" is a
+# UI-only pseudo-status for the party and summary screens.
+FAINTED = "fainted"
 STATUS_COLORS = {
-    "poison":     (160,  64, 160),
-    "bad-poison": (112,   0, 128),
-    "toxic":      (112,   0, 128),    # the battle engine's name for it
-    "burn":       (240,  80,  48),
-    "paralysis":  (200, 168,   0),
-    "sleep":      (120, 120, 130),
-    "freeze":     ( 80, 200, 220),
-    "fainted":    (168,  48,  56),
+    Status.POISON:    (160,  64, 160),
+    Status.TOXIC:     (112,   0, 128),
+    Status.BURN:      (240,  80,  48),
+    Status.PARALYSIS: (200, 168,   0),
+    Status.SLEEP:     (120, 120, 130),
+    Status.FREEZE:    ( 80, 200, 220),
+    FAINTED:          (168,  48,  56),
 }
 STATUS_LABELS = {
-    "poison": "PSN", "bad-poison": "TOX", "toxic": "TOX", "burn": "BRN",
-    "paralysis": "PAR", "sleep": "SLP", "freeze": "FRZ", "fainted": "FNT",
+    Status.POISON: "PSN", Status.TOXIC: "TOX", Status.BURN: "BRN",
+    Status.PARALYSIS: "PAR", Status.SLEEP: "SLP", Status.FREEZE: "FRZ",
+    FAINTED: "FNT",
 }
+
+
+def _status_key(status):
+    """Canonical table key for any spelling of a status (or "fainted")."""
+    if status == FAINTED:
+        return FAINTED
+    return status_id(status)
 
 
 def draw_box(surf, rect) -> None:
@@ -99,16 +110,18 @@ def draw_stat_bar(surf, rect: pygame.Rect, value: int,
 
 def status_badge_width(font, status: str) -> int:
     """Width of the tag draw_status_badge draws (0 if none)."""
-    label = STATUS_LABELS.get(status)
-    if not (label and STATUS_COLORS.get(status)):
+    key = _status_key(status)
+    label = STATUS_LABELS.get(key)
+    if not (label and STATUS_COLORS.get(key)):
         return 0
     return font.size(label)[0] + 8 * S
 
 
 def draw_status_badge(surf, font, status: str, x: int, y: int) -> None:
     """Coloured status condition tag (PSN / BRN / etc.)."""
-    color = STATUS_COLORS.get(status)
-    label = STATUS_LABELS.get(status)
+    key = _status_key(status)
+    color = STATUS_COLORS.get(key)
+    label = STATUS_LABELS.get(key)
     if not (color and label):
         return
     tw, th = font.size(label)

@@ -27,6 +27,8 @@ additions (new optional fields, new commands, new tile flags).
 """
 from __future__ import annotations
 
+from ..core.ids import Capability
+
 ENGINE_VERSION = "1.0"
 
 # ── tiles ────────────────────────────────────────────────────────────
@@ -81,17 +83,8 @@ BASE_LAYER: str = "ground"
 
 # Reserved state flags the engine reads as field-move capabilities. Content
 # grants them like HMs (e.g. {"set_flag": "can_cut"} from an NPC script).
-CAPABILITY_FLAGS: set[str] = {
-    "can_surf",        # ride water tiles
-    "can_cut",         # clear cuttable obstacles
-    "can_strength",    # push strength_block boulders
-    "can_rock_smash",  # break rock_smash obstacles
-    "can_flash",       # illuminate dark caves / reduce encounter rate
-    "can_waterfall",   # climb waterfall tiles while surfing
-    "can_dive",        # dive into/from underwater tiles
-    "can_fly",         # open the Town Map to fly to visited locations
-    "can_headbutt",    # headbutt trees to trigger encounters
-}
+# The names live in pkmn.core.ids.Capability.
+CAPABILITY_FLAGS: set[str] = {c.value for c in Capability}
 
 # ── maps ─────────────────────────────────────────────────────────────
 # Per-map custom properties, set on the map (.tmx). Connections + offsets

@@ -6,6 +6,7 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass, field
 
+from ..core.ids import Capability
 from ..core.pokemon import PokemonState
 from ..data.repository import GameData
 
@@ -82,39 +83,39 @@ class GameState:
     # field-move capabilities, granted like HMs via flags
     @property
     def can_surf(self) -> bool:
-        return "can_surf" in self.flags
+        return Capability.SURF in self.flags
 
     @property
     def can_cut(self) -> bool:
-        return "can_cut" in self.flags
+        return Capability.CUT in self.flags
 
     @property
     def can_strength(self) -> bool:
-        return "can_strength" in self.flags
+        return Capability.STRENGTH in self.flags
 
     @property
     def can_rock_smash(self) -> bool:
-        return "can_rock_smash" in self.flags
+        return Capability.ROCK_SMASH in self.flags
 
     @property
     def can_flash(self) -> bool:
-        return "can_flash" in self.flags
+        return Capability.FLASH in self.flags
 
     @property
     def can_waterfall(self) -> bool:
-        return "can_waterfall" in self.flags
+        return Capability.WATERFALL in self.flags
 
     @property
     def can_dive(self) -> bool:
-        return "can_dive" in self.flags
+        return Capability.DIVE in self.flags
 
     @property
     def can_fly(self) -> bool:
-        return "can_fly" in self.flags
+        return Capability.FLY in self.flags
 
     @property
     def can_headbutt(self) -> bool:
-        return "can_headbutt" in self.flags
+        return Capability.HEADBUTT in self.flags
 
     # ── persistence ──────────────────────────────────────────────────
     def to_dict(self) -> dict:
