@@ -29,6 +29,7 @@ class Assets:
         self._icons: dict[tuple, pygame.Surface] = {}
         self._fitted: dict[tuple, pygame.Surface] = {}
         self._real: set = set()
+        self._missing: set = set()     # (dex, back) with no sprite on hand
 
     @staticmethod
     def _load_fonts(root: str, font: str | None) -> tuple:
@@ -113,11 +114,17 @@ class Assets:
         cached in memory and on disk. Falls back to a hashed-hue blob
         when the sprite isn't available (offline, or no dex given)."""
         key = (species_id, back)
-        if key in self._battlers:
-            return self._battlers[key]
+        hit = self._battlers.get(key)
+        # A placeholder cached by a caller that had no dex (the save
+        # list) must not stick: look for the real sprite once a dex comes.
+        if hit is not None and (key in self._real or not dex
+                                or (dex, back) in self._missing):
+            return hit
         surf = self._real_sprite(dex, back) if dex else None
         if surf is None:
-            surf = self._placeholder(species_id, name)
+            if dex:
+                self._missing.add((dex, back))   # don't retry every frame
+            surf = hit or self._placeholder(species_id, name)
         else:
             self._real.add(key)
         self._battlers[key] = surf
@@ -131,11 +138,11 @@ class Assets:
         screen pixels (the DS's 1:1 size on this 256x192 canvas), stepping
         down in half-steps only when the creature would overflow `box`
         (w, h). Placeholders keep their drawn size."""
-        key = (species_id, back, tuple(box))
+        src = self.battler(species_id, name, dex=dex, back=back)
+        key = (species_id, back, tuple(box), (species_id, back) in self._real)
         hit = self._fitted.get(key)
         if hit is not None:
             return hit
-        src = self.battler(species_id, name, dex=dex, back=back)
         crop_r = src.get_bounding_rect(min_alpha=1)
         if crop_r.width == 0 or crop_r.height == 0:
             crop_r = src.get_rect()
@@ -157,11 +164,11 @@ class Assets:
              dex: int | None = None) -> pygame.Surface:
         """The front battler cropped to its visible pixels and scaled to
         fit a `size` x `size` box (crisp nearest scaling), for menus."""
-        key = (species_id, size)
+        src = self.battler(species_id, name, dex=dex)
+        key = (species_id, size, (species_id, False) in self._real)
         hit = self._icons.get(key)
         if hit is not None:
             return hit
-        src = self.battler(species_id, name, dex=dex)
         box = src.get_bounding_rect(min_alpha=1)
         if box.width == 0 or box.height == 0:
             box = src.get_rect()

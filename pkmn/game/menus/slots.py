@@ -148,7 +148,12 @@ class SlotsScene(Scene):
         px = card.right - 6 * S - len(party) * (icon + 2 * S)
         for sid, lv in party:
             try:
-                img = self.game.assets.icon(sid, sid, icon)
+                sp = self.game.data.species(sid)
+            except Exception:                    # not in this game's data
+                sp = None
+            try:
+                img = self.game.assets.icon(sid, getattr(sp, "name", sid), icon,
+                                            dex=getattr(sp, "dex", None))
             except Exception:
                 continue
             surf.blit(img, (px, card.y + 5 * S))

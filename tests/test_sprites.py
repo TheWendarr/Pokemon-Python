@@ -177,3 +177,30 @@ def test_fit_is_integer_and_aspect_correct():
         assert scale >= 1 and dw <= win[0] and dh <= win[1]
         assert abs(dw / dh - 4 / 3) < 1e-6           # never distorted
         assert ox == (win[0] - dw) // 2 and oy == (win[1] - dh) // 2
+
+
+def test_a_placeholder_does_not_stick_once_a_dex_is_known(tmp_path, monkeypatch):
+    """The save list once asked for icons without a dex; the cached
+    placeholder then hid the real sprite in the party menu and battle."""
+    from pkmn.game.scene import Game
+    a = Game(headless=True, mute=True).assets
+    real = pygame.Surface((96, 96), pygame.SRCALPHA)
+    real.fill((10, 200, 30, 255), (20, 20, 40, 40))
+    path = tmp_path / "gen5" / "front" / "119.png"
+    path.parent.mkdir(parents=True)
+    pygame.image.save(real, str(path))
+    monkeypatch.setenv("PKMN_SPRITE_CACHE", str(tmp_path))
+    a.icon("seaking", "seaking", 88)                 # no dex: placeholder
+    assert ("seaking", False) not in a._real
+    icon = a.icon("seaking", "Seaking", 88, dex=119)
+    assert ("seaking", False) in a._real
+    assert icon.get_at((icon.get_width() // 2, icon.get_height() // 2))[:3] \
+        == (10, 200, 30)
+    a.battler_fit("seaking", "Seaking", (300, 300))  # later, no dex: real
+    assert ("seaking", False) in a._real
+    calls = []
+    monkeypatch.setattr(sprites, "sprite_path",
+                        lambda dex, back=False: calls.append(dex))
+    for _ in range(3):                               # a missing one is
+        a.icon("nosprite", "x", 40, dex=9999)        # looked up only once
+    assert calls == [9999]
