@@ -22,7 +22,7 @@ import pytmx
 
 from ..core.ids import Capability, status_id
 from ..data.repository import GameData
-from ..game import elevation
+from ..game import elevation, theme
 from ..game.assets import Assets
 from ..game.contract import (BASE_LAYER, DIRECTIONS, ELEVATION_LAYER,
                              ELEVATION_PROPS, ENGINE_VERSION, FEATURES, MAP_PROPS, OBJECT_TYPES, OPPOSITE,
@@ -377,6 +377,12 @@ class Lint:
                 self.err("game.json settings",
                          f"unknown setting {key!r} "
                          f"(known: {sorted(SETTINGS)})")
+        for msg in theme.validate(m.get("theme")):
+            self.err("game.json theme", msg)
+        for text, bg, ratio in theme.low_contrast(m.get("theme")):
+            self.warn("game.json theme",
+                      f"{text} on {bg} has contrast {ratio}:1 "
+                      f"(under {theme.MIN_CONTRAST}:1, hard to read)")
         for iid in m.get("bag", {}):
             self.check_item("game.json bag", iid)
         for spr in ("player.png", "npc.png"):

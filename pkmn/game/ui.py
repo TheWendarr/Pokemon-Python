@@ -24,6 +24,12 @@ import pygame
 
 from .config import SCALE as S
 
+# Theme tokens (pkmn/game/theme.py rebinds these from game.json).
+CORNER_STEP = 2          # frame corners: 0 square, 1 or 2 pixel steps
+BEVEL = True             # light/dark edge inside dark panels
+ACCENT = (255, 255, 255)  # the ▶ cursor on dark panels
+CURSOR_NUDGE = True      # the cursor nudges every half second
+
 
 def _shade(color, d: int) -> tuple:
     return tuple(max(0, min(255, c + d)) for c in color[:3])
@@ -76,7 +82,7 @@ class Skin:
         """A frame surface of exactly `size` screen pixels."""
         w, h = int(size[0]), int(size[1])
         key = (w, h, tuple(bg[:3]), tuple(border[:3]) if border else None,
-               step, light)
+               step, light, BEVEL)
         hit = self._cache.get(key)
         if hit is not None:
             return hit
@@ -107,7 +113,7 @@ class Skin:
                     (0, 0, w, h)).copy()
             step = max(0, step - 1)
         _notched(art, bg, r, step)
-        if r.width > 2 and r.height > 2:                 # bevel
+        if BEVEL and r.width > 2 and r.height > 2:       # bevel
             hi, lo = _shade(bg, 22), _shade(bg, -18)
             art.fill(hi, (r.left + step, r.top, r.width - 2 * step, 1))
             art.fill(hi, (r.left, r.top + step, 1, r.height - 2 * step))
@@ -159,8 +165,8 @@ def skin() -> Skin:
 def radius_step(radius) -> int:
     """Map a legacy border radius (screen px) to a pixel corner step."""
     if radius is None:
-        return 2
-    return 0 if radius <= 0 else 1 if radius < 3 * S else 2
+        return CORNER_STEP
+    return 0 if radius <= 0 else min(CORNER_STEP, 1 if radius < 3 * S else 2)
 
 
 def draw_frame(surf, rect, bg, border=None, *, radius=None,
@@ -176,11 +182,12 @@ def draw_frame(surf, rect, bg, border=None, *, radius=None,
 _ARROW = ["#...", "##..", "###.", "####", "###.", "##..", "#..."]
 
 
-def draw_cursor(surf, x: int, cy: int, color=(255, 255, 255),
+def draw_cursor(surf, x: int, cy: int, color=None,
                 t: int | None = None, *, left: bool = False) -> None:
     """Pixel ▶ pointer with its tip at x, vertically centred on cy (◀ with
     left=True). With a frame counter `t` it nudges every half second."""
-    if t is not None and (t // 30) % 2:
+    color = ACCENT if color is None else color
+    if CURSOR_NUDGE and t is not None and (t // 30) % 2:
         x += -S if left else S
     h = len(_ARROW)
     top = cy - (h * S) // 2

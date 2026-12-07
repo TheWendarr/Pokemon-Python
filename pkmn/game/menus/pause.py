@@ -8,6 +8,7 @@ from .. import keybinds
 from ..config import A, B, LOGICAL_H, LOGICAL_W, SCALE as S
 from ..dialog import BOX_BORDER, draw_box, draw_panel, PANEL_DARK, TEXT
 from ..scene import Scene
+from .. import ui
 from ..ui import draw_cursor
 from .bag import BagScene
 from .common import nav_list
@@ -98,7 +99,7 @@ class PauseScene(Scene):
                       (rect.x + 14 * S, y + (ROW - font.get_height()) // 2))
             if i == self.cursor:
                 draw_cursor(surf, rect.right - 9 * S, y + ROW // 2,
-                            (255, 255, 255), self.t, left=True)
+                            ui.ACCENT, self.t, left=True)
         if self.note:
             nrect = pygame.Rect(4 * S, LOGICAL_H - 26 * S, 140 * S, 22 * S)
             draw_panel(surf, nrect, PANEL_DARK, BOX_BORDER, radius=4 * S)

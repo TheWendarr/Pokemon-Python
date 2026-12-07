@@ -4,6 +4,14 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Theme tokens
+- An optional `theme` block in `game.json` sets UI colours (panels, text
+  boxes, text, the cursor, HP bars), frame corners and bevel, the warp
+  fade length, the default text speed and the cursor nudge. Built-in
+  values stay the defaults. See AUTHORING.md, "Theme".
+- `pkmn-lint` checks theme tokens and warns when text and its
+  background contrast is under 4.5:1.
+
 ### Slot-aware battle events
 - Battle events about a battler carry its `slot` (also in `to_dict`), so
   double battles show hits, faints and status on the right Pokemon even

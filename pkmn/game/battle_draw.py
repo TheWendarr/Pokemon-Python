@@ -175,7 +175,7 @@ class DrawMixin:
             sel = i == self.cursor
             ty = y + (ch - FH) // 2
             if sel:
-                ui.draw_cursor(surf, x - 3 * S, ty + FH // 2, (255, 255, 255),
+                ui.draw_cursor(surf, x - 3 * S, ty + FH // 2, ui.ACCENT,
                                self.t)
             label = fit_text(font, label, cw - 20 * S)
             surf.blit(font.render(label, True,
@@ -216,7 +216,7 @@ class DrawMixin:
                       (lx, by + (bh - FH) // 2))
             if is_sel:
                 ui.draw_cursor(surf, lx - 6 * S, brect.centery,
-                               (255, 255, 255), self.t)
+                               ui.ACCENT, self.t)
 
     def _draw_move_slots(self, surf, rect) -> None:
         """Type-coloured move slots with detail panel on the left."""
@@ -280,7 +280,7 @@ class DrawMixin:
             draw_panel(surf, brect, bg, border_col)
             if is_sel:
                 ui.draw_cursor(surf, bx + 8 * S, brect.centery,
-                               (255, 255, 255), self.t)
+                               ui.ACCENT, self.t)
             mv_name = (a.move_id.title() if a.move_id in ("struggle", "recharge")
                        else (mv.name if mv else a.move_id))
             surf.blit(font.render(fit_text(font, mv_name, bw - 18 * S), True,

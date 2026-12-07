@@ -678,6 +678,20 @@ drawing. Add a test that each token changes the rendered pixels, plus a
 contrast check that warns when text and panel colours are below 4.5:1
 (the dark-on-dark bug from the handoff).
 
+**Built (2026-12-07).** `pkmn/game/theme.py`. Each token names the
+module constants it stands for; `theme.apply` (called on game load)
+rebinds them in every loaded `pkmn.game` module, so the ~40 drawing
+sites that import `PANEL_DARK`, `TEXT`, `GREEN` and the rest by name
+needed no change. It restores the defaults first, so a second game in
+the same process starts clean. Added tokens: `panel_mid`, `panel_sel`
+and `box_border` (they were constants too). `fade_frames` sets both
+halves of the warp fade, and `text_speed` is the default under
+`settings.text_speed`. New constants in `ui.py`: `CORNER_STEP`, `BEVEL`,
+`ACCENT` (the cursor on dark panels, white before) and `CURSOR_NUDGE`.
+Tests render the pause menu, party, dialog and battle screens and check
+that each token alone changes the pixels and that the defaults come
+back; lint validates tokens and checks contrast.
+
 ---
 
 ## H. Hot reload (M)
@@ -753,8 +767,8 @@ zip in `test_examples_boot.py`.
 
 **Progress (2026-12-07):** A, A2, B1, B (elevation and stairs, see
 B.7), D (saves), E (authoring kit), F (verification commands) and C
-(slot-aware events) are done, see their "Built" notes; see the
-CHANGELOG's "Engine foundations" entry. Left: G, I, H and J. Two pieces
+(slot-aware events) and G (theme tokens) are done, see their "Built"
+notes; see the CHANGELOG's "Engine foundations" entry. Left: I, H and J. Two pieces
 deliberately stayed out:
 - The battle engine still assigns status strings itself. A test checks
   every one is a `Status`, which gives the safety without touching ~40

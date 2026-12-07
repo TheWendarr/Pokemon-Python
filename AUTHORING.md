@@ -494,6 +494,43 @@ A 9-slice image is a 3×3 grid of equal cells (e.g. 24×24 with 8px cells),
 drawn at art scale. Corners are used as-is; edges and the centre tile to
 fill any size. Frames you don't supply keep the built-in style.
 
+### Theme
+
+Colours, frame shape and a few timings come from an optional `theme`
+block in `game.json`. Leave out any token to keep the built-in value.
+
+```json
+"theme": {
+  "colors": {"panel": [24, 28, 44], "panel_text": [196, 202, 216],
+             "box": [248, 244, 232], "box_text": [40, 40, 48],
+             "accent": [255, 196, 108], "hp_high": [88, 200, 96]},
+  "frame":  {"corner_step": 1, "bevel": false},
+  "timing": {"fade_frames": 18, "text_speed": "fast", "cursor_nudge": false}
+}
+```
+
+| Token | Default | What it colours or sets |
+|---|---|---|
+| `colors.panel` | `[22, 27, 40]` | Dark panels: menus, battle boxes |
+| `colors.panel_mid` | `[34, 42, 60]` | Lighter rows on dark panels |
+| `colors.panel_sel` | `[48, 70, 110]` | The selected row's highlight |
+| `colors.panel_text` | `[196, 202, 216]` | Text on dark panels |
+| `colors.box` | `[248, 248, 240]` | Light text boxes (dialog, signs, shop) |
+| `colors.box_border` | `[60, 70, 90]` | Their outline |
+| `colors.box_text` | `[40, 44, 52]` | Text in light boxes |
+| `colors.accent` | `[255, 255, 255]` | The ▶ cursor on dark panels |
+| `colors.hp_high` / `hp_mid` / `hp_low` | green / yellow / red | HP bars over 50%, over 20%, below |
+| `frame.corner_step` | `2` | Frame corners: `0` square, `1` or `2` pixel steps |
+| `frame.bevel` | `true` | Light and dark edge inside dark panels |
+| `timing.fade_frames` | 12 out, 14 in | Frames for the fade on each side of a warp |
+| `timing.text_speed` | `"mid"` | Default text speed; `settings.text_speed` still wins |
+| `timing.cursor_nudge` | `true` | The cursor nudges every half second |
+
+9-slice art (`ui/box.png`, `ui/panel.png`) still replaces the frame
+drawing. `pkmn-lint` rejects unknown tokens and bad values, and warns
+when text and background contrast is under 4.5:1 (`panel_text` on
+`panel`, `panel_mid` and `panel_sel`; `box_text` on `box`).
+
 ## Battle presentation
 
 Battles are drawn on a painted backdrop chosen by the map's `battle_bg`

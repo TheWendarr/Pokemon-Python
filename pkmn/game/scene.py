@@ -108,8 +108,9 @@ class Game:
         self.canvas = pygame.Surface((LOGICAL_W, LOGICAL_H))
         self.data = GameData(data_dir or self.manifest.get("data_dir")
                              or DATA_DIR)
-        from . import ui
+        from . import theme, ui
         ui.set_skin(ui.Skin(game_dir))
+        theme.apply(self.manifest.get("theme"))
         self.assets = Assets(game_dir,
                              font=(self.manifest.get("settings") or {}).get("font"))
         self._seed = seed
