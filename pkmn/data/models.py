@@ -103,6 +103,9 @@ class MoveData:
     crit_stage: int = 0
     flags: frozenset = frozenset()     # e.g. {'contact', 'defrost', 'protect'}
     effect: MoveEffect = field(default_factory=MoveEffect)
+    # Battle effect override (docs/ANIMATIONS.md 2.5): sheet names keyed
+    # by part, e.g. {"impact": "impact_electric", "projectile": "proj_fire"}.
+    fx: Optional[dict] = field(default=None, hash=False, compare=False)
 
     @property
     def is_damaging(self) -> bool:
@@ -127,7 +130,37 @@ class MoveData:
             crit_stage=int(d.get("crit_stage") or 0),
             flags=frozenset(d.get("flags", [])),
             effect=MoveEffect.from_dict(d.get("effect", {})),
+            fx=_move_fx(d.get("fx")),
         )
+
+
+FX_PARTS = ("impact", "charge", "projectile", "beam", "status")
+
+
+def _move_fx(v) -> Optional[dict]:
+    """A move's `fx` override: a sheet name (the impact) or a dict of
+    parts. Unknown parts are kept for lint to report."""
+    if not v:
+        return None
+    if isinstance(v, str):
+        return {"impact": v}
+    return dict(v)
+
+
+def move_fx_problems(v, sheets) -> list:
+    """What is wrong with an `fx` override, given the known sheet names.
+    A beam names its prefix (`beam_fire` for `beam_fire_up` / `_down`)."""
+    if not isinstance(v, (str, dict)):
+        return ["fx must be a sheet name or an object of parts"]
+    out = []
+    for part, name in (_move_fx(v) or {}).items():
+        if part not in FX_PARTS:
+            out.append(f"unknown fx part {part!r} (use one of {', '.join(FX_PARTS)})")
+            continue
+        need = f"{name}_up" if part == "beam" else name
+        if not isinstance(name, str) or need not in sheets:
+            out.append(f"fx {part}: no effect sheet {name!r}")
+    return out
 
 
 # ── Species ──────────────────────────────────────────────────────────

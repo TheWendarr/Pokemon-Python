@@ -4,6 +4,30 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Animations
+- Battles: a reworked intro (two flashes, shutters that slam shut or an
+  iris that closes on the player, platforms that glide in), wild
+  creatures that appear from a silhouette and hop with their cry (shiny
+  ones sparkle), idle breathing, hit stop, knockback, super-effective
+  tints, a screen shake and flash on critical hits, recall beams,
+  level-up arrows and a popping level number, and a low-HP warning.
+- Moves: status moves show what they do (stat arrows, clouds, a heal
+  spiral, Protect's bubble, the sky fading to a new weather);
+  multi-hit moves land each hit; misses burst past a dodging target;
+  moves with no effect fizzle. Moves can use other effect sheets
+  (`move_fx` in `game.json`, checked by `pkmn-lint`).
+- Ability and held-item banners slide out by the info box; berries are
+  eaten.
+- Weather particles over battles (rain, hail, sandstorm, sun shafts),
+  with gusts, and rain and sandstorm over the overworld.
+- Overworld: dust when running and landing from a ledge, a nudge when
+  you walk into a wall, a squash on landing, grass that rustles and
+  hides your feet.
+- The evolution scene follows one timeline: motes, a flicker that speeds
+  up and morphs between shapes, a white flood, a ring burst and
+  sparkles.
+- The pause menu and choice boxes unfold when they open.
+
 ### Packed games
 - **`pkmn-pack DIR`** lints a game and packs it into
   `<game_id>[-<version>].pkmn.zip` (no `src/`, saves or local files;

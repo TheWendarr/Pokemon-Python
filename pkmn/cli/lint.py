@@ -458,6 +458,29 @@ class Lint:
                       if f.lower().endswith(_MUSIC_EXTS)}
         return names
 
+    def check_move_fx(self):
+        """game.json `move_fx`: per-move battle effect overrides (2.5)."""
+        table = self.manifest.get("move_fx") or {}
+        if not table:
+            return
+        if not isinstance(table, dict):
+            self.err("game.json move_fx", "must be an object of move ids")
+            return
+        from ..data.models import move_fx_problems
+        fx_json = os.path.join(os.path.dirname(__file__), "..", "game", "fx",
+                               "fx.json")
+        try:
+            with open(fx_json, encoding="utf-8") as f:
+                sheets = set(json.load(f).get("anims", {}))
+        except (OSError, ValueError):
+            sheets = set()
+        for mid, v in table.items():
+            where = f"game.json move_fx {mid!r}"
+            if not self.data.has_move(mid):
+                self.err(where, "unknown move")
+            for msg in move_fx_problems(v, sheets):
+                self.err(where, msg)
+
     def check_songs(self):
         known = self.song_names()
 
@@ -555,6 +578,7 @@ class Lint:
         self.check_encounters(self._json("encounters.json"))
         self.check_flags()
         self.check_songs()
+        self.check_move_fx()
         self.check_warp_returns()
         if self.strict:
             self.check_unused_files()

@@ -1,28 +1,36 @@
-"""Evolution cutscene pushed on top of the scene stack after a battle win.
+"""Evolution cutscene pushed on top of the scene stack after a battle win
+(docs/ANIMATIONS.md 1.13). One clock runs through the phases:
 
-Phases:
-  text1    — "What? {name} is evolving!"  (auto-advances or press A)
-  flash    — sprite alternates colour / white silhouette (~3 s); B to cancel
-  whiteout — screen floods to white  (~0.5 s)
-  emerge   — evolved sprite materialises from white  (~0.67 s)
-  text2    — "Congratulations! … evolved into …!"  (press A to dismiss)
-  done     — pops self off the scene stack
+  text1    0-60    "What? {name} is evolving!"; light motes drift in
+                   (A skips ahead to the flicker)
+  flash    60-240  colour / white flicker speeding up from 12 f to 2 f;
+                   in the last 60 f the white shape alternates old/new.
+                   The text stays up until 160. B cancels.
+  whiteout 240-270 the screen floods white (ease in)
+  emerge   270-310 the new sprite fades in from white; a ring bursts
+  text2    310+    sparkles, the new cry, "Congratulations! ..." (A)
+  done     pops self off the scene stack
 """
 from __future__ import annotations
 
 import pygame
 
 from ..core.pokemon import evolve
+import math
+
+from . import anim
 from .config import A, B, LOGICAL_H, LOGICAL_W, SCALE as S
 from .dialog import BOX_BORDER, TEXT, draw_box, wrap_chunks
 from .scene import Scene
 
 EVO_BOX = (120 * S, 110 * S)    # most room the evolving creature may take
-_TEXT1_HOLD  = 160   # frames before auto-advancing from "What? …" text
-_FLASH_DUR   = 180   # frames of colour/white flicker  (≈ 3 s at 60 fps)
-_FLASH_RATE  = 6     # frames per colour↔white toggle
-_WHITE_DUR   = 30    # frames for the screen-to-white flood
-_EMERGE_DUR  = 40    # frames for the new sprite to materialise from white
+_TEXT1_HOLD  = anim.EVO_MOTES                      # motes drift in
+_FLASH_DUR   = anim.EVO_FLICKER - anim.EVO_MOTES   # the flicker
+_WHITE_DUR   = anim.EVO_WHITE - anim.EVO_FLICKER   # the white flood
+_EMERGE_DUR  = anim.EVO_EMERGE - anim.EVO_WHITE    # the new sprite appears
+_TEXT_UNTIL  = 160                                 # "What? ..." stays up
+_START = {"text1": 0, "flash": anim.EVO_MOTES, "whiteout": anim.EVO_FLICKER,
+          "emerge": anim.EVO_WHITE, "text2": anim.EVO_EMERGE}
 
 _BG = (8, 12, 24)   # same dark-navy used by the battle backdrop
 
@@ -54,6 +62,7 @@ class EvolutionScene(Scene):
             target_species.replace("-", " ").title(), EVO_BOX,
             dex=new_dex)
         self._white_old = _white_surface(self._old_sprite)
+        self._white_new = _white_surface(self._new_sprite)
 
         self._phase     = "text1"
         self._timer     = 0
@@ -67,7 +76,7 @@ class EvolutionScene(Scene):
 
     def handle(self, inp) -> None:
         if self._phase == "text1" and A in inp.pressed:
-            self._go("flash")
+            self._go("flash")                     # skip the motes
         elif self._phase == "flash" and B in inp.pressed:
             self._cancelled = True
             self._go("text2")
@@ -101,56 +110,102 @@ class EvolutionScene(Scene):
         self._evolved  = True
         self._new_name = (self._state.nickname
                           or self._state.species_id.replace("-", " ").title())
-        self.game.audio.play_cry(self._new_dex)
-        self.game.audio.play_sfx("evo_done")
 
     def _go(self, phase: str) -> None:
         self._phase = phase
         self._timer = 0
+        if phase == "text2" and self._evolved:        # celebrate
+            self.game.audio.play_cry(self._new_dex)
+            self.game.audio.play_sfx("evo_done")
+
+    @property
+    def clock(self) -> int:
+        """Frames since the cutscene began (the spec's timeline)."""
+        return _START.get(self._phase, anim.EVO_EMERGE) + self._timer
 
     # ── draw ─────────────────────────────────────────────────────────
 
     def draw(self, surf) -> None:
-        if self._phase == "text1":
+        c = self.clock
+        if self._phase in ("text1", "flash"):
             surf.fill(_BG)
-            surf.blit(self._old_sprite, self._at(self._old_sprite))
-            self._draw_dialog(surf, f"What? {self._old_name} is evolving!")
-
-        elif self._phase == "flash":
-            surf.fill(_BG)
-            show_white = (self._timer // _FLASH_RATE) % 2 == 1
-            sp = self._white_old if show_white else self._old_sprite
+            white, new = anim.evo_flicker(c)
+            sp = (self._white_new if new else self._white_old) if white \
+                else self._old_sprite
             surf.blit(sp, self._at(sp))
-            hint = self.game.assets.font.render("(B) Cancel", True, (140, 140, 140))
-            surf.blit(hint, (LOGICAL_W - hint.get_width() - 8 * S, 8 * S))
+            self._draw_motes(surf, c)
+            if self._phase == "flash":
+                hint = self.game.assets.font.render("(B) Cancel", True,
+                                                    (140, 140, 140))
+                surf.blit(hint, (LOGICAL_W - hint.get_width() - 8 * S, 8 * S))
+            if c < _TEXT_UNTIL:
+                self._draw_dialog(surf, f"What? {self._old_name} is evolving!")
 
         elif self._phase == "whiteout":
-            k = min(1.0, self._timer / _WHITE_DUR)
+            k = anim.ease_in(self._timer / _WHITE_DUR)
             bg = tuple(int(c + (255 - c) * k) for c in _BG)
             surf.fill(bg)
-            alpha = int(255 * max(0.0, 1.0 - k * 2.5))
-            if alpha > 0:
-                sp = self._white_old.copy()
-                sp.set_alpha(alpha)
-                surf.blit(sp, self._at(sp))
+            sp = self._white_old
+            surf.blit(sp, self._at(sp))
 
         elif self._phase == "emerge":
-            k = min(1.0, self._timer / _EMERGE_DUR)
-            surf.fill((255, 255, 255))
+            k = anim.ease_out(self._timer / _EMERGE_DUR)
+            surf.fill(tuple(int(255 + (c - 255) * k) for c in _BG))
+            surf.blit(self._white_new, self._at(self._new_sprite))
             sp = self._new_sprite.copy()
             sp.set_alpha(int(255 * k))
             surf.blit(sp, self._at(sp))
+            self._draw_ring(surf, self._timer)
 
         elif self._phase == "text2":
             surf.fill(_BG)
             if self._cancelled:
+                surf.blit(self._old_sprite, self._at(self._old_sprite))
                 self._draw_dialog(surf, f"{self._old_name} did not evolve.")
             else:
                 surf.blit(self._new_sprite, self._at(self._new_sprite))
+                self._draw_sparkles(surf, self._timer)
                 self._draw_dialog(
                     surf,
                     f"Congratulations! {self._old_name} evolved "
                     f"into {self._new_name}!")
+
+    def _centre(self, sprite) -> tuple:
+        x, y = self._at(sprite)
+        w, h = sprite.get_size()
+        return x + w // 2, y + h // 2
+
+    def _draw_motes(self, surf, c) -> None:
+        cx, cy = self._centre(self._old_sprite)
+        reach = max(LOGICAL_W, LOGICAL_H) * 0.6
+        for a, d in anim.evo_motes(c):
+            x = cx + math.cos(a) * reach * d
+            y = cy + math.sin(a) * reach * d * 0.7
+            pygame.draw.rect(surf, (255, 248, 210),
+                             (int(x) // S * S, int(y) // S * S, 2 * S, 2 * S))
+
+    def _draw_ring(self, surf, t) -> None:
+        r = anim.ring(t)
+        if not r:
+            return
+        rad, width, alpha = r
+        cx, cy = self._centre(self._new_sprite)
+        size = (rad + width + 2) * S * 2
+        layer = pygame.Surface((size, size), pygame.SRCALPHA)
+        pygame.draw.circle(layer, (255, 236, 160, alpha), (size // 2, size // 2),
+                           rad * S, width * S)
+        surf.blit(layer, (cx - size // 2, cy - size // 2))
+
+    def _draw_sparkles(self, surf, t) -> None:
+        from .battle_fx import _star
+        cx, cy = self._centre(self._new_sprite)
+        w, h = self._new_sprite.get_size()
+        for i in range(6):
+            arm = anim.sparkle(t - i * 4)
+            if arm:
+                a = 2 * math.pi * i / 6 + 0.4
+                _star(surf, (255, 250, 200), cx + math.cos(a) * w * 0.55,
+                      cy + math.sin(a) * h * 0.5, arm)
 
     @staticmethod
     def _at(sprite) -> tuple:

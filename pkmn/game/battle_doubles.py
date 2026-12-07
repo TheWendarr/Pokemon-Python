@@ -23,10 +23,10 @@ from ..battle.engine import Phase
 from ..battle.events import E
 from ..battle.state import (CatchAction, ItemAction, MoveAction, P1, P2,
                             RunAction, SwitchAction)
-from . import battle_fx
+from . import battle_fx, ui
 from .battle_timing import DOUBLE_FOE_BOX, DOUBLE_PLAYER_BOX
 from .config import A, B, LOGICAL_W, SCALE as S
-from .dialog import (BOX_BORDER, draw_hp_bar, draw_panel, draw_status_badge,
+from .dialog import (BOX_BORDER, draw_panel, draw_status_badge,
                      fit_text, PANEL_DARK, status_badge_width)
 
 # Move targets that let the player pick which foe to aim at.
@@ -395,8 +395,9 @@ class DoublesMixin:
                 bar_w -= tw + 4 * S
                 surf.blit(font.render(txt, True, (228, 244, 255)),
                           (rect.right - tw - 4 * S, rect.y + 13 * S))
-            draw_hp_bar(surf, pygame.Rect(rect.x + 5 * S, rect.y + 16 * S,
-                                          bar_w, 4 * S), frac)
+            ui.draw_bar(surf, pygame.Rect(rect.x + 5 * S, rect.y + 16 * S,
+                                          bar_w, 4 * S), frac,
+                        self._hp_bar_color(key, frac))
 
     def _draw_target_pick(self, surf, rect) -> None:
         font = self.game.assets.font

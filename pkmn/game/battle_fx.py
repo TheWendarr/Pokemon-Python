@@ -266,8 +266,26 @@ def platform_rects(layout: str) -> list:
     return sorted(rects, key=lambda r: r[1])
 
 
-def _platforms(s, biome, ground, layout="single") -> None:
-    for cx, cy, w, h in platform_rects(layout):
+_layer_cache: dict = {}
+
+
+def platform_layer(biome: str, ground, layout: str, side: str) -> pygame.Surface:
+    """One side's platforms ("foe" or "player") on a clear full-canvas
+    layer, for the intro slide (1.1). Cached."""
+    key = (biome, tuple(ground), layout, side)
+    hit = _layer_cache.get(key)
+    if hit is None:
+        art = pygame.Surface((AW, AH), pygame.SRCALPHA)
+        rects = (DOUBLE_PLATFORMS[side] if layout == "double"
+                 else [PLATFORM[side]])
+        _platforms(art, biome, ground, layout, only=rects)
+        hit = _layer_cache[key] = pygame.transform.scale(
+            art, (LOGICAL_W, LOGICAL_H))
+    return hit
+
+
+def _platforms(s, biome, ground, layout="single", only=None) -> None:
+    for cx, cy, w, h in (only or platform_rects(layout)):
         r = pygame.Rect(0, 0, w, h)
         r.center = (cx, cy)
         if biome == "water":                           # foam ring on water
@@ -383,31 +401,51 @@ def draw_sheet(surf, name: str, t: int, at, *, flip=(False, False),
     return True
 
 
+MULTI_HIT_GAP = 10   # frames between the hits of a multi-hit move (2.4)
+MISS_PAST = 16       # px past the target a missed move's burst lands
+
+
+def sheet_name(fx: dict, part: str) -> str:
+    """The sheet for one part of a move effect: the move's own override
+    (move data `fx`, 2.5) or the type's default. Beams name the prefix;
+    `_up` / `_down` is added when drawn."""
+    own = (fx.get("sheets") or {}).get(part)
+    if own:
+        return own
+    t = fx.get("type", "normal")
+    return {"impact": f"impact_{t}", "charge": f"charge_{t}",
+            "projectile": f"proj_{t}", "beam": f"beam_{t}"}.get(part, "")
+
+
 def _uses_beam(fx: dict) -> bool:
-    return (fx.get("category") == "special" and fx.get("beam", True)
-            and fx.get("type") in BEAM_TYPES
-            and _sheets.has(f"beam_{fx['type']}_up"))
+    own = (fx.get("sheets") or {}).get("beam")
+    if fx.get("category") != "special" or not fx.get("beam", True):
+        return False
+    if not own and fx.get("type") not in BEAM_TYPES:
+        return False
+    return _sheets.has(sheet_name(fx, "beam") + "_up")
 
 
 def fx_timing(fx: dict) -> tuple[int, int]:
     """(duration, impact frame) of a move effect, in game frames counted
     from the lunge's contact frame. Without sheets this is the procedural
     effect's FX_DUR."""
-    t = fx.get("type", "normal")
-    if not _sheets.has(f"impact_{t}"):
-        return FX_DUR, FX_DUR // 3
-    imp = _sheets.length(f"impact_{t}")
+    impact = sheet_name(fx, "impact")
+    extra = (max(1, fx.get("nhits", 1)) - 1) * MULTI_HIT_GAP
+    if not _sheets.has(impact):
+        return FX_DUR + extra, FX_DUR // 3
+    imp = _sheets.length(impact)
     cat = fx.get("category", "physical")
     if cat == "status" or fx.get("self"):
         return FX_DUR, -1
     if cat == "special":
         if _uses_beam(fx):
-            name = f"beam_{t}_up"
+            name = sheet_name(fx, "beam") + "_up"
             hit = CHARGE + _sheets.meta(name)["impact"] * _sheets.meta(name)["rate"]
-            return max(CHARGE + _sheets.length(name), hit + imp), hit
+            return max(CHARGE + _sheets.length(name), hit + imp + extra), hit
         hit = CHARGE + TRAVEL
-        return (hit + 8 if fx.get("miss") else hit + imp), hit
-    return imp + 4, 0
+        return hit + imp + extra, hit
+    return imp + 4 + extra, 0
 
 
 # ── move effects ─────────────────────────────────────────────────────
@@ -449,33 +487,52 @@ def draw_move_fx(surf, fx: dict, t: int, src, dst) -> None:
     """Draw frame `t` (0..fx_timing(fx)[0]) of a move effect from the
     user's centre `src` to the target's centre `dst`.
     fx = {type, category, self, miss?, beam?}."""
-    typ = fx.get("type", "normal")
     cat = fx.get("category", "physical")
-    if (_sheets.has(f"impact_{typ}") and cat != "status"
-            and not fx.get("self")):
-        _sheet_move_fx(surf, fx, t, src, dst)
+    if cat == "status" or fx.get("self"):
+        if fx.get("kind"):
+            _status_move_fx(surf, fx, t, src, dst)
+        else:
+            _procedural_move_fx(surf, fx, t, src, dst)
         return
-    _procedural_move_fx(surf, fx, t, src, dst)
+    if not _sheets.has(sheet_name(fx, "impact")):
+        _procedural_move_fx(surf, fx, t, src, dst)
+    elif fx.get("immune"):                 # no effect: faded, and it fizzles
+        layer = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
+        _sheet_move_fx(layer, fx, t, src, dst)
+        layer.set_alpha(128)
+        surf.blit(layer, (0, 0))
+    else:
+        _sheet_move_fx(surf, fx, t, src, dst)
 
 
 def _sheet_move_fx(surf, fx, t, src, dst) -> None:
-    typ, cat = fx.get("type", "normal"), fx.get("category", "physical")
+    cat = fx.get("category", "physical")
     leftward = dst[0] < src[0]          # the foe attacking the player
     _dur, hit = fx_timing(fx)
     if cat == "special":
-        draw_sheet(surf, f"charge_{typ}", t, src)
+        draw_sheet(surf, sheet_name(fx, "charge"), t, src)
         if _uses_beam(fx):
-            name = f"beam_{typ}_{'down' if leftward else 'up'}"
+            name = sheet_name(fx, "beam") + ("_down" if leftward else "_up")
             if t >= CHARGE:
                 draw_sheet(surf, name, t - CHARGE, src)
         elif CHARGE <= t < hit + (8 if fx.get("miss") else 0):
             k = (t - CHARGE) / TRAVEL   # > 1 on a miss: flies on past
             x = src[0] + (dst[0] - src[0]) * k
             y = src[1] + (dst[1] - src[1]) * k - math.sin(math.pi * min(1, k)) * 10 * S
-            draw_sheet(surf, f"proj_{typ}", t - CHARGE, (x, y),
+            draw_sheet(surf, sheet_name(fx, "projectile"), t - CHARGE, (x, y),
                        flip=(leftward, leftward), loop=True)
-    if not fx.get("miss") and t >= hit:
-        draw_sheet(surf, f"impact_{typ}", t - hit, dst, flip=(leftward, False))
+    impact = sheet_name(fx, "impact")
+    if fx.get("miss"):                  # the burst lands past the target
+        past = (-1 if leftward else 1) * MISS_PAST * S
+        draw_sheet(surf, impact, t - hit, (dst[0] + past, dst[1] - 4 * S),
+                   flip=(leftward, False))
+        return
+    for i in range(max(1, fx.get("nhits", 1))):     # once per hit (2.4)
+        since = t - hit - i * MULTI_HIT_GAP
+        at = dst
+        if fx.get("immune"):            # no effect: the burst drops away
+            at = (dst[0], dst[1] + max(0, since) * S)
+        draw_sheet(surf, impact, since, at, flip=(leftward, False))
 
 
 def _procedural_move_fx(surf, fx: dict, t: int, src, dst) -> None:
@@ -520,6 +577,73 @@ def _procedural_move_fx(surf, fx: dict, t: int, src, dst) -> None:
         _slashes(surf, dst, k / 0.45, col)
     if k > 0.3:                                        # ...then the impact
         _burst(surf, dst, (k - 0.3) / 0.7, col, hi, rng)
+
+
+_CLOUDS = {"sleep": "cloud_spore", "paralysis": "cloud_spore",
+           "poison": "cloud_poison", "toxic": "cloud_poison"}
+
+
+def _status_move_fx(surf, fx: dict, t: int, src, dst) -> None:
+    """2.3: a status move's effect by what it does. The outline pulses
+    (boost, heal) and the target's droop (drop) are drawn on the battler
+    itself; the sky crossfade of a weather move by the backdrop."""
+    kind = fx["kind"]
+    col = type_color(fx.get("type", "normal"))
+    on_user = kind in ("boost", "heal", "protect", "weather")
+    cx, cy = src if on_user or fx.get("self") else dst
+    if kind in ("boost", "drop"):
+        name = "stat_up" if kind == "boost" else "stat_down"
+        for dx, dt in ((-14, 0), (0, 6), (14, 3)):
+            draw_sheet(surf, name, t + dt, (cx + dx * S, cy + 14 * S), loop=True)
+    elif kind == "inflict":
+        status = fx.get("status") or ""
+        cloud = _CLOUDS.get(status, "cloud_dark")
+        if fx.get("type") == "poison":
+            cloud = "cloud_poison"
+        elif fx.get("type") in ("grass", "bug"):
+            cloud = "cloud_spore"
+        cloud = (fx.get("sheets") or {}).get("status") or cloud
+        if not draw_sheet(surf, cloud, t, (cx, cy - 6 * S)):
+            _procedural_move_fx(surf, {**fx, "kind": None}, t, src, dst)
+    elif kind == "heal":
+        draw_sheet(surf, "heal", t, (cx, cy + 18 * S))
+        for i in range(6):                         # green-white spiral
+            u = (t - i * 3) / 24
+            if 0 <= u < 1:
+                a = u * 2 * math.pi * 1.5 + i * math.pi / 3
+                x = cx + math.cos(a) * (18 - 6 * u) * S
+                y = cy + (16 - 40 * u) * S
+                _star(surf, (220, 255, 220) if i % 2 else (120, 230, 140),
+                      x, y, 1 if u > 0.6 else 2)
+    elif kind == "protect":
+        _hex_bubble(surf, (cx, cy), t, shade(col, 0.5))
+    elif kind == "weather":
+        return
+
+
+def _hex_bubble(surf, c, t, col) -> None:
+    """Protect: a hex bubble expands (0-6), holds (6-14) and breaks into
+    sparkles (14-20)."""
+    if t >= 20:
+        return
+    r = 30 * S * (min(1.0, t / 6) ** 0.5)
+    if t < 14:
+        pts = [(c[0] + math.cos(math.pi / 3 * i + math.pi / 6) * r,
+                c[1] + math.sin(math.pi / 3 * i + math.pi / 6) * r)
+               for i in range(6)]
+        layer = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
+        pygame.draw.polygon(layer, (*col, 60), pts)
+        pygame.draw.polygon(layer, (*col, 220), pts, S)
+        for i in range(6):                          # the inner hex lines
+            pygame.draw.line(layer, (*col, 110), c, pts[i], max(1, S // 2))
+        surf.blit(layer, (0, 0))
+        return
+    for i in range(6):
+        a = math.pi / 3 * i + math.pi / 6
+        arm = max(0, 3 - (t - 14) // 2)
+        if arm:
+            _star(surf, (255, 255, 255), c[0] + math.cos(a) * r,
+                  c[1] + math.sin(a) * r, arm)
 
 
 def _slashes(surf, c, k, col) -> None:

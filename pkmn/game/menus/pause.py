@@ -35,6 +35,7 @@ class PauseScene(Scene):
         super().__init__(game)
         self.cursor = 0
         self.t = 0                       # frame counter (cursor nudge)
+        self.unfold = ui.Unfold()        # opens with a 6 f unfold (5.3)
         self.note = ""
         self.OPTIONS = tuple(
             o for o, feat, default in (
@@ -47,6 +48,7 @@ class PauseScene(Scene):
 
     def update(self) -> None:
         self.t += 1
+        self.unfold.tick()
 
     def handle(self, inp) -> None:
         nav_list(self, inp, len(self.OPTIONS))
@@ -84,7 +86,10 @@ class PauseScene(Scene):
         W = 100 * S
         H = ROW * len(self.OPTIONS) + 10 * S
         rect = pygame.Rect(LOGICAL_W - W - 6 * S, 8 * S, W, H)
-        draw_panel(surf, rect, PANEL_DARK, BOX_BORDER, radius=6 * S)
+        draw_panel(surf, self.unfold.rect(rect), PANEL_DARK, BOX_BORDER,
+                   radius=6 * S)
+        if not self.unfold.shown:
+            return
         for i, label in enumerate(self.OPTIONS):
             y = rect.y + 5 * S + i * ROW
             accent = _PAUSE_ACCENTS.get(label, (80, 88, 100))

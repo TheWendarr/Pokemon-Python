@@ -6,7 +6,7 @@ import pygame
 from ..config import A, B, LOGICAL_H, LOGICAL_W, SCALE as S
 from ..dialog import draw_box, TEXT, wrap_text
 from ..scene import Scene
-from ..ui import draw_cursor
+from ..ui import Unfold, draw_cursor
 from .common import nav_list
 
 
@@ -21,9 +21,11 @@ class ChoiceScene(Scene):
         self.labels = labels or ["OK"]
         self.cursor = 0
         self.t = 0                       # frame counter (cursor nudge)
+        self.unfold = Unfold()           # the options unfold (5.3)
 
     def update(self) -> None:
         self.t += 1
+        self.unfold.tick()
 
     def handle(self, inp) -> None:
         nav_list(self, inp, len(self.labels))
@@ -44,7 +46,9 @@ class ChoiceScene(Scene):
         orect = pygame.Rect(LOGICAL_W - 86 * S,
                             rect.y - 14 * S * len(self.labels) - 14 * S,
                             80 * S, 14 * S * len(self.labels) + 10 * S)
-        draw_box(surf, orect)
+        draw_box(surf, self.unfold.rect(orect))
+        if not self.unfold.shown:
+            return
         for i, label in enumerate(self.labels):
             y = orect.y + 5 * S + i * 14 * S
             if i == self.cursor:

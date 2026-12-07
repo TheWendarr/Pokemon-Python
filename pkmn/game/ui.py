@@ -31,6 +31,32 @@ ACCENT = (255, 255, 255)  # the ▶ cursor on dark panels
 CURSOR_NUDGE = True      # the cursor nudges every half second
 
 
+class Unfold:
+    """docs/ANIMATIONS.md 5.3: a panel opens with a 6 f vertical unfold
+    from 8 px. `rect(full)` is the frame to draw this frame; draw the
+    contents only once `shown` is true. Call `tick()` once a frame.
+    Panels close at once: a scene leaves the stack on the frame it is
+    dismissed, which scripted input relies on."""
+
+    def __init__(self):
+        self.t = 0
+
+    def tick(self) -> None:
+        self.t += 1
+
+    @property
+    def shown(self) -> bool:
+        from . import anim
+        return anim.unfold(self.t) >= 1
+
+    def rect(self, full: pygame.Rect) -> pygame.Rect:
+        from . import anim
+        h = anim.unfold_height(full.height, anim.unfold(self.t),
+                               anim.MENU_MIN_H * S)
+        return pygame.Rect(full.x, full.y + (full.height - h) // 2,
+                           full.width, h)
+
+
 def _shade(color, d: int) -> tuple:
     return tuple(max(0, min(255, c + d)) for c in color[:3])
 

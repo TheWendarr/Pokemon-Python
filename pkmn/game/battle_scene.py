@@ -26,6 +26,7 @@ from ..battle.state import (CatchAction, ItemAction, MoveAction, P1, P2,
                             RunAction, SwitchAction)
 from .battle_doubles import DoublesMixin
 from .battle_draw import DrawMixin
+from .battle_effects import EffectsMixin
 from .battle_timeline import TimelineMixin
 from .config import A, B, DOWN, LEFT, RIGHT, UP
 from .dialog import text_speed, TextReveal
@@ -76,7 +77,7 @@ __all__ = ["BattleScene"] + [
 ]
 
 
-class BattleScene(TimelineMixin, DrawMixin, DoublesMixin, Scene):
+class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
     def __init__(self, game, foe_party, *, wild: bool = True,
                  trainer_name: str | None = None, weather: str | None = None,
                  backdrop: str | None = None, format: str = "single",
@@ -153,6 +154,10 @@ class BattleScene(TimelineMixin, DrawMixin, DoublesMixin, Scene):
             self.eng.set_weather(weather, -1, ev)
             self.eng.log.extend(ev)
             self.eng._start_events = list(self.eng._start_events) + ev
+        self._init_effects()
+        # the iris closes on the player's spot on the screen we came from
+        below = game.scenes[-1] if game.scenes else None
+        self.intro_focus = getattr(below, "player_screen_pos", lambda: None)()
         self._enqueue_intro(trainer_name)
 
     # ── input ────────────────────────────────────────────────────────

@@ -7,11 +7,13 @@ import math
 import pygame
 
 from ..battle.state import P1, P2
-from . import battle_fx, daytime, ui
+from ..core.ids import Status
+from . import anim, battle_fx, daytime, ui
 from .battle_doubles import side_of
-from .battle_timing import (_BACKDROPS, _WEATHER_SKY, BALL_D, CATCH_ABSORB,
-                            CATCH_DROP, CATCH_FLY, CRIT_SHAKE, FAINT_DUR,
-                            FOE_BOX, GRID_TEXT, HIT_SHAKE, INTRO_CLOSE,
+from .battle_effects import OPEN_AT, outline, silhouette
+from .battle_timing import (_BACKDROPS, BALL_D, CATCH_ABSORB,
+                            CATCH_DROP, CATCH_FLY, FAINT_DUR, FLASH_DUR,
+                            FOE_BOX, GRID_TEXT, INTRO_CLOSE,
                             INTRO_DUR, INTRO_FLASH, INTRO_OPEN, LUNGE_AMP,
                             LUNGE_DUR, LUNGE_HIT, PLAYER_BOX, THROW_ARC)
 from .config import LOGICAL_H, LOGICAL_W, SCALE as S
@@ -56,15 +58,28 @@ class DrawMixin:
     in singles, a (side, slot) pair in doubles."""
 
     # ── render ───────────────────────────────────────────────────────
+    def _platform_slide(self) -> int:
+        """px the platforms are still off their spots (1.1: they glide in
+        from 60 px out as the wipe opens)."""
+        return anim.platform_slide(self.t - OPEN_AT)
+
     def _draw_backdrop(self, surf) -> None:
         """The painted biome backdrop (battle_fx), sky recoloured by the
         weather, with platforms in singles, under the day/night wash."""
-        sky, ground = _BACKDROPS.get(self.backdrop, _BACKDROPS["field"])
-        sky = _WEATHER_SKY.get(self.eng.weather, sky)   # weather recolours sky
+        sky, ground = self._sky_colors(self.sky_weather)
         biome = self.backdrop if self.backdrop in _BACKDROPS else "field"
-        surf.blit(battle_fx.backdrop(
-            biome, sky, ground, game_dir=getattr(self.game, "game_dir", None),
-            platforms="double" if self.doubles else "single"), (0, 0))
+        layout = "double" if self.doubles else "single"
+        slide = self._platform_slide()
+        game_dir = getattr(self.game, "game_dir", None)
+        surf.blit(battle_fx.backdrop(biome, sky, ground, game_dir=game_dir,
+                                     platforms=None if slide else layout),
+                  (0, 0))
+        if slide:                                  # the field assembles
+            for side, dx in (("foe", -slide), ("player", slide)):
+                surf.blit(battle_fx.platform_layer(biome, ground, layout, side),
+                          (dx * S, 0))
+        else:
+            self._draw_sky_fade(surf, biome, layout)  # weather move (2.3)
         day = daytime.tint(self.game.time_phase())     # dusk/night wash
         if day[3]:
             dov = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
@@ -72,25 +87,37 @@ class DrawMixin:
             surf.blit(dov, (0, 0))
 
     def draw(self, surf) -> None:
+        """1.1: two white flashes, the wipe closes (easing in), 4 f of
+        black, then the wipe opens (easing out) on the battle."""
         t = self.intro_t
-        if t < INTRO_FLASH + INTRO_CLOSE:        # flash, then wipe closes
+        if t < OPEN_AT:
             surf.blit(self._snapshot, (0, 0))
             if t < INTRO_FLASH:
-                if (t // 4) % 2 == 0:
+                if anim.intro_flash_on(t):
                     wash = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
                     wash.fill((255, 255, 255, 170))
                     surf.blit(wash, (0, 0))
             else:
-                self._draw_wipe(surf, (t - INTRO_FLASH) / INTRO_CLOSE)
+                k = (t - INTRO_FLASH) / INTRO_CLOSE
+                self._draw_wipe(surf, anim.shutter(k) if self.wild else k)
             return
         self._draw_battle(surf)
         if t < INTRO_DUR:                         # wipe opens on the battle
-            self._draw_wipe(surf, 1 - (t - INTRO_FLASH - INTRO_CLOSE) / INTRO_OPEN)
+            u = (t - OPEN_AT) / INTRO_OPEN
+            self._draw_wipe(surf, 1 - anim.ease_out(u))
+
+    TRAINER_RING = (216, 72, 64)   # the iris edge (trainer-class colour)
+
+    def _iris_center(self, w, h):
+        """The player's spot on the screen we came from (else the centre)."""
+        at = getattr(self, "intro_focus", None)
+        return (int(at[0]), int(at[1])) if at else (w // 2, h // 2)
 
     def _draw_wipe(self, surf, k: float) -> None:
         """Cover fraction k (0..1) of the screen in black. Wild battles use
-        interleaved shutters sliding in from both sides; trainer battles
-        close an iris onto the centre."""
+        interleaved shutters sliding in from both sides, each with a
+        lighter leading edge; trainer battles close an iris onto the
+        player, ringed in the trainer's colour."""
         k = max(0.0, min(1.0, k))
         if k <= 0:
             return
@@ -102,14 +129,21 @@ class DrawMixin:
                 bw = int(w * k)
                 x = 0 if i % 2 == 0 else w - bw
                 pygame.draw.rect(surf, (0, 0, 0), (x, i * bh, bw, bh))
+                if 0 < bw < w:                     # the leading edge
+                    ex = x + bw - S if i % 2 == 0 else x
+                    pygame.draw.rect(surf, (72, 72, 88), (ex, i * bh, S, bh))
         else:
-            r_max = int(math.hypot(w, h) / 2) + 1
+            cx, cy = self._iris_center(w, h)
+            r_max = int(max(math.hypot(cx - x, cy - y)
+                            for x in (0, w) for y in (0, h))) + 1
             veil = pygame.Surface((w, h), pygame.SRCALPHA)
             veil.fill((0, 0, 0, 255))
             r = int(r_max * (1 - k))
             if r > 0:
-                pygame.draw.circle(veil, (0, 0, 0, 0), (w // 2, h // 2), r)
+                pygame.draw.circle(veil, (0, 0, 0, 0), (cx, cy), r)
             surf.blit(veil, (0, 0))
+            if r > S:
+                pygame.draw.circle(surf, self.TRAINER_RING, (cx, cy), r, S)
 
     def _draw_battle(self, surf) -> None:
         self._draw_backdrop(surf)
@@ -118,14 +152,14 @@ class DrawMixin:
         self._draw_move_fx(surf)
         self._draw_ball_overlay(surf)
         self._draw_faint_dust(surf)
+        self._draw_weather(surf)
         self._crit_shake(surf)
+        self._draw_banners(surf)                     # under the info boxes
         if self.doubles:
             self._draw_doubles_info(surf)
         else:
-            self._draw_info(surf, P2, pygame.Rect(6 * S, 6 * S, 110 * S, 30 * S))
-            self._draw_info(surf, P1,
-                            pygame.Rect(LOGICAL_W - 122 * S, 98 * S,
-                                        116 * S, 41 * S), numbers=True)
+            self._draw_info(surf, P2, self._info_rect(P2))
+            self._draw_info(surf, P1, self._info_rect(P1), numbers=True)
         rect = pygame.Rect(4 * S, LOGICAL_H - 52 * S, LOGICAL_W - 8 * S, 48 * S)
         draw_panel(surf, rect, PANEL_DARK, BOX_BORDER, radius=5 * S)
         if self.mode in ("anim", "done"):
@@ -290,10 +324,12 @@ class DrawMixin:
     # ── pokeball helpers (send-out + catch animations) ───────────────
     def _anchor(self, side):
         """Screen point where a battler's feet rest (its platform)."""
+        slide = self._platform_slide() * S * (1 if side_of(side) == P1 else -1)
         if isinstance(side, tuple):
-            return self._doubles_anchor(*side)
+            x, y = self._doubles_anchor(*side)
+            return (x + slide, y)
         cx, cy, _w, _h = battle_fx.PLATFORM["player" if side == P1 else "foe"]
-        return (cx * S, (cy + (4 if side == P1 else 2)) * S)
+        return (cx * S + slide, (cy + (4 if side == P1 else 2)) * S)
 
     def _sprite(self, side):
         """The battler image for `side`, fitted at native pixel scale."""
@@ -410,8 +446,22 @@ class DrawMixin:
         if a and a["type"] == "catch_break":
             self._draw_ball(surf, rest[0], rest[1], opening=a["t"] / a["dur"])
             return
+        if a and a["type"] == "recall":
+            self._draw_recall_beam(surf, a)
+            return
         if self.foe_absorbed:                        # static (between wobbles)
             self._draw_ball(surf, rest[0], rest[1])
+
+    def _hit_since(self, a):
+        """Frames since the latest hit of the lunge's move landed (multi-
+        hit moves land every MULTI_HIT_GAP frames), or None before it."""
+        fx = a.get("fx") or {}
+        base = a["t"] - LUNGE_HIT - battle_fx.fx_timing(fx)[1]
+        if base < 0:
+            return None
+        n = max(1, fx.get("nhits", 1))
+        i = min(n - 1, base // battle_fx.MULTI_HIT_GAP)
+        return base - i * battle_fx.MULTI_HIT_GAP
 
     def _draw_battler(self, surf, side, pos) -> None:
         a = self.anim
@@ -442,47 +492,84 @@ class DrawMixin:
             prog = min(1.0, a["t"] / a["dur"])
         if prog >= 1.0:
             return
-        if not self.revealed[side]:
+        if not self.revealed[side] and side not in self.appear:
             return
         mine = side_of(side) == P1
+        away = 1 if mine else -1                     # away from the foe
         img = self._sprite(side)
         sw, sh = img.get_size()
         x, y = pos
+        squash, white, busy = 0, False, False
+        if side in self.appear:                      # 1.3 wild appearance
+            img, lift, squash = self._appear_img(side, img)
+            y -= lift * S
+            busy = self.t - self.appear[side] < anim.WILD_DUR
+        if a and a.get("type") == "recall" and a.get("side") == side:
+            _beam, k = anim.recall(a["t"])          # 1.9: red, shrinking
+            if k <= 0:
+                return
+            if a["t"] >= 6:
+                img = silhouette(img, (232, 64, 64))
+            scale, busy = k, True
         if a and a.get("type") == "lunge":
             fx = a.get("fx") or {}
+            target = fx.get("target") or self._default_foe(a["side"])
+            st = a["t"] - LUNGE_HIT
             if a.get("side") == side and a["t"] < LUNGE_DUR:
                 k = 0.35 if fx.get("category") in ("special", "status") else 1
                 amp = lunge_offset(a["t"]) * LUNGE_AMP * k
                 x += int(amp if mine else -amp)          # toward the opponent
                 y += int(-amp * 0.5 if mine else amp * 0.5)
+                busy = True
             elif side in fx.get("hits", ()):
+                since = self._hit_since(a)           # 1.6 hit reaction
+                if since is not None and since < anim.HIT_DUR:
+                    x += anim.knockback(since) * away * S
+                    white = fx.get("super") and anim.hit_tint(since)
+                    busy = True
+            elif fx.get("miss") and side == target:  # 2.4: a dodge step
                 since = a["t"] - LUNGE_HIT - battle_fx.fx_timing(fx)[1]
-                if 0 <= since < HIT_SHAKE:           # knocked back, shaking
-                    away = 1 if mine else -1
-                    x += (away * 3 if since < 3 else
-                          (2, -2, 1, -1, 1, 0, 0)[min(6, since - 3)]) * S
+                x += anim.dodge(since) * away * S
+            if fx.get("kind") == "drop" and side == target and 0 <= st < 30:
+                y += S                               # 2.3: droops, darkens
+                img = img.copy()
+                img.fill((200, 200, 200, 255),
+                         special_flags=pygame.BLEND_RGBA_MULT)
         if prog > 0:                                 # sink + fade out
             img = img.copy()
             img.fill((255, 255, 255, int(255 * (1 - prog))),
                      special_flags=pygame.BLEND_RGBA_MULT)
             y += int(prog * sh)
-        elif self.flash[side] > 0 and (self.flash[side] // 3) % 2 == 1:
+        elif self.flash[side] > 0 and anim.hit_blink(FLASH_DUR - self.flash[side]):
             return                                   # blink off this frame
         elif side == self._aimed_key() and (self.t // 8) % 2 == 1:
             return                                   # the foe being aimed at
         if (mine and self.doubles and side == (P1, self.pick_slot)
                 and self.mode in ("menu", "moves", "d_target")):
             y -= S if (self.t // 12) % 2 else 0      # whose command it is
+        elif (not busy and a is None and prog == 0
+              and self.mode in ("menu", "moves", "d_target")):
+            asleep = (self.display_mon.get(side) or self._mon(side)
+                      ).state.status == Status.SLEEP
+            squash = anim.breath(self.t, foe=not mine, asleep=asleep)
+        if white:
+            img = silhouette(img, (255, 255, 255))
         if scale != 1.0:                             # materialise / absorb
             w, h = max(1, int(sw * scale)), max(1, int(sh * scale))
             img = pygame.transform.scale(img, (w, h))
             x += (sw - w) // 2                        # keep centred
             y += (sh - h)                             # keep feet planted
+        elif squash:                                 # 6.1: feet planted
+            img = pygame.transform.scale(img, (sw + S * squash,
+                                               sh - S * squash))
+            x -= S * squash // 2
+            y += S * squash
         if alpha < 255:
             img = img.copy()
             img.fill((255, 255, 255, alpha), special_flags=pygame.BLEND_RGBA_MULT)
         # Level-up glow: blue radial rings that pulse in then out (player only).
-        if a and a.get("type") == "levelup" and a.get("key", P1) == side:
+        levelup = a and a.get("type") == "levelup" and a.get("key", P1) == side
+        if levelup:
             progress = a["t"] / max(1, a["dur"])
             glow_alpha = int(200 * math.sin(math.pi * progress))
             if glow_alpha > 0:
@@ -498,7 +585,24 @@ class DrawMixin:
                     pygame.draw.circle(glow, (80, 150, 255, ring_a),
                                        (gc, gc), radius, max(1, 3 * S))
                 surf.blit(glow, (cx - gc, cy - gc))
+        self._draw_outline_pulse(surf, side, img, x, y)
         surf.blit(img, (x, y))
+        if levelup:                                  # 1.12 arrows rise past
+            self._draw_level_arrows(surf, side, x, y, sw, sh, a["t"])
+        self._draw_shiny(surf, side)
+
+    def _draw_outline_pulse(self, surf, side, img, x, y) -> None:
+        """2.3: a boosting or healing user glows (two pulses over 30 f)."""
+        a = self.anim
+        if not (a and a.get("type") == "lunge" and a.get("side") == side):
+            return
+        fx = a.get("fx") or {}
+        st = a["t"] - LUNGE_HIT
+        if fx.get("kind") not in ("boost", "heal") or not 0 <= st < 30:
+            return
+        col = ((120, 240, 140) if fx["kind"] == "heal"
+               else battle_fx.type_color(fx.get("type", "normal")))
+        outline(surf, img, x, y, col, int(200 * abs(math.sin(math.pi * st / 15))))
 
     def _draw_move_fx(self, surf) -> None:
         """The move effect that starts at the attacker's contact frame, or
@@ -555,16 +659,17 @@ class DrawMixin:
                                  self._anchor(a["side"]))
 
     def _crit_shake(self, surf) -> None:
-        """Shake the battlefield (not the HUD) when a critical hit lands."""
+        """1.6: a critical hit shakes the battlefield (not the HUD) ±2 px
+        vertically for 10 f, with a one-frame 50 % white flash."""
         a = self.anim
         if not (a and a.get("type") == "lunge" and (a.get("fx") or {}).get("crit")):
             return
         since = a["t"] - LUNGE_HIT - battle_fx.fx_timing(a["fx"])[1]
-        if 0 <= since < CRIT_SHAKE:
-            amp = int(3 * (1 - since / CRIT_SHAKE) + 0.999)
-            dx = (amp if since % 4 < 2 else -amp) * S
-            dy = (amp // 2 if since % 3 == 0 else 0) * S
-            surf.scroll(dx, dy)
+        dy = anim.crit_shake(since)
+        if dy:
+            surf.scroll(0, dy * S)
+        if anim.crit_flash(since):
+            self._draw_crit_flash(surf)
 
     def _draw_info(self, surf, side, rect, *, numbers: bool = False) -> None:
         if not self.revealed[side]:
@@ -577,7 +682,10 @@ class DrawMixin:
         lv = f"Lv{bp.level}"
         lw = font.size(lv)[0]
         lx = rect.right - lw - 5 * S
-        surf.blit(font.render(lv, True, (220, 236, 255)), (lx, rect.y + 3 * S))
+        lv_img = self._level_text(side, lv, font)    # pops on level-up
+        surf.blit(lv_img, (lx + (lw - lv_img.get_width()) // 2,
+                           rect.y + 3 * S + (font.get_height()
+                                             - lv_img.get_height()) // 2))
         right = lx - 3 * S
         bw = status_badge_width(font, bp.state.status) if bp.state.status else 0
         if bw:
@@ -592,8 +700,7 @@ class DrawMixin:
         frac = max(0.0, min(1.0, self.disp_hp[side] / bp.max_hp))
         bar = pygame.Rect(rect.x + 6 * S, rect.y + 18 * S,
                           rect.width - 12 * S, 5 * S)
-        from .dialog import draw_hp_bar
-        draw_hp_bar(surf, bar, frac)
+        ui.draw_bar(surf, bar, frac, self._hp_bar_color(side, frac))
         if numbers:
             hp_txt = f"{max(0, int(round(self.disp_hp[side])))}/{bp.max_hp}"
             surf.blit(font.render(hp_txt, True, (228, 244, 255)),

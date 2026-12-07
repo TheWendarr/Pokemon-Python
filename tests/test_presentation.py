@@ -396,7 +396,7 @@ def test_move_fx_timing_and_sheet_drawing():
     assert battle_fx.fx_timing(phys)[1] == 0          # bursts on contact
     d, hit = battle_fx.fx_timing(spec)
     assert hit == battle_fx.CHARGE + battle_fx.TRAVEL and d > hit
-    assert battle_fx.fx_timing(miss)[0] < d            # no impact burst
+    assert battle_fx.fx_timing(miss) == (d, hit)       # burst lands past it
     assert battle_fx.fx_timing(beam)[1] > battle_fx.CHARGE
     for fx in (phys, spec, beam, miss):
         dur, hit = battle_fx.fx_timing(fx)
@@ -443,10 +443,12 @@ def test_move_outcome_looks_ahead_to_the_result():
            Event(E.MOVE_USED, P2, {}),
            Event(E.MOVE_MISSED, P2, {})]
     keys = [e.side for e in evs]
-    assert _move_outcome(evs, keys, 0) == {"miss": False, "hit": True,
+    base = {"super": False, "immune": False, "nhits": 1, "kind": None,
+            "status": None}
+    assert _move_outcome(evs, keys, 0) == {**base, "miss": False, "hit": True,
                                            "crit": True, "hits": [P2],
                                            "target": P2}
-    assert _move_outcome(evs, keys, 2) == {"miss": True, "hit": False,
+    assert _move_outcome(evs, keys, 2) == {**base, "miss": True, "hit": False,
                                            "crit": False, "hits": [],
                                            "target": None}
 

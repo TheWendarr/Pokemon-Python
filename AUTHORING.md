@@ -546,7 +546,30 @@ pixel scale (one sprite pixel = 4 screen pixels, as on the DS), stepping
 down only for creatures too large for their slot. When a move is used, the
 attacker lunges and a short effect in the move type's colour plays:
 physical moves slash and burst on the target, special moves fly across as
-a projectile, and status moves ring the user (or target) with sparkles.
+a projectile, and status moves show what they do (arrows for stat changes,
+a cloud for a status, a sparkle spiral for healing, a hex bubble for
+Protect). Weather draws rain, hail, sand or sun shafts over the field,
+and over the overworld on maps with a `weather` property. Every timing
+is in `docs/ANIMATIONS.md`.
+
+### Per-move effects
+
+A move can use other effect sheets than its type's. Set them for your
+game in `game.json` (or in a move's own data file as `"fx"`):
+
+```json
+"move_fx": {
+  "thunderbolt": {"projectile": "proj_electric", "impact": "impact_fire"},
+  "tackle": "impact_rock",
+  "outrage": {"beam": "beam_dragon"}
+}
+```
+
+A string names the impact sheet. Parts are `impact`, `charge`,
+`projectile`, `beam` (a prefix: `beam_dragon` plays `beam_dragon_up` or
+`beam_dragon_down`) and `status` (the cloud a status move settles on its
+target). The sheets are the ones in `pkmn/game/fx/fx.json`. `pkmn-lint`
+reports unknown moves, parts and sheets.
 
 ## Audio
 

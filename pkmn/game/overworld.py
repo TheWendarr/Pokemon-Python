@@ -7,9 +7,9 @@ from __future__ import annotations
 import pygame
 
 from ..core.pokemon import PokemonState
-from . import daytime
+from . import anim, battle_fx, daytime
 from .battle_scene import BattleScene
-from .config import (A, ASSET_DIR, DIRS, DOWN, ENCOUNTER_CHANCE, LEFT,
+from .config import (A, DIRS, DOWN, ENCOUNTER_CHANCE, LEFT,
                      LOGICAL_H, LOGICAL_W, RIGHT, START, TILE, TURN_FRAMES,
                      UP, WALK_SPEED, SCALE as S)
 from .dialog import DialogScene
@@ -99,6 +99,15 @@ class OverworldScene(Scene):
         game.assets.use_player(game.state.player_sprite)
         self.surfing = False                # riding water (Surf)
         self.jump = False                   # mid ledge-hop
+        # small motion (docs/ANIMATIONS.md 4.2-4.7, 4.11)
+        self.fx_t = 0                       # frame counter for the below
+        self.bump_t = None                  # frames since walking into a wall
+        self.land_t = None                  # frames since a ledge landing
+        self.rustles: dict = {}             # grass tile -> (frame, dir)
+        self.dust: list = []                # [x, y, frame] puffs in map px
+        self._run_steps = 0                 # every second running step puffs
+        self.weather_fx = None              # weather_fx.Weather (rain, sand)
+        self._screen_pos = None             # player's centre on screen
         self._stairs = None                 # style of the stairs mid-step on
         self._move_dist = TILE              # px for the current step (2x on a jump)
         self.fade_out = None                # {'t', 'warp'}: fading before a warp
@@ -445,6 +454,7 @@ class OverworldScene(Scene):
         if step.ok:
             self.moving, self.move_px = True, 0
             self._dest = step.dest.tile
+            self._step_fx(d, step)
             self._move_dist, self.jump = step.tiles * TILE, step.kind == "ledge"
             self._stairs = step.stairs
             if step.stairs in ("stairs", "ladder"):
@@ -452,6 +462,62 @@ class OverworldScene(Scene):
         elif step.kind == "bump" and self.bump_cool == 0:   # walked into something solid
             self.game.audio.play_sfx("bump")
             self.bump_cool = 12
+            self.bump_t = 0                 # 4.4: nudge toward the wall
+
+    def _is_grass(self, tile) -> bool:
+        try:
+            return self.map.is_grass(*tile, self.game.state.z)
+        except (IndexError, KeyError, AttributeError):
+            return False
+
+    def _step_fx(self, d, step) -> None:
+        """A step begins: rustle the grass it enters (4.7) and, running,
+        kick up dust behind the feet every second step (4.2)."""
+        if step.kind != "ledge" and self._is_grass(self._dest):
+            self.rustles[tuple(self._dest)] = (self.fx_t, d)
+        if self._running and self.game.feature("running") and not self.surfing:
+            self._run_steps += 1
+            if self._run_steps % 2 == 0:
+                tx, ty = self.game.state.tile
+                self.dust.append([tx * TILE + TILE // 2,
+                                  ty * TILE + TILE - 2 * S, 0])
+        else:
+            self._run_steps = 0
+
+    def _tick_fx(self) -> None:
+        self.fx_t += 1
+        if self.bump_t is not None:
+            self.bump_t += 1
+            if self.bump_t >= anim.BUMP_DUR:
+                self.bump_t = None
+        if self.land_t is not None:
+            self.land_t += 1
+            if self.land_t >= anim.LAND_SQUASH:
+                self.land_t = None
+        self.rustles = {k: v for k, v in self.rustles.items()
+                        if self.fx_t - v[0] < anim.GRASS_RUSTLE}
+        for p in self.dust:
+            p[2] += 1
+        self.dust = [p for p in self.dust if p[2] < self._dust_len()]
+        kind = self.map.props.get("weather") if self.map else None
+        if kind in ("rain", "sandstorm"):      # 4.11: particles at 60 %
+            if self.weather_fx is None or self.weather_fx.kind != kind:
+                from .weather_fx import Weather
+                self.weather_fx = Weather(kind, (LOGICAL_W, LOGICAL_H),
+                                          density=0.6)
+            self.weather_fx.update()
+        else:
+            self.weather_fx = None
+
+    @staticmethod
+    def _dust_len() -> int:
+        sh = battle_fx.sheets()
+        return sh.length("dust_puff") if sh.has("dust_puff") else 12
+
+    def player_screen_pos(self):
+        """The player's centre on screen at the last draw (the trainer
+        battle intro closes its iris there)."""
+        return self._screen_pos
 
     def _interact(self) -> None:
         st = self.game.state
@@ -524,6 +590,7 @@ class OverworldScene(Scene):
             return
         if self.bump_cool > 0:
             self.bump_cool -= 1
+        self._tick_fx()
         if self._pending_entry is not None and self.script is None:
             steps, ek = self._pending_entry
             self._pending_entry = None
@@ -549,6 +616,10 @@ class OverworldScene(Scene):
             self.move_px = 0
             if self.jump:
                 self.game.audio.play_sfx("ledge_jump")
+                self.land_t = 0             # 4.5: squash and a dust puff
+                tx, ty = self.game.state.tile
+                self.dust.append([tx * TILE + TILE // 2,
+                                  ty * TILE + TILE - 2 * S, 0])
             self.jump = False
             self._stairs = None
             self._on_arrive()
@@ -819,7 +890,22 @@ class OverworldScene(Scene):
             pygame.draw.ellipse(mt, (150, 212, 246),
                                 (6, TILE // 2 + 3, TILE - 12, TILE // 4))
             surf.blit(mt, (px - cam_x, py - cam_y))
-        surf.blit(pimg, (px - cam_x, py - cam_y - pyoff))
+        sx, sy = px - cam_x, py - cam_y - pyoff
+        if self.bump_t is not None and not self.moving:   # 4.4 nudge
+            dx, dy = DIRS[st.facing]
+            sx += dx * anim.bump(self.bump_t) * S
+            sy += dy * anim.bump(self.bump_t) * S
+        if self.land_t is not None and anim.land_squash(self.land_t):
+            w, h = pimg.get_size()                        # 4.5 squash
+            pimg = pygame.transform.scale(pimg, (w, h - S))
+            sy += S
+        if not self.moving and not self.surfing and self._is_grass(st.tile):
+            w, h = pimg.get_size()                        # 4.7 in the grass
+            pimg = pimg.subsurface((0, 0, w, h - anim.GRASS_HIDE * S))
+        self._draw_rustles(surf, cam_x, cam_y)
+        self._draw_dust(surf, cam_x, cam_y)
+        surf.blit(pimg, (sx, sy))
+        self._screen_pos = (px - cam_x + TILE // 2, py - cam_y + TILE // 2)
         # second tile pass: tiles from higher Z layers and tiles flagged `over`
         # (canopies, roofs) draw above the player and NPCs.
         if self.map.is_seamless:
@@ -834,6 +920,8 @@ class OverworldScene(Scene):
             overlay = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
             overlay.fill(tint)
             surf.blit(overlay, (0, 0))
+        if self.weather_fx is not None:
+            self.weather_fx.draw(surf)
         day = daytime.tint(self.game.time_phase())
         if day[3]:
             dov = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
@@ -844,6 +932,41 @@ class OverworldScene(Scene):
                                  py - (cam_y if not self.map.is_seamless else cy))
         self._draw_screen_fx(surf)
         self._draw_fade(surf)
+
+    def _draw_rustles(self, surf, cam_x, cam_y) -> None:
+        """4.7: a grass tile the player walks into leans 1 px toward the
+        direction of travel for a few frames, then springs back."""
+        for (tx, ty), (t0, d) in self.rustles.items():
+            lean = anim.rustle(self.fx_t - t0)
+            if not lean:
+                continue
+            r = pygame.Rect(tx * TILE - cam_x, ty * TILE - cam_y, TILE, TILE)
+            r = r.clip(surf.get_rect())
+            if r.width <= S or r.height <= S:
+                continue
+            dx, dy = DIRS[d]
+            patch = surf.subsurface(r).copy()
+            surf.blit(patch, (r.x + dx * lean * S, r.y + dy * lean * S))
+
+    def _draw_dust(self, surf, cam_x, cam_y) -> None:
+        """Dust puffs (half size) from running and ledge landings."""
+        sh = battle_fx.sheets()
+        for x, y, t in self.dust:
+            if not sh.has("dust_puff"):
+                k = 1 - t / 12
+                pygame.draw.circle(surf, (214, 206, 186),
+                                   (x - cam_x, y - cam_y), max(1, int(3 * S * k)))
+                continue
+            a = sh.meta("dust_puff")
+            i = t // a["rate"]
+            if i >= a["frames"]:
+                continue
+            img, (ox, oy) = sh.frame("dust_puff", i)
+            if img is None:
+                continue
+            w, h = img.get_size()
+            img = pygame.transform.scale(img, (max(1, w // 2), max(1, h // 2)))
+            surf.blit(img, (x - cam_x + ox // 2, y - cam_y + oy // 2))
 
     def _draw_screen_fx(self, surf) -> None:
         """The `screen` script command's overlay. kind "flash" starts at

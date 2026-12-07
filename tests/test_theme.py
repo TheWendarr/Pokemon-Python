@@ -49,6 +49,8 @@ def _shots(g) -> list[bytes]:
             break
         g.tick()
     scenes = [PauseScene(g), PartyScene(g), DialogScene(g, ["Hello there."])]
+    for _ in range(6):                               # let the menu unfold
+        scenes[0].update()
     scenes[2].reveal.sync(scenes[2].pages[0])
     scenes[2].reveal.finish()
     out = []

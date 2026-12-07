@@ -35,7 +35,7 @@ Contents:
 
 ## 1. Battle: flow
 
-### 1.1 Battle intro (Rework, code)
+### 1.1 Battle intro (Exists, code)
 
 Total ≈ 70 f before the first message, then the sides enter.
 
@@ -74,7 +74,7 @@ Then: **Trainer entry (1.2)** or **Wild appearance (1.3)**.
 The player's side mirrors this: the player's back sprite slides in from
 the left, throws, and leaves to the left.
 
-### 1.3 Wild appearance (Rework, code)
+### 1.3 Wild appearance (Exists, code)
 
 The wild creature is on its platform from the start, but darkened to a
 flat silhouette (multiplied to 30 % brightness).
@@ -89,7 +89,7 @@ flat silhouette (multiplied to 30 % brightness).
 Shiny variant: after the hop, 6 sparkle stars (6.4) pop around it in a
 ring, staggered 3 f apart.
 
-### 1.4 Idle breathing (New, code)
+### 1.4 Idle breathing (Exists, code)
 
 While waiting for input, both battlers breathe. The sprite is squashed
 1 px shorter and stretched 1 px wider for 30 f, then back for 30 f, with
@@ -114,7 +114,7 @@ because the effect, not the body, carries the move.
 The player's battler moves toward the upper right and the foe's toward
 the lower left, along the line between the platforms.
 
-### 1.6 Taking a hit (Exists for knockback, blink and crit shake; New for hit stop, tint and crit flash)
+### 1.6 Taking a hit (Exists, code)
 
 Triggered on the same frame as the HP step starts, after the effect's
 impact frame.
@@ -149,7 +149,10 @@ drops into red, the low-HP warning loop starts (5.6).
 | 30–36 | A small dust puff (sheet `dust_puff`, 6 frames) plays at the feet. |
 | 36 | The info box slides out (reverse of 1.2.6). |
 
-### 1.9 Recall / switch out (New, code + sheet)
+### 1.9 Recall / switch out (Exists, code)
+
+The beam is drawn in code (a red line with a light core), not a
+`recall_beam` sheet.
 
 | Frames | What happens |
 |---|---|
@@ -182,7 +185,7 @@ The blue EXP bar fills at a constant rate (60 f for a full bar, scaled
 by the distance to fill). When it reaches the end, it snaps to empty on
 level-up and continues filling for the remainder.
 
-### 1.12 Level up (Rework, code + sheet)
+### 1.12 Level up (Exists, code + sheet)
 
 | Frames | What happens |
 |---|---|
@@ -192,7 +195,10 @@ level-up and continues filling for the remainder.
 | 6 | The level number in the info box pops: it scales to 150 % and back over 8 f. |
 | 30 | The stat-change panel opens (Exists as a list). |
 
-### 1.13 Evolution (Rework, code + sheet)
+### 1.13 Evolution (Exists, code)
+
+The light motes are drawn in code, not an `evo_motes` sheet. A skips
+the motes; B cancels during the flicker.
 
 | Phase | Frames | What happens |
 |---|---|---|
@@ -290,7 +296,7 @@ projectile. They **extend** from the attacker to the target over the
 travel frames, hold for 6 f at full length, then **retract** from the
 attacker's end.
 
-### 2.3 Status effects (Rework: drawn as procedural sparkles today)
+### 2.3 Status effects (Exists, sheets + code)
 
 Status moves play on the user (when they target the user) or on the
 target.
@@ -304,7 +310,7 @@ target.
 | Protect | 0–20 | A hex-pattern bubble expands around the user, holds, and dissolves into sparkles. |
 | Weather move | 0–40 | The weather starts (3.4) and the sky crossfades to its colour over 40 f. |
 
-### 2.4 Multi-hit, miss and no-effect (Exists for misses: the projectile flies past with no burst; New for the rest)
+### 2.4 Multi-hit, miss and no-effect (Exists)
 
 - **Multi-hit:** the effect and hit (1.6) repeat for each hit, 10 f
   apart, without repeating the lunge. The last hit shows "Hit N times!".
@@ -314,7 +320,14 @@ target.
 - **No effect:** the effect plays at 50 % opacity and fizzles: the burst
   particles drop straight down instead of flying out.
 
-### 2.5 Per-move overrides (New)
+### 2.5 Per-move overrides (Exists)
+
+A move's data file can carry `"fx"`, and a game can override any move
+in `game.json` under `"move_fx"` (see AUTHORING.md). The value is a
+sheet name (the impact) or an object of parts: `impact`, `charge`,
+`projectile`, `beam` (a prefix: `_up` / `_down` is added) and `status`
+(the cloud of a status move). Recolouring a sheet is not supported:
+name a sheet that already has the colours you want.
 
 A move can name its own effect sheet in data (for example Thunderbolt →
 `bolt`, Flamethrower → `dragon_breath` recoloured to fire). Overrides
@@ -346,14 +359,18 @@ turn in which it does something (burn damage, sleep check, and so on).
 - **Fall:** the same with `stat_down` arrows moving down, and a red-grey
   pulse.
 
-### 3.3 Ability and item pop-ups (New)
+### 3.3 Ability and item pop-ups (Exists, code)
 
 A banner slides out from the side of the affected creature's info box
 over 8 f, showing "Intimidate" or the item name. It holds 60 f, then
 slides back in over 8 f. Berries also play a small bite: the berry icon
 shrinks into the creature with two crumb particles.
 
-### 3.4 Weather (Rework, code + sheet)
+### 3.4 Weather (Exists, code)
+
+Particles are `pkmn/game/weather_fx.py`, shared with the overworld
+(4.11). The sun's shafts are drawn in code, not a `sunbeams` sheet. The
+title screen keeps its own rain layer.
 
 Weather recolours the sky (Exists). It should also draw particles over
 the battle scene, under the UI, for the whole battle:
@@ -378,7 +395,9 @@ damage at the end of the turn.
 takes 16 f (one tile), with the frame changing at 4 f and 12 f, so feet
 land mid-tile. The body bobs 1 px down on each contact frame.
 
-### 4.2 Running (New)
+### 4.2 Running (Exists for the speed and dust; New for the run frames)
+
+Running uses the walking frames until player sheets gain a run row.
 
 The same cycle at 8 f per tile, using a leaning run frame set. Dust puffs
 (sheet `dust_puff`, half size) appear behind the feet every second step.
@@ -388,13 +407,13 @@ The same cycle at 8 f per tile, using a leaning run frame set. Dust puffs
 Tapping a direction turns the character on the spot with a 1-frame
 step-pose blip, without moving.
 
-### 4.4 Bumping into a wall (Rework)
+### 4.4 Bumping into a wall (Exists)
 
 The character plays the step frame without moving, and the bump sound
 plays. Add a 1 px nudge toward the wall and back over 6 f, so the bump
 reads visually.
 
-### 4.5 Ledge hop (Exists, Rework the landing)
+### 4.5 Ledge hop (Exists)
 
 A parabola over 2 tiles, peaking 8 px above the ground, while a shadow
 ellipse stays on the ground. Add a landing squash (1 px down for 4 f)
@@ -406,7 +425,7 @@ The player rides the surf mount. The mount bobs 1 px up and down on a
 40 f cycle, and a wake (2 white ripple marks) spreads behind it while
 moving.
 
-### 4.7 Tall grass (New)
+### 4.7 Tall grass (Exists)
 
 When the player steps into tall grass, its tile rustles: the blades lean
 1 px toward the direction of travel for 8 f and spring back. While the
@@ -432,7 +451,7 @@ Water tiles cycle 3 frames, 320 ms each. Flowers should sway with a
 2-frame cycle, 500 ms each, offset by tile position so a flower bed
 ripples instead of moving in lockstep.
 
-### 4.11 Overworld weather (Rework)
+### 4.11 Overworld weather (Exists)
 
 Currently a colour tint only. Rain and sandstorm should reuse the battle
 particle systems (3.4) at 60 % density, drawn in screen space over the
@@ -452,7 +471,11 @@ is complete, a ▼ marker blinks (20 f on, 20 f off).
 
 The ▶ cursor nudges 1 px toward its item every 30 f.
 
-### 5.3 Menus opening (New)
+### 5.3 Menus opening (Exists for opening; closing is instant)
+
+The pause menu and choice boxes unfold (`ui.Unfold`). Closing stays
+instant: a menu leaves the scene stack on the frame it is dismissed,
+which scripted playtests and recorded input rely on.
 
 Panels open with a 6 f vertical unfold: the frame's height grows from 8
 px to full with ease-out, and the contents appear on the last frame.
@@ -466,7 +489,7 @@ The selected creature's icon hops 1 px every 15 f.
 
 Fades for warps, wipes for battles (1.1).
 
-### 5.6 Low-HP warning (New)
+### 5.6 Low-HP warning (Exists)
 
 When a player creature's HP is in the red, its HP bar pulses (red to a
 lighter red, 20 f cycle), and the low-HP beep plays every 40 f until it
@@ -533,9 +556,14 @@ point, the playback rate (game frames per sheet frame), the impact frame,
 and whether it loops. `battle_fx.Sheets` loads it lazily; if the sheets
 are missing, the battle falls back to the older procedural effects.
 
-What is still to do from this spec: the trainer figure (1.2), idle
-breathing (1.4), recall (1.9), the catch streaks (1.10), the evolution
-rework (1.13), hit stop and tints (1.6), status-move clouds (2.3),
-multi-hit and no-effect (2.4), per-move overrides (2.5), pop-ups (3.3),
-battle weather particles (3.4), and the overworld and interface sections
-(4 and 5).
+Timing curves for the entries above live in `pkmn/game/anim.py`, one
+pure function per entry, and `tests/test_anim.py` pins them to the frames
+given here. Everything that needed a new sheet (the recall beam, evolution
+motes, sun shafts) is drawn in code instead, since the sheets come from
+the Node tool.
+
+What is still to do from this spec: the trainer figure (1.2), the
+platform clipping on faint (1.8), the catch streaks (1.10), the status
+tints and jitter (3.1), the stat-change outline pulse (3.2), the run
+frames (4.2), the surf wake (4.6), swaying flowers (4.10) and closing
+menus (5.3).

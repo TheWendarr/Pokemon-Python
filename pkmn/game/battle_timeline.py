@@ -9,6 +9,7 @@ from ..cli.battle_demo import format_event
 from ..core.ids import Status, Volatile
 from ..core.experience import battle_exp, exp_total
 from ..core.pokemon import gain_exp
+from . import anim
 from .battle_doubles import side_of
 from .battle_fx import fx_timing
 from .battle_timing import (CATCH_BREAK_DUR, CATCH_CLICK_DUR,
@@ -39,21 +40,50 @@ def _move_outcome(events, keys, i) -> dict:
     event's battler key (a side in singles, (side, slot) in doubles)."""
     me = keys[i]
     out = {"miss": False, "hit": False, "crit": False, "hits": [],
-           "target": None}
+           "target": None, "super": False, "immune": False, "nhits": 1,
+           "kind": None, "status": None}
+    count: dict = {}
     for ev, k in zip(events[i + 1:], keys[i + 1:]):
         if ev.type == E.MOVE_USED:
             break
+        d = ev.data
         if ev.type == E.MOVE_MISSED:
             out["miss"] = True
+        elif ev.type == E.MOVE_IMMUNE:
+            out["immune"] = True
         elif ev.type == E.DAMAGE and k is not None and k != me:
             out["hit"] = True
-            out["crit"] = out["crit"] or bool(ev.data.get("crit"))
+            out["crit"] = out["crit"] or bool(d.get("crit"))
+            out["super"] = out["super"] or d.get("effectiveness", 1.0) > 1
             if k not in out["hits"]:
                 out["hits"].append(k)
+            count[k] = count.get(k, 0) + 1
+        if out["kind"] is None:                 # what a status move does
+            out["kind"] = _status_kind(ev, k, me)
+            if out["kind"] == "inflict":
+                out["status"] = d.get("status")
         if (out["target"] is None and k is not None and k != me
                 and ev.type in _AIM_EVENTS):
             out["target"] = k
+    out["nhits"] = max(count.values(), default=1)
     return out
+
+
+def _status_kind(ev, k, me):
+    """docs/ANIMATIONS.md 2.3: which status-move effect an event shows."""
+    t, d = ev.type, ev.data
+    if t == E.STAT_CHANGE and d.get("change"):
+        return "boost" if d["change"] > 0 and k == me else (
+            "drop" if d["change"] < 0 and k != me else None)
+    if t == E.STATUS_APPLIED and k != me:
+        return "inflict"
+    if t == E.HEAL and k == me:
+        return "heal"
+    if t == E.PROTECTED and d.get("setup"):
+        return "protect"
+    if t == E.WEATHER_START:
+        return "weather"
+    return None
 
 
 class TimelineMixin:
@@ -91,8 +121,32 @@ class TimelineMixin:
                       "category": d.get("category", "physical"),
                       "self": bool(d.get("self")),
                       "seed": len(self.steps),
+                      "sheets": self._move_sheets(d.get("move_id")),
                       **_move_outcome(events, keys, i)}
                 self._say(format_event(ev), anim=("lunge", side, fx))
+            elif t == E.SWITCH_OUT:
+                self._say(format_event(ev))
+                if side is not None:
+                    self.steps.append({"kind": "recall", "side": side})
+            elif t in (E.ABILITY, E.ITEM_HELD):
+                if side is not None:
+                    self.steps.append({"kind": "banner", "side": side,
+                                       "ability": d.get("ability"),
+                                       "item": d.get("item")})
+                self._say(format_event(ev))
+            elif t in (E.WEATHER_START, E.WEATHER_DAMAGE, E.WEATHER_END):
+                if t == E.WEATHER_END:
+                    self.steps.append({"kind": "sky", "weather": None})
+                elif t == E.WEATHER_START:
+                    self.steps.append({"kind": "sky", "weather": d.get("weather")})
+                    self.steps.append({"kind": "gust"})
+                elif not self._gusted:
+                    self.steps.append({"kind": "gust"})
+                    self._gusted = True
+                self._say(format_event(ev))
+                if "remaining_hp" in d and side is not None:
+                    self.steps.append({"kind": "hp", "side": side,
+                                       "to": d["remaining_hp"]})
             elif t in (E.STATUS_APPLIED, E.STATUS_DAMAGE):
                 self._fx_step(side, STATUS_FX.get(d.get("status")))
                 self._say(format_event(ev))
@@ -141,7 +195,7 @@ class TimelineMixin:
                     self._say(f"Go {name}!")
                     self.steps.append({"kind": "throw", **step})
                 elif self.wild:                      # wild foe just appears
-                    self.steps.append({"kind": "send", **step})
+                    self.steps.append({"kind": "appear", **step})
                     self._say(f"A wild {name} appeared!")
                 else:                                # trainer sends a ball
                     self._say(f"{name} was sent out!")
@@ -163,6 +217,21 @@ class TimelineMixin:
                                    "to": d["remaining_hp"]})
             else:
                 self._say(format_event(ev))
+
+    _gusted = False          # one gust per end-of-turn weather damage
+
+    def _move_sheets(self, move_id):
+        """The move's own effect sheets (move data `fx`, 2.5), or None."""
+        if not move_id:
+            return None
+        own = (self.game.manifest.get("move_fx") or {}).get(move_id)
+        if own:                                   # game.json move_fx wins
+            from ..data.models import _move_fx
+            return _move_fx(own)
+        try:
+            return getattr(self.game.data.move(move_id), "fx", None)
+        except (KeyError, ValueError, AttributeError):
+            return None
 
     @staticmethod
     def _hold(lines) -> int:
@@ -195,6 +264,7 @@ class TimelineMixin:
     # ── turn submission ──────────────────────────────────────────────
     def _submit(self, action) -> None:
         ev = self.eng.submit_turn(action, self.ai.choose_action(self.eng))
+        self._gusted = False
         self._enqueue(ev)
         self._award_exp(ev)
         self._auto_replace_foe()
@@ -365,6 +435,7 @@ class TimelineMixin:
     # ── frame update: drive the timeline ─────────────────────────────
     def update(self) -> None:
         self.t += 1                              # frame counter (cursor bob)
+        self._tick_effects()                     # banners, weather, low HP
         if self.intro_t < INTRO_DUR:
             self.intro_t += 1                    # timeline starts after it
             return
@@ -380,6 +451,9 @@ class TimelineMixin:
                 else cur + (tgt - cur) * HP_LERP
         if self.anim:
             self.anim["t"] += 1
+            if (self.anim["type"] == "appear"
+                    and self.anim["t"] == anim.WILD_SLIDE + anim.WILD_REVEAL):
+                self.game.audio.play_cry(self.anim["cry"])   # with the hop
             if self.anim["type"] == "exp_fill":
                 a = self.anim
                 progress = min(1.0, a["t"] / a["dur"])
@@ -395,6 +469,10 @@ class TimelineMixin:
                     self.foe_absorbed = False          # foe pops back out
                 elif kind == "exp_fill":
                     self.disp_exp_frac = self.anim["to"]  # snap to final
+                elif kind == "recall":
+                    self.revealed[self.anim["side"]] = False
+                elif kind == "appear":
+                    self.appear.pop(self.anim["side"], None)
                 self.anim = None
         if self.mode != "anim":
             return
@@ -418,7 +496,8 @@ class TimelineMixin:
             return (abs(self.disp_hp[s] - self.hp_target[s]) < HP_SNAP
                     and self.flash[s] == 0)
         if k in ("faint", "fx", "throw", "exp", "levelup", "catch_throw",
-                 "catch_shake", "catch_click", "catch_break"):
+                 "catch_shake", "catch_click", "catch_break", "recall",
+                 "appear"):
             return self.anim is None
         return True
 
@@ -446,9 +525,9 @@ class TimelineMixin:
             self.cur = step
             if step.get("sfx"):
                 self.game.audio.play_sfx(step["sfx"])
-            if step.get("cry"):
-                self.game.audio.play_cry(step["cry"])
             kind = step["kind"]
+            if step.get("cry") and kind != "appear":
+                self.game.audio.play_cry(step["cry"])
             if kind == "text":
                 self.message = step["lines"]
                 self.text_hold = self._hold(step["lines"])
@@ -479,6 +558,36 @@ class TimelineMixin:
             elif kind == "send":
                 self._show_battler(step)
                 self.cur = None                  # instantaneous; load next
+                continue
+            elif kind == "appear":               # wild: silhouette, reveal, hop
+                s = step["side"]
+                self._show_battler(step)
+                t0 = self.appear.setdefault(s, self.t - anim.WILD_SLIDE)
+                at = self.t - t0
+                dur = anim.WILD_DUR + (self._shiny_extra()
+                                       if step["mon"].state.shiny else 0)
+                if at >= anim.WILD_SLIDE + anim.WILD_REVEAL:
+                    self.game.audio.play_cry(step["cry"])
+                self.anim = {"type": "appear", "side": s, "t": at,
+                             "dur": max(at + 1, dur), "cry": step["cry"]}
+            elif kind == "recall":
+                s = step["side"]
+                if not self.revealed.get(s) or self.faint.get(s, 0) >= 1.0:
+                    self.cur = None
+                    continue
+                self.anim = {"type": "recall", "side": s, "t": 0,
+                             "dur": anim.RECALL_DUR}
+            elif kind == "banner":
+                self._add_banner(step)
+                self.cur = None
+                continue
+            elif kind == "gust":
+                self._start_gust()
+                self.cur = None
+                continue
+            elif kind == "sky":
+                self._set_sky(step["weather"])
+                self.cur = None
                 continue
             elif kind == "throw":
                 s = step["side"]

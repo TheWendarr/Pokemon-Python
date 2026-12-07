@@ -107,7 +107,10 @@ Grid movement with pixel interpolation (so motion looks smooth at any frame rate
 | `battle_draw.py` | `DrawMixin`: backdrop, intro wipe, battlers, balls, move effects, info boxes, panels |
 | `battle_doubles.py` | `DoublesMixin`: double-battle input, turn flow and layout |
 | `battle_timing.py` | palettes, colours, animation timings and layout boxes |
-| `battle_fx.py` | painted backdrops, platforms, and the effect-sheet player (`fx/` sheets, with procedural fallbacks) |
+| `battle_fx.py` | painted backdrops, platforms, and the effect-sheet player (`fx/` sheets, with procedural fallbacks, per-move overrides) |
+| `battle_effects.py` | `EffectsMixin`: banners, weather and sky, low-HP warning, wild appearance, recall, level-up arrows |
+| `anim.py` | pure timing curves for every entry in `docs/ANIMATIONS.md` |
+| `weather_fx.py` | rain, hail, sandstorm and sun particles (battles and the overworld) |
 
 It is a state machine (msg / menu / moves / bag / party) over the pure engine. The engine resolves a whole turn and returns an ordered Event list; `_enqueue` translates events into timed steps:
 - `text` — message page, auto-advances; A/B skips

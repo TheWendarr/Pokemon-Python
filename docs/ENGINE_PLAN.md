@@ -736,6 +736,26 @@ flipped to **Exists** and a test of its timing.
 | Overworld | 4.2 running, 4.4 bump, 4.5 ledge landing, 4.7 tall grass | 4.4 and 4.5 overlap with B.3 |
 | Interface | 5.3 menus opening | |
 
+**Built (2026-12-07).** Every item in the table, in one commit rather
+than one per group. Timing curves are pure functions in
+`pkmn/game/anim.py` (one per spec entry), pinned to their frames by
+`tests/test_anim.py`; the battle-side state and drawing are a new mixin,
+`pkmn/game/battle_effects.py`; weather particles are
+`pkmn/game/weather_fx.py`, shared by battles and the overworld.
+Deviations:
+- New sheets come from the Node tool, so the recall beam, evolution
+  motes and sun shafts are drawn in code, and status clouds reuse the
+  existing `cloud_*` sheets.
+- Per-move overrides can also be set per game (`game.json` `move_fx`),
+  since moves live in the shared dataset. `pkmn-lint` checks them.
+  Recolouring a sheet is not supported.
+- Running has dust and the doubled speed, but no run frames: player
+  sheets have none yet.
+- Menus unfold when they open but close at once, because scripted
+  playtests expect a dismissed menu to be gone on that frame.
+- The title screen keeps its own rain.
+What the spec still lists as New is in its closing note.
+
 ---
 
 ## J. Zipped game folders (M)
@@ -794,10 +814,10 @@ test for zips is `tests/test_gamefs.py` (every example, packed).
 
 **Progress (2026-12-07):** A, A2, B1, B (elevation and stairs, see
 B.7), D (saves), E (authoring kit), F (verification commands) and C
-(slot-aware events), G (theme tokens), H (hot reload) and J (packed
-games) are done, see their "Built" notes; see the CHANGELOG's "Engine
-foundations" entry. Left: I. Two pieces
-deliberately stayed out:
+(slot-aware events), G (theme tokens), H (hot reload), J (packed
+games) and I (animation backlog) are done, see their "Built" notes; see
+the CHANGELOG's "Engine foundations" entry. Every workstream is done.
+Two pieces deliberately stayed out:
 - The battle engine still assigns status strings itself. A test checks
   every one is a `Status`, which gives the safety without touching ~40
   call sites.
