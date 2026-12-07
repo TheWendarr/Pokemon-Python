@@ -83,6 +83,7 @@ class OverworldScene(Scene):
         except FileNotFoundError:
             self.scripts = {}
         self.map: TileMap = None
+        self.field_music: str | None = None   # track to resume on focus
         self.npcs: list[Npc] = []
         self.moving = False
         self.move_px = 0
@@ -124,7 +125,8 @@ class OverworldScene(Scene):
         self.fade_out = None
         self.fade_in = FADE_IN
         self.game.state.visited_maps.add(map_id)
-        self.game.audio.play_music(self.map.props.get("music", "route"))
+        self.field_music = self.map.props.get("music", "route")
+        self.game.audio.play_music(self.field_music)
         self.game.battle_bg = self.map.props.get("battle_bg", "field")
         blocking_started = False
         self._pending_entry = None
@@ -308,12 +310,18 @@ class OverworldScene(Scene):
         s = self.script
         if s is not None and s.resume() == DONE:
             self._script_done(s)
-        # resume the field track after a battle or menu, unless the script
-        # we just resumed opened another scene (a battle starting straight
-        # after its dialog must keep its own music)
-        if self.map is not None and self.game.scenes \
-                and self.game.scenes[-1] is self:
-            self.game.audio.play_music(self.map.props.get("music", "route"))
+
+    def on_focus(self) -> None:
+        # back on top after a battle or menu: resume the field track (the
+        # map's, or one a `music` script step chose). A script that opened
+        # another scene as it resumed (a battle right after its dialog)
+        # keeps that scene on top, so this never runs over its music.
+        if self.map is None:
+            return
+        if self.field_music:
+            self.game.audio.play_music(self.field_music)
+        else:
+            self.game.audio.stop_music()
 
     def start_npc_walk(self, npc, dest: tuple) -> None:
         """Straight-line walk (scripts are responsible for clear paths)."""

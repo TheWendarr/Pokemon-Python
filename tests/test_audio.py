@@ -160,15 +160,19 @@ def test_overworld_plays_map_music():
     import pygame
 
     from pkmn.game.overworld import OverworldScene
-    from pkmn.game.scene import Game
+    from pkmn.game.scene import Game, Scene
 
     g = Game(headless=True, seed=5)
     calls = []
     ow = OverworldScene(g)
     g.audio.play_music = lambda name, loop=True: calls.append(name)
     g.push(ow)
-    ow.on_resume()                                 # e.g. returning from a menu
-    assert calls, "overworld did not request map music on resume"
+    g.push(Scene(g))                               # e.g. a menu
+    g.settle_focus()
+    calls.clear()
+    g.pop()                                        # back to the field
+    g.settle_focus()
+    assert calls, "overworld did not request map music on return"
     pygame.quit()
 
 

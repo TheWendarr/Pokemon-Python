@@ -63,7 +63,14 @@ class Scene:
     def handle(self, inp: Input) -> None: ...
     def update(self) -> None: ...
     def draw(self, surf) -> None: ...
-    def on_resume(self) -> None: ...
+    def on_resume(self) -> None:
+        """A scene above this one was popped. Run logic here (continue a
+        script); the scene may push another scene straight away."""
+
+    def on_focus(self) -> None:
+        """This scene is on top once the frame's pushes and pops have
+        settled. Start presentation here (music), so a scene that is
+        only passed through on the way to another never touches it."""
 
 
 class Game:
@@ -202,6 +209,14 @@ class Game:
         else:
             self.running = False
 
+    def settle_focus(self) -> None:
+        """Call on_focus on the top scene if it changed since last time.
+        tick() does this once a frame, after input and update."""
+        top = self.scenes[-1] if self.scenes else None
+        if top is not None and top is not getattr(self, "_focused", None):
+            self._focused = top
+            top.on_focus()
+
     @property
     def top(self) -> Scene:
         return self.scenes[-1]
@@ -214,6 +229,7 @@ class Game:
         self.top.handle(self.input)
         if self.scenes:
             self.top.update()
+        self.settle_focus()
         update_audio = getattr(self.audio, "update", None)
         if update_audio:
             update_audio()

@@ -231,3 +231,43 @@ def test_latest_music_request_wins(monkeypatch):
     monkeypatch.setattr(audio.pygame.sndarray, "make_sound", lambda a: object())
     m.update()
     assert started == []                 # the stale render is not played
+
+
+@pytest.mark.skipif(not _REAL, reason="needs full game data")
+def test_focus_resumes_the_field_track_not_the_maps():
+    """Returning from a menu plays the field track; a `music` step changes
+    that track, and passing through a dialog into a battle never
+    restarts field music over the battle's."""
+    from pkmn.game.dialog import DialogScene
+    from pkmn.game.overworld import OverworldScene
+    from pkmn.game.scene import Game, Scene
+
+    g = Game(headless=True, seed=5, mute=True)   # bundled map: no entry scripts
+    ow = OverworldScene(g)
+    g.push(ow)
+    calls = []
+    g.audio.play_music = lambda name, loop=True: calls.append(name)
+    g.audio.stop_music = lambda: calls.append(None)
+    g.settle_focus()
+    ow.start_script([{"music": "dawn"}])
+    for _ in range(3):
+        g.tick()
+    g.push(Scene(g))                    # a menu
+    g.tick()
+    calls.clear()
+    g.pop()
+    g.tick()
+    assert calls == ["dawn"]            # the script's track, not the map's
+
+    # dialog -> (script pushes a battle-like scene) -> no field music
+    class Battle(Scene):
+        def on_focus(self):
+            calls.append("battle")
+    calls.clear()
+    g.push(DialogScene(g, ["hi"]))
+    g.tick()
+    g.pop()                             # dialog closes ...
+    g.push(Battle(g))                   # ... and the script opens a battle
+    g.tick()
+    assert calls == ["battle"]
+    pygame.quit()

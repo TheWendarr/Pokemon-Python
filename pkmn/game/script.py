@@ -351,15 +351,16 @@ class ScriptRunner:
             return WAIT
         if key == "music":
             m = step["music"]
-            if isinstance(m, dict):
-                if m.get("name"):
-                    self.game.audio.play_music(m["name"], loop=m.get("loop", True))
-                else:
-                    self.game.audio.stop_music()
-            elif m:
-                self.game.audio.play_music(m)
+            name, loop = ((m.get("name"), m.get("loop", True))
+                          if isinstance(m, dict) else (m, True))
+            if name:
+                self.game.audio.play_music(name, loop=loop)
             else:
                 self.game.audio.stop_music()
+            # a looping song (or silence) becomes the field's track, so it
+            # comes back after menus and battles; a one-shot jingle doesn't
+            if loop and hasattr(self.ow, "field_music"):
+                self.ow.field_music = name or None
             return None
         if key == "shop":
             if self.parallel:
