@@ -19,7 +19,7 @@ Renderers (pkmn/cli, pkmn/game)
   translate the Event stream to text/animation.
 ```
 
-The engine never calls back into the renderer. The renderer drives the engine by submitting `Action` objects and reading the returned `Event` list.
+The engine never calls back into the renderer. The renderer drives the engine by submitting `Action` objects and reading the returned `Event` list. Each `Event` has a `side` and, when it is about one battler, a `slot` (its field position in doubles). The engine builds those with `BattleEngine.event(type, bp, data)`, which fills both from the battler, so a renderer never has to tell two same-named battlers apart by name.
 
 ---
 

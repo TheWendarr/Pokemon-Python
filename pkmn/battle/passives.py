@@ -699,8 +699,8 @@ def resist_berry_mod(eng, defender, move_type: str, eff: float, events) -> float
         return 1.0
     defender.state.held_item = None
     on_item_consumed(defender, it)
-    events.append(Event(E.ITEM_HELD, eng.side_of(defender),
-                        {"item": it, "pokemon": defender.name}))
+    events.append(eng.event(E.ITEM_HELD, defender,
+                            {"item": it, "pokemon": defender.name}))
     return 0.5
 
 
@@ -711,11 +711,11 @@ def on_damage_dealt(eng, user, total: int, events) -> None:
     if held(user) == "shell-bell":
         healed = user.heal(max(1, total // 8))
         if healed:
-            events.append(Event(E.ITEM_HELD, eng.side_of(user),
-                                {"item": "shell-bell", "pokemon": user.name}))
-            events.append(Event(E.HEAL, eng.side_of(user),
-                                {"pokemon": user.name, "amount": healed,
-                                 "remaining_hp": user.current_hp}))
+            events.append(eng.event(E.ITEM_HELD, user,
+                                    {"item": "shell-bell", "pokemon": user.name}))
+            events.append(eng.event(E.HEAL, user,
+                                    {"pokemon": user.name, "amount": healed,
+                                     "remaining_hp": user.current_hp}))
 
 
 def on_damage_received_item(eng, attacker, defender, total: int,
@@ -733,34 +733,34 @@ def on_damage_received_item(eng, attacker, defender, total: int,
         defender.vol.air_balloon_active = False
         defender.state.held_item = None
         on_item_consumed(defender, "air-balloon")
-        events.append(Event(E.ITEM_HELD, eng.side_of(defender),
-                            {"item": "air-balloon", "pokemon": defender.name,
-                             "popped": True}))
+        events.append(eng.event(E.ITEM_HELD, defender,
+                                {"item": "air-balloon", "pokemon": defender.name,
+                                 "popped": True}))
 
     # Absorb Bulb: +1 SpAtk if hit by Water
     elif it == "absorb-bulb" and move.type == "water":
         defender.state.held_item = None
         on_item_consumed(defender, "absorb-bulb")
-        events.append(Event(E.ITEM_HELD, eng.side_of(defender),
-                            {"item": "absorb-bulb", "pokemon": defender.name}))
+        events.append(eng.event(E.ITEM_HELD, defender,
+                                {"item": "absorb-bulb", "pokemon": defender.name}))
         applied = defender.modify_stage("special_attack", 1)
         if applied:
-            events.append(Event(E.STAT_CHANGE, eng.side_of(defender),
-                                {"pokemon": defender.name, "stat": "special_attack",
-                                 "change": applied,
-                                 "stage": defender.stages["special_attack"]}))
+            events.append(eng.event(E.STAT_CHANGE, defender,
+                                    {"pokemon": defender.name, "stat": "special_attack",
+                                     "change": applied,
+                                     "stage": defender.stages["special_attack"]}))
 
     # Cell Battery: +1 Atk if hit by Electric
     elif it == "cell-battery" and move.type == "electric":
         defender.state.held_item = None
         on_item_consumed(defender, "cell-battery")
-        events.append(Event(E.ITEM_HELD, eng.side_of(defender),
-                            {"item": "cell-battery", "pokemon": defender.name}))
+        events.append(eng.event(E.ITEM_HELD, defender,
+                                {"item": "cell-battery", "pokemon": defender.name}))
         applied = defender.modify_stage("attack", 1)
         if applied:
-            events.append(Event(E.STAT_CHANGE, eng.side_of(defender),
-                                {"pokemon": defender.name, "stat": "attack",
-                                 "change": applied, "stage": defender.stages["attack"]}))
+            events.append(eng.event(E.STAT_CHANGE, defender,
+                                    {"pokemon": defender.name, "stat": "attack",
+                                     "change": applied, "stage": defender.stages["attack"]}))
 
     # Enigma Berry: heal 25% HP when hit by super-effective move
     elif it == "enigma-berry" and eff >= 2.0 and not _unnerved(eng, defender):
@@ -768,11 +768,11 @@ def on_damage_received_item(eng, attacker, defender, total: int,
         on_item_consumed(defender, "enigma-berry")
         healed = defender.heal(max(1, defender.max_hp // 4))
         if healed:
-            events.append(Event(E.ITEM_HELD, eng.side_of(defender),
-                                {"item": "enigma-berry", "pokemon": defender.name}))
-            events.append(Event(E.HEAL, eng.side_of(defender),
-                                {"pokemon": defender.name, "amount": healed,
-                                 "remaining_hp": defender.current_hp}))
+            events.append(eng.event(E.ITEM_HELD, defender,
+                                    {"item": "enigma-berry", "pokemon": defender.name}))
+            events.append(eng.event(E.HEAL, defender,
+                                    {"pokemon": defender.name, "amount": healed,
+                                     "remaining_hp": defender.current_hp}))
 
     # Jaboca Berry: deal 1/8 damage to attacker on physical hit
     if it == "jaboca-berry" and move.category == "physical" \
@@ -781,13 +781,13 @@ def on_damage_received_item(eng, attacker, defender, total: int,
         on_item_consumed(defender, "jaboca-berry")
         dmg = max(1, attacker.max_hp // 8)
         attacker.take_damage(dmg)
-        events.append(Event(E.ITEM_HELD, eng.side_of(defender),
-                            {"item": "jaboca-berry", "pokemon": defender.name}))
-        events.append(Event(E.DAMAGE, eng.side_of(attacker),
-                            {"pokemon": attacker.name, "amount": dmg,
-                             "remaining_hp": attacker.current_hp,
-                             "max_hp": attacker.max_hp,
-                             "crit": False, "effectiveness": 1.0}))
+        events.append(eng.event(E.ITEM_HELD, defender,
+                                {"item": "jaboca-berry", "pokemon": defender.name}))
+        events.append(eng.event(E.DAMAGE, attacker,
+                                {"pokemon": attacker.name, "amount": dmg,
+                                 "remaining_hp": attacker.current_hp,
+                                 "max_hp": attacker.max_hp,
+                                 "crit": False, "effectiveness": 1.0}))
         eng.announce_faint(attacker, events)
 
     # Rowap Berry: deal 1/8 damage to attacker on special hit
@@ -797,32 +797,32 @@ def on_damage_received_item(eng, attacker, defender, total: int,
         on_item_consumed(defender, "rowap-berry")
         dmg = max(1, attacker.max_hp // 8)
         attacker.take_damage(dmg)
-        events.append(Event(E.ITEM_HELD, eng.side_of(defender),
-                            {"item": "rowap-berry", "pokemon": defender.name}))
-        events.append(Event(E.DAMAGE, eng.side_of(attacker),
-                            {"pokemon": attacker.name, "amount": dmg,
-                             "remaining_hp": attacker.current_hp,
-                             "max_hp": attacker.max_hp,
-                             "crit": False, "effectiveness": 1.0}))
+        events.append(eng.event(E.ITEM_HELD, defender,
+                                {"item": "rowap-berry", "pokemon": defender.name}))
+        events.append(eng.event(E.DAMAGE, attacker,
+                                {"pokemon": attacker.name, "amount": dmg,
+                                 "remaining_hp": attacker.current_hp,
+                                 "max_hp": attacker.max_hp,
+                                 "crit": False, "effectiveness": 1.0}))
         eng.announce_faint(attacker, events)
 
     # Red Card: force attacker to switch out
     if held(defender) == "red-card" and not attacker.fainted:
         defender.state.held_item = None
         on_item_consumed(defender, "red-card")
-        events.append(Event(E.ITEM_HELD, eng.side_of(defender),
-                            {"item": "red-card", "pokemon": defender.name}))
+        events.append(eng.event(E.ITEM_HELD, defender,
+                                {"item": "red-card", "pokemon": defender.name}))
         from .moves import force_switch
-        force_switch(eng, eng.side_of(attacker), events)
+        force_switch(eng, eng.side_of(attacker), events, attacker)
 
     # Eject Button: force defender (holder) to switch out
     if held(defender) == "eject-button" and not defender.fainted:
         defender.state.held_item = None
         on_item_consumed(defender, "eject-button")
-        events.append(Event(E.ITEM_HELD, eng.side_of(defender),
-                            {"item": "eject-button", "pokemon": defender.name}))
+        events.append(eng.event(E.ITEM_HELD, defender,
+                                {"item": "eject-button", "pokemon": defender.name}))
         from .moves import force_switch
-        force_switch(eng, eng.side_of(defender), events)
+        force_switch(eng, eng.side_of(defender), events, defender)
 
 
 def check_pinch_berry(eng, bp, events) -> None:
@@ -841,15 +841,15 @@ def check_pinch_berry(eng, bp, events) -> None:
 
     bp.state.held_item = None
     on_item_consumed(bp, it)
-    events.append(Event(E.ITEM_HELD, eng.side_of(bp),
-                        {"item": it, "pokemon": bp.name}))
+    events.append(eng.event(E.ITEM_HELD, bp,
+                            {"item": it, "pokemon": bp.name}))
 
     stat, amount = berry_data
     if stat == "crit":
         bp.vol.crit_bonus = min(6, bp.vol.crit_bonus + amount)
-        events.append(Event(E.STAT_CHANGE, eng.side_of(bp),
-                            {"pokemon": bp.name, "stat": "crit_rate",
-                             "change": amount, "stage": bp.vol.crit_bonus}))
+        events.append(eng.event(E.STAT_CHANGE, bp,
+                                {"pokemon": bp.name, "stat": "crit_rate",
+                                 "change": amount, "stage": bp.vol.crit_bonus}))
     elif stat == "random":
         from ..data.models import STAGE_KEYS
         # Exclude ACCURACY and EVASION for random boost selection
@@ -858,16 +858,16 @@ def check_pinch_berry(eng, bp, events) -> None:
             chosen = eng.rng.choice(boost_pool)
             applied = bp.modify_stage(chosen, amount)
             if applied:
-                events.append(Event(E.STAT_CHANGE, eng.side_of(bp),
-                                    {"pokemon": bp.name, "stat": chosen,
-                                     "change": applied,
-                                     "stage": bp.stages[chosen]}))
+                events.append(eng.event(E.STAT_CHANGE, bp,
+                                        {"pokemon": bp.name, "stat": chosen,
+                                         "change": applied,
+                                         "stage": bp.stages[chosen]}))
     else:
         applied = bp.modify_stage(stat, amount)
         if applied:
-            events.append(Event(E.STAT_CHANGE, eng.side_of(bp),
-                                {"pokemon": bp.name, "stat": stat,
-                                 "change": applied, "stage": bp.stages[stat]}))
+            events.append(eng.event(E.STAT_CHANGE, bp,
+                                    {"pokemon": bp.name, "stat": stat,
+                                     "change": applied, "stage": bp.stages[stat]}))
 
     # Micle Berry is handled separately since it's a power-up, not a stat
     if it == "micle-berry":
@@ -886,8 +886,8 @@ def check_micle_berry(eng, bp, events) -> None:
     bp.state.held_item = None
     on_item_consumed(bp, "micle-berry")
     bp.vol.micle_next = True
-    events.append(Event(E.ITEM_HELD, eng.side_of(bp),
-                        {"item": "micle-berry", "pokemon": bp.name}))
+    events.append(eng.event(E.ITEM_HELD, bp,
+                            {"item": "micle-berry", "pokemon": bp.name}))
 
 
 def check_flavor_berry(eng, bp, events) -> None:
@@ -903,11 +903,11 @@ def check_flavor_berry(eng, bp, events) -> None:
     on_item_consumed(bp, it)
     healed = bp.heal(max(1, bp.max_hp // 8))
     if healed:
-        events.append(Event(E.ITEM_HELD, eng.side_of(bp),
-                            {"item": it, "pokemon": bp.name}))
-        events.append(Event(E.HEAL, eng.side_of(bp),
-                            {"pokemon": bp.name, "amount": healed,
-                             "remaining_hp": bp.current_hp}))
+        events.append(eng.event(E.ITEM_HELD, bp,
+                                {"item": it, "pokemon": bp.name}))
+        events.append(eng.event(E.HEAL, bp,
+                                {"pokemon": bp.name, "amount": healed,
+                                 "remaining_hp": bp.current_hp}))
 
 
 def check_leppa_berry(eng, bp, events) -> None:
@@ -922,8 +922,8 @@ def check_leppa_berry(eng, bp, events) -> None:
             slot.pp = min(slot.pp_max, slot.pp + 10)
             bp.state.held_item = None
             on_item_consumed(bp, "leppa-berry")
-            events.append(Event(E.ITEM_HELD, eng.side_of(bp),
-                                {"item": "leppa-berry", "pokemon": bp.name}))
+            events.append(eng.event(E.ITEM_HELD, bp,
+                                    {"item": "leppa-berry", "pokemon": bp.name}))
             break
 
 
@@ -940,95 +940,95 @@ def on_contact(eng, attacker, defender, events) -> None:
     if a in ("rough-skin", "iron-barbs") and not attacker.fainted:
         dmg = max(1, attacker.max_hp // 8)
         attacker.take_damage(dmg)
-        events.append(Event(E.ABILITY, eng.side_of(defender),
-                            {"ability": a, "pokemon": defender.name}))
-        events.append(Event(E.DAMAGE, eng.side_of(attacker),
-                            {"pokemon": attacker.name, "amount": dmg,
-                             "remaining_hp": attacker.current_hp,
-                             "max_hp": attacker.max_hp,
-                             "crit": False, "effectiveness": 1.0}))
+        events.append(eng.event(E.ABILITY, defender,
+                                {"ability": a, "pokemon": defender.name}))
+        events.append(eng.event(E.DAMAGE, attacker,
+                                {"pokemon": attacker.name, "amount": dmg,
+                                 "remaining_hp": attacker.current_hp,
+                                 "max_hp": attacker.max_hp,
+                                 "crit": False, "effectiveness": 1.0}))
         eng.announce_faint(attacker, events)
     # Rocky Helmet: attacker takes 1/6 max HP
     if held(defender) == "rocky-helmet" and not attacker.fainted:
         dmg = max(1, attacker.max_hp // 6)
         attacker.take_damage(dmg)
-        events.append(Event(E.ITEM_HELD, eng.side_of(defender),
-                            {"item": "rocky-helmet", "pokemon": defender.name}))
-        events.append(Event(E.DAMAGE, eng.side_of(attacker),
-                            {"pokemon": attacker.name, "amount": dmg,
-                             "remaining_hp": attacker.current_hp,
-                             "max_hp": attacker.max_hp,
-                             "crit": False, "effectiveness": 1.0}))
+        events.append(eng.event(E.ITEM_HELD, defender,
+                                {"item": "rocky-helmet", "pokemon": defender.name}))
+        events.append(eng.event(E.DAMAGE, attacker,
+                                {"pokemon": attacker.name, "amount": dmg,
+                                 "remaining_hp": attacker.current_hp,
+                                 "max_hp": attacker.max_hp,
+                                 "crit": False, "effectiveness": 1.0}))
         eng.announce_faint(attacker, events)
     if a in CONTACT_STATUS and not attacker.fainted \
             and eng.rng.randint(1, 100) <= 30:
         from .moves import apply_status
         if apply_status(eng, attacker, CONTACT_STATUS[a], events):
-            events.insert(-1, Event(E.ABILITY, eng.side_of(defender),
-                                    {"ability": a, "pokemon": defender.name}))
+            events.insert(-1, eng.event(E.ABILITY, defender,
+                                        {"ability": a, "pokemon": defender.name}))
     # Effect Spore: 30% total chance of random status (11%/10%/9%)
     if a == "effect-spore" and not attacker.fainted:
         roll = eng.rng.randint(1, 100)
         if roll <= 11:
             from .moves import apply_status
             if apply_status(eng, attacker, "sleep", events):
-                events.insert(-1, Event(E.ABILITY, eng.side_of(defender),
-                                        {"ability": "effect-spore", "pokemon": defender.name}))
+                events.insert(-1, eng.event(E.ABILITY, defender,
+                                            {"ability": "effect-spore", "pokemon": defender.name}))
         elif roll <= 21:
             from .moves import apply_status
             if apply_status(eng, attacker, "paralysis", events):
-                events.insert(-1, Event(E.ABILITY, eng.side_of(defender),
-                                        {"ability": "effect-spore", "pokemon": defender.name}))
+                events.insert(-1, eng.event(E.ABILITY, defender,
+                                            {"ability": "effect-spore", "pokemon": defender.name}))
         elif roll <= 30:
             from .moves import apply_status
             if apply_status(eng, attacker, "poison", events):
-                events.insert(-1, Event(E.ABILITY, eng.side_of(defender),
-                                        {"ability": "effect-spore", "pokemon": defender.name}))
+                events.insert(-1, eng.event(E.ABILITY, defender,
+                                            {"ability": "effect-spore", "pokemon": defender.name}))
     # Mummy: attacker's ability becomes "mummy"
     if a == "mummy" and not attacker.fainted:
         if abil(attacker) != "mummy":
             attacker.vol.ability_override = "mummy"
-            events.append(Event(E.ABILITY, eng.side_of(defender),
-                                {"ability": "mummy", "pokemon": defender.name}))
-            events.append(Event(E.ABILITY, eng.side_of(attacker),
-                                {"ability": "mummy", "pokemon": attacker.name,
-                                 "overridden": True}))
+            events.append(eng.event(E.ABILITY, defender,
+                                    {"ability": "mummy", "pokemon": defender.name}))
+            events.append(eng.event(E.ABILITY, attacker,
+                                    {"ability": "mummy", "pokemon": attacker.name,
+                                     "overridden": True}))
     # Stench: 10% chance to flinch the attacker (if they haven't moved yet)
     if a == "stench" and not attacker.fainted and not attacker.vol.has_moved:
         if eng.rng.randint(1, 100) <= 10:
             if abil(attacker) != "inner-focus":
                 attacker.vol.flinched = True
-                events.append(Event(E.ABILITY, eng.side_of(defender),
-                                    {"ability": "stench", "pokemon": defender.name}))
+                events.append(eng.event(E.ABILITY, defender,
+                                        {"ability": "stench", "pokemon": defender.name}))
     # Cute Charm: 30% chance to infatuate the attacker
     if a == "cute-charm" and not attacker.fainted \
             and not attacker.vol.infatuated and abil(attacker) != "oblivious":
         if eng.rng.randint(1, 100) <= 30:
             attacker.vol.infatuated = True
-            events.append(Event(E.ABILITY, eng.side_of(defender),
-                                {"ability": "cute-charm", "pokemon": defender.name}))
-            events.append(Event(E.CONFUSED, eng.side_of(attacker),
-                                {"pokemon": attacker.name, "start": True,
-                                 "infatuated": True}))
+            events.append(eng.event(E.ABILITY, defender,
+                                    {"ability": "cute-charm", "pokemon": defender.name}))
+            events.append(eng.event(E.CONFUSED, attacker,
+                                    {"pokemon": attacker.name, "start": True,
+                                     "infatuated": True}))
     # Aftermath: if the defender fainted from this contact hit, deal 25% to attacker
     if a == "aftermath" and defender.fainted and not attacker.fainted:
         dmg = max(1, attacker.max_hp // 4)
         attacker.take_damage(dmg)
-        events.append(Event(E.ABILITY, eng.side_of(defender),
-                            {"ability": "aftermath", "pokemon": defender.name}))
-        events.append(Event(E.DAMAGE, eng.side_of(attacker),
-                            {"pokemon": attacker.name, "amount": dmg,
-                             "remaining_hp": attacker.current_hp,
-                             "max_hp": attacker.max_hp,
-                             "crit": False, "effectiveness": 1.0}))
+        events.append(eng.event(E.ABILITY, defender,
+                                {"ability": "aftermath", "pokemon": defender.name}))
+        events.append(eng.event(E.DAMAGE, attacker,
+                                {"pokemon": attacker.name, "amount": dmg,
+                                 "remaining_hp": attacker.current_hp,
+                                 "max_hp": attacker.max_hp,
+                                 "crit": False, "effectiveness": 1.0}))
         eng.announce_faint(attacker, events)
     # Poison Touch: 30% chance to poison the attacker
     if a == "poison-touch" and not attacker.fainted and not attacker.status:
         if eng.rng.randint(1, 100) <= 30:
             from .moves import apply_status
             if apply_status(eng, attacker, "poison", events):
-                events.insert(-1, Event(E.ABILITY, eng.side_of(defender),
-                                        {"ability": "poison-touch", "pokemon": defender.name}))
+                events.insert(-1, eng.event(E.ABILITY, defender,
+                                            {"ability": "poison-touch", "pokemon": defender.name}))
     # Pickpocket: steal attacker's item if defender has no item
     if a == "pickpocket" and not attacker.fainted \
             and not defender.state.held_item and attacker.state.held_item:
@@ -1036,9 +1036,9 @@ def on_contact(eng, attacker, defender, events) -> None:
             stolen = attacker.state.held_item
             attacker.state.held_item = None
             defender.state.held_item = stolen
-            events.append(Event(E.ABILITY, eng.side_of(defender),
-                                {"ability": "pickpocket", "pokemon": defender.name,
-                                 "stolen_item": stolen}))
+            events.append(eng.event(E.ABILITY, defender,
+                                    {"ability": "pickpocket", "pokemon": defender.name,
+                                     "stolen_item": stolen}))
     # Cursed Body: 30% chance to disable the move the attacker just used
     if a == "cursed-body" and not attacker.fainted and attacker.vol.last_move:
         if eng.rng.randint(1, 100) <= 30:
@@ -1046,9 +1046,9 @@ def on_contact(eng, attacker, defender, events) -> None:
             slot = attacker.state.move_slot(move_id)
             if slot is not None and slot.pp > 0:
                 attacker.vol.choice_lock = move_id  # reuse choice_lock as disable
-                events.append(Event(E.ABILITY, eng.side_of(defender),
-                                    {"ability": "cursed-body", "pokemon": defender.name,
-                                     "disabled_move": move_id}))
+                events.append(eng.event(E.ABILITY, defender,
+                                        {"ability": "cursed-body", "pokemon": defender.name,
+                                         "disabled_move": move_id}))
     # Sticky Barb: transfers from defender to attacker on contact
     if held(defender) == "sticky-barb" and not attacker.fainted \
             and not attacker.state.held_item \
@@ -1056,18 +1056,18 @@ def on_contact(eng, attacker, defender, events) -> None:
         defender.state.held_item = None
         on_item_consumed(defender, "sticky-barb")
         attacker.state.held_item = "sticky-barb"
-        events.append(Event(E.ITEM_HELD, eng.side_of(defender),
-                            {"item": "sticky-barb", "pokemon": defender.name,
-                             "transferred_to": attacker.name}))
+        events.append(eng.event(E.ITEM_HELD, defender,
+                                {"item": "sticky-barb", "pokemon": defender.name,
+                                 "transferred_to": attacker.name}))
     # Destiny Knot: spread infatuation back to the attacker
     if held(defender) == "destiny-knot" and not attacker.fainted \
             and defender.vol.infatuated and not attacker.vol.infatuated:
         attacker.vol.infatuated = True
-        events.append(Event(E.ITEM_HELD, eng.side_of(defender),
-                            {"item": "destiny-knot", "pokemon": defender.name}))
-        events.append(Event(E.CONFUSED, eng.side_of(attacker),
-                            {"pokemon": attacker.name, "start": True,
-                             "infatuated": True}))
+        events.append(eng.event(E.ITEM_HELD, defender,
+                                {"item": "destiny-knot", "pokemon": defender.name}))
+        events.append(eng.event(E.CONFUSED, attacker,
+                                {"pokemon": attacker.name, "start": True,
+                                 "infatuated": True}))
 
 
 def switch_in(eng, side: str, bp, events) -> None:
@@ -1076,38 +1076,38 @@ def switch_in(eng, side: str, bp, events) -> None:
     if a == "intimidate":
         foe = eng.active(foe_side)
         if not foe.fainted:
-            events.append(Event(E.ABILITY, side,
-                                {"ability": "intimidate", "pokemon": bp.name}))
+            events.append(eng.event(E.ABILITY, bp,
+                                    {"ability": "intimidate", "pokemon": bp.name}, side=side))
             applied = foe.modify_stage("attack", -1)
             if applied:
-                events.append(Event(E.STAT_CHANGE, eng.side_of(foe),
-                                    {"pokemon": foe.name, "stat": "attack",
-                                     "change": applied,
-                                     "stage": foe.stages["attack"]}))
+                events.append(eng.event(E.STAT_CHANGE, foe,
+                                        {"pokemon": foe.name, "stat": "attack",
+                                         "change": applied,
+                                         "stage": foe.stages["attack"]}))
             else:
-                events.append(Event(E.STAT_CHANGE_FAILED, eng.side_of(foe),
-                                    {"pokemon": foe.name, "stat": "attack",
-                                     "direction": "lower"}))
+                events.append(eng.event(E.STAT_CHANGE_FAILED, foe,
+                                        {"pokemon": foe.name, "stat": "attack",
+                                         "direction": "lower"}))
     w = WEATHER_SETTERS.get(a)
     if w and eng.weather != w:
-        events.append(Event(E.ABILITY, side, {"ability": a, "pokemon": bp.name}))
+        events.append(eng.event(E.ABILITY, bp, {"ability": a, "pokemon": bp.name}, side=side))
         eng.set_weather(w, -1, events)
     # Download: raises Atk if foe Def < SpDef, else SpAtk
     if a == "download":
         foe = eng.active(foe_side)
         if not foe.fainted:
-            events.append(Event(E.ABILITY, side,
-                                {"ability": "download", "pokemon": bp.name}))
+            events.append(eng.event(E.ABILITY, bp,
+                                    {"ability": "download", "pokemon": bp.name}, side=side))
             if foe.stats["defense"] < foe.stats["special_defense"]:
                 stat = "attack"
             else:
                 stat = "special_attack"
             applied = bp.modify_stage(stat, 1)
             if applied:
-                events.append(Event(E.STAT_CHANGE, side,
-                                    {"pokemon": bp.name, "stat": stat,
-                                     "change": applied,
-                                     "stage": bp.stages[stat]}))
+                events.append(eng.event(E.STAT_CHANGE, bp,
+                                        {"pokemon": bp.name, "stat": stat,
+                                         "change": applied,
+                                         "stage": bp.stages[stat]}, side=side))
     # Trace: copy foe's ability
     if a == "trace":
         foe = eng.active(foe_side)
@@ -1115,17 +1115,17 @@ def switch_in(eng, side: str, bp, events) -> None:
             foe_abil = abil(foe)
             if foe_abil and foe_abil != "trace":
                 bp.vol.ability_override = foe_abil
-                events.append(Event(E.ABILITY, side,
-                                    {"ability": "trace", "pokemon": bp.name,
-                                     "traced": foe_abil}))
+                events.append(eng.event(E.ABILITY, bp,
+                                        {"ability": "trace", "pokemon": bp.name,
+                                         "traced": foe_abil}, side=side))
     # Frisk: reveal foe's held item
     if a == "frisk":
         foe = eng.active(foe_side)
         if not foe.fainted and foe.state.held_item:
-            events.append(Event(E.ABILITY, side,
-                                {"ability": "frisk", "pokemon": bp.name,
-                                 "revealed_item": foe.state.held_item,
-                                 "revealed_for": foe.name}))
+            events.append(eng.event(E.ABILITY, bp,
+                                    {"ability": "frisk", "pokemon": bp.name,
+                                     "revealed_item": foe.state.held_item,
+                                     "revealed_for": foe.name}, side=side))
     # Forewarn: reveal foe's highest-power move
     if a == "forewarn":
         foe = eng.active(foe_side)
@@ -1142,10 +1142,10 @@ def switch_in(eng, side: str, bp, events) -> None:
                 except Exception:
                     pass
             if best_move:
-                events.append(Event(E.ABILITY, side,
-                                    {"ability": "forewarn", "pokemon": bp.name,
-                                     "warned_move": best_move,
-                                     "warned_from": foe.name}))
+                events.append(eng.event(E.ABILITY, bp,
+                                        {"ability": "forewarn", "pokemon": bp.name,
+                                         "warned_move": best_move,
+                                         "warned_from": foe.name}, side=side))
     # Anticipation: warn if foe has SE or OHKO moves
     if a == "anticipation":
         foe = eng.active(foe_side)
@@ -1164,20 +1164,20 @@ def switch_in(eng, side: str, bp, events) -> None:
                 except Exception:
                     pass
             if found_threat:
-                events.append(Event(E.ABILITY, side,
-                                    {"ability": "anticipation", "pokemon": bp.name}))
+                events.append(eng.event(E.ABILITY, bp,
+                                        {"ability": "anticipation", "pokemon": bp.name}, side=side))
     # Unnerve: announce that foe cannot eat berries
     if a == "unnerve":
         foe = eng.active(foe_side)
         if not foe.fainted:
-            events.append(Event(E.ABILITY, side,
-                                {"ability": "unnerve", "pokemon": bp.name}))
+            events.append(eng.event(E.ABILITY, bp,
+                                    {"ability": "unnerve", "pokemon": bp.name}, side=side))
     # Air Balloon: activate ground immunity on switch-in
     if held(bp) == "air-balloon":
         bp.vol.air_balloon_active = True
-        events.append(Event(E.ITEM_HELD, side,
-                            {"item": "air-balloon", "pokemon": bp.name,
-                             "floated": True}))
+        events.append(eng.event(E.ITEM_HELD, bp,
+                                {"item": "air-balloon", "pokemon": bp.name,
+                                 "floated": True}, side=side))
 
 
 def check_white_herb(eng, bp, events) -> None:
@@ -1189,8 +1189,8 @@ def check_white_herb(eng, bp, events) -> None:
         return
     bp.state.held_item = None
     on_item_consumed(bp, "white-herb")
-    events.append(Event(E.ITEM_HELD, eng.side_of(bp),
-                        {"item": "white-herb", "pokemon": bp.name}))
+    events.append(eng.event(E.ITEM_HELD, bp,
+                            {"item": "white-herb", "pokemon": bp.name}))
     for s in STAGE_KEYS:
         if bp.stages.get(s, 0) < 0:
             bp.stages[s] = 0
@@ -1209,8 +1209,8 @@ def check_mental_herb(eng, bp, events) -> None:
         return
     bp.state.held_item = None
     on_item_consumed(bp, "mental-herb")
-    events.append(Event(E.ITEM_HELD, eng.side_of(bp),
-                        {"item": "mental-herb", "pokemon": bp.name}))
+    events.append(eng.event(E.ITEM_HELD, bp,
+                            {"item": "mental-herb", "pokemon": bp.name}))
     v.infatuated = False
     v.encore_move = None
     v.encore_turns = 0
@@ -1221,21 +1221,21 @@ def check_mental_herb(eng, bp, events) -> None:
     v.heal_block_turns = 0
 
 
-def on_switch_out(bp, events, side) -> None:
+def on_switch_out(bp, events, side, slot=None) -> None:
     if abil(bp) == "natural-cure" and bp.status:
         cured = bp.status
         bp.status = None
         events.append(Event(E.STATUS_CURED, side,
                             {"pokemon": bp.name, "status": cured,
-                             "ability": "natural-cure"}))
+                             "ability": "natural-cure"}, slot))
     if abil(bp) == "regenerator" and not bp.fainted:
         healed = bp.heal(max(1, bp.max_hp // 3))
         if healed:
             events.append(Event(E.ABILITY, side,
-                                {"ability": "regenerator", "pokemon": bp.name}))
+                                {"ability": "regenerator", "pokemon": bp.name}, slot))
             events.append(Event(E.HEAL, side,
                                 {"pokemon": bp.name, "amount": healed,
-                                 "remaining_hp": bp.current_hp}))
+                                 "remaining_hp": bp.current_hp}, slot))
 
 
 def _unnerved(eng, bp) -> bool:
@@ -1261,11 +1261,11 @@ def check_hp_berry(eng, bp, events) -> None:
         on_item_consumed(bp, it)
         amount = 10 if it == "oran-berry" else max(1, bp.max_hp // 4)
         healed = bp.heal(amount)
-        events.append(Event(E.ITEM_HELD, eng.side_of(bp),
-                            {"item": it, "pokemon": bp.name}))
-        events.append(Event(E.HEAL, eng.side_of(bp),
-                            {"pokemon": bp.name, "amount": healed,
-                             "remaining_hp": bp.current_hp}))
+        events.append(eng.event(E.ITEM_HELD, bp,
+                                {"item": it, "pokemon": bp.name}))
+        events.append(eng.event(E.HEAL, bp,
+                                {"pokemon": bp.name, "amount": healed,
+                                 "remaining_hp": bp.current_hp}))
 
 
 def check_lum(eng, bp, events) -> None:
@@ -1278,10 +1278,10 @@ def check_lum(eng, bp, events) -> None:
         bp.vol.toxic_counter = 0
         bp.state.held_item = None
         on_item_consumed(bp, "lum-berry")
-        events.append(Event(E.ITEM_HELD, eng.side_of(bp),
-                            {"item": "lum-berry", "pokemon": bp.name}))
-        events.append(Event(E.STATUS_CURED, eng.side_of(bp),
-                            {"pokemon": bp.name, "status": cured}))
+        events.append(eng.event(E.ITEM_HELD, bp,
+                                {"item": "lum-berry", "pokemon": bp.name}))
+        events.append(eng.event(E.STATUS_CURED, bp,
+                                {"pokemon": bp.name, "status": cured}))
 
 
 # Status berries: cure specific status on infliction
@@ -1308,20 +1308,20 @@ def check_status_berry(eng, bp, events) -> None:
             bp.vol.toxic_counter = 0
         bp.state.held_item = None
         on_item_consumed(bp, it)
-        events.append(Event(E.ITEM_HELD, eng.side_of(bp),
-                            {"item": it, "pokemon": bp.name}))
-        events.append(Event(E.STATUS_CURED, eng.side_of(bp),
-                            {"pokemon": bp.name, "status": cures}))
+        events.append(eng.event(E.ITEM_HELD, bp,
+                                {"item": it, "pokemon": bp.name}))
+        events.append(eng.event(E.STATUS_CURED, bp,
+                                {"pokemon": bp.name, "status": cures}))
         return
     # Persim Berry: cure confusion
     if it == "persim-berry" and bp.vol.confusion_turns > 0:
         bp.vol.confusion_turns = 0
         bp.state.held_item = None
         on_item_consumed(bp, "persim-berry")
-        events.append(Event(E.ITEM_HELD, eng.side_of(bp),
-                            {"item": "persim-berry", "pokemon": bp.name}))
-        events.append(Event(E.STATUS_CURED, eng.side_of(bp),
-                            {"pokemon": bp.name, "status": "confusion"}))
+        events.append(eng.event(E.ITEM_HELD, bp,
+                                {"item": "persim-berry", "pokemon": bp.name}))
+        events.append(eng.event(E.STATUS_CURED, bp,
+                                {"pokemon": bp.name, "status": "confusion"}))
 
 
 def end_of_turn(eng, side: str, bp, events) -> None:
@@ -1330,36 +1330,36 @@ def end_of_turn(eng, side: str, bp, events) -> None:
     it = held(bp)
     if it == "leftovers" and bp.current_hp < bp.max_hp:
         healed = bp.heal(max(1, bp.max_hp // 16))
-        events.append(Event(E.ITEM_HELD, side, {"item": "leftovers",
-                                                "pokemon": bp.name}))
-        events.append(Event(E.HEAL, side, {"pokemon": bp.name, "amount": healed,
-                                           "remaining_hp": bp.current_hp}))
+        events.append(eng.event(E.ITEM_HELD, bp, {"item": "leftovers",
+                                                    "pokemon": bp.name}, side=side))
+        events.append(eng.event(E.HEAL, bp, {"pokemon": bp.name, "amount": healed,
+                                               "remaining_hp": bp.current_hp}, side=side))
     # Black Sludge: heal Poison types, damage others
     elif it == "black-sludge" and not magic_guard(bp):
         if "poison" in bp.types:
             healed = bp.heal(max(1, bp.max_hp // 16))
-            events.append(Event(E.ITEM_HELD, side, {"item": "black-sludge",
-                                                    "pokemon": bp.name}))
-            events.append(Event(E.HEAL, side, {"pokemon": bp.name, "amount": healed,
-                                               "remaining_hp": bp.current_hp}))
+            events.append(eng.event(E.ITEM_HELD, bp, {"item": "black-sludge",
+                                                        "pokemon": bp.name}, side=side))
+            events.append(eng.event(E.HEAL, bp, {"pokemon": bp.name, "amount": healed,
+                                                   "remaining_hp": bp.current_hp}, side=side))
         else:
             dmg = max(1, bp.max_hp // 8)
             bp.take_damage(dmg)
-            events.append(Event(E.ITEM_HELD, side, {"item": "black-sludge",
-                                                    "pokemon": bp.name}))
-            events.append(Event(E.STATUS_DAMAGE, side,
-                                {"pokemon": bp.name, "status": "black-sludge",
-                                 "amount": dmg, "remaining_hp": bp.current_hp}))
+            events.append(eng.event(E.ITEM_HELD, bp, {"item": "black-sludge",
+                                                        "pokemon": bp.name}, side=side))
+            events.append(eng.event(E.STATUS_DAMAGE, bp,
+                                    {"pokemon": bp.name, "status": "black-sludge",
+                                     "amount": dmg, "remaining_hp": bp.current_hp}, side=side))
             eng.announce_faint(bp, events)
     # Sticky Barb: holder takes 1/8 damage per turn
     if it == "sticky-barb" and not magic_guard(bp):
         dmg = max(1, bp.max_hp // 8)
         bp.take_damage(dmg)
-        events.append(Event(E.ITEM_HELD, side, {"item": "sticky-barb",
-                                                "pokemon": bp.name}))
-        events.append(Event(E.STATUS_DAMAGE, side,
-                            {"pokemon": bp.name, "status": "sticky-barb",
-                             "amount": dmg, "remaining_hp": bp.current_hp}))
+        events.append(eng.event(E.ITEM_HELD, bp, {"item": "sticky-barb",
+                                                    "pokemon": bp.name}, side=side))
+        events.append(eng.event(E.STATUS_DAMAGE, bp,
+                                {"pokemon": bp.name, "status": "sticky-barb",
+                                 "amount": dmg, "remaining_hp": bp.current_hp}, side=side))
         eng.announce_faint(bp, events)
     check_hp_berry(eng, bp, events)
     check_flavor_berry(eng, bp, events)
@@ -1368,56 +1368,56 @@ def end_of_turn(eng, side: str, bp, events) -> None:
     if a == "speed-boost":
         applied = bp.modify_stage("speed", 1)
         if applied:
-            events.append(Event(E.ABILITY, side, {"ability": "speed-boost",
-                                                  "pokemon": bp.name}))
-            events.append(Event(E.STAT_CHANGE, side,
-                                {"pokemon": bp.name, "stat": "speed",
-                                 "change": applied,
-                                 "stage": bp.stages["speed"]}))
+            events.append(eng.event(E.ABILITY, bp, {"ability": "speed-boost",
+                                                      "pokemon": bp.name}, side=side))
+            events.append(eng.event(E.STAT_CHANGE, bp,
+                                    {"pokemon": bp.name, "stat": "speed",
+                                     "change": applied,
+                                     "stage": bp.stages["speed"]}, side=side))
     # Ice Body: heal 1/16 in hail
     if a == "ice-body" and eng.weather == "hail":
         healed = bp.heal(max(1, bp.max_hp // 16))
         if healed:
-            events.append(Event(E.ABILITY, side, {"ability": "ice-body",
-                                                  "pokemon": bp.name}))
-            events.append(Event(E.HEAL, side, {"pokemon": bp.name, "amount": healed,
-                                               "remaining_hp": bp.current_hp}))
+            events.append(eng.event(E.ABILITY, bp, {"ability": "ice-body",
+                                                      "pokemon": bp.name}, side=side))
+            events.append(eng.event(E.HEAL, bp, {"pokemon": bp.name, "amount": healed,
+                                                   "remaining_hp": bp.current_hp}, side=side))
     # Rain Dish: heal 1/16 in rain
     if a == "rain-dish" and eng.weather == "rain":
         healed = bp.heal(max(1, bp.max_hp // 16))
         if healed:
-            events.append(Event(E.ABILITY, side, {"ability": "rain-dish",
-                                                  "pokemon": bp.name}))
-            events.append(Event(E.HEAL, side, {"pokemon": bp.name, "amount": healed,
-                                               "remaining_hp": bp.current_hp}))
+            events.append(eng.event(E.ABILITY, bp, {"ability": "rain-dish",
+                                                      "pokemon": bp.name}, side=side))
+            events.append(eng.event(E.HEAL, bp, {"pokemon": bp.name, "amount": healed,
+                                                   "remaining_hp": bp.current_hp}, side=side))
     # Solar Power: take 1/8 chip in sun
     if a == "solar-power" and eng.weather == "sun" and not magic_guard(bp):
         dmg = max(1, bp.max_hp // 8)
         bp.take_damage(dmg)
-        events.append(Event(E.ABILITY, side, {"ability": "solar-power",
-                                              "pokemon": bp.name}))
-        events.append(Event(E.WEATHER_DAMAGE, side,
-                            {"weather": "sun", "pokemon": bp.name,
-                             "amount": dmg, "remaining_hp": bp.current_hp}))
+        events.append(eng.event(E.ABILITY, bp, {"ability": "solar-power",
+                                                  "pokemon": bp.name}, side=side))
+        events.append(eng.event(E.WEATHER_DAMAGE, bp,
+                                {"weather": "sun", "pokemon": bp.name,
+                                 "amount": dmg, "remaining_hp": bp.current_hp}, side=side))
         eng.announce_faint(bp, events)
     # Dry Skin: heal 1/8 in rain, take 1/8 chip in sun
     if a == "dry-skin":
         if eng.weather == "rain":
             healed = bp.heal(max(1, bp.max_hp // 8))
             if healed:
-                events.append(Event(E.ABILITY, side, {"ability": "dry-skin",
-                                                      "pokemon": bp.name}))
-                events.append(Event(E.HEAL, side, {"pokemon": bp.name,
-                                                   "amount": healed,
-                                                   "remaining_hp": bp.current_hp}))
+                events.append(eng.event(E.ABILITY, bp, {"ability": "dry-skin",
+                                                          "pokemon": bp.name}, side=side))
+                events.append(eng.event(E.HEAL, bp, {"pokemon": bp.name,
+                                                       "amount": healed,
+                                                       "remaining_hp": bp.current_hp}, side=side))
         elif eng.weather == "sun" and not magic_guard(bp):
             dmg = max(1, bp.max_hp // 8)
             bp.take_damage(dmg)
-            events.append(Event(E.ABILITY, side, {"ability": "dry-skin",
-                                                  "pokemon": bp.name}))
-            events.append(Event(E.WEATHER_DAMAGE, side,
-                                {"weather": "sun", "pokemon": bp.name,
-                                 "amount": dmg, "remaining_hp": bp.current_hp}))
+            events.append(eng.event(E.ABILITY, bp, {"ability": "dry-skin",
+                                                      "pokemon": bp.name}, side=side))
+            events.append(eng.event(E.WEATHER_DAMAGE, bp,
+                                    {"weather": "sun", "pokemon": bp.name,
+                                     "amount": dmg, "remaining_hp": bp.current_hp}, side=side))
             eng.announce_faint(bp, events)
     # Shed Skin: 33% chance to cure status each turn
     if a == "shed-skin" and bp.status and not bp.fainted:
@@ -1425,36 +1425,36 @@ def end_of_turn(eng, side: str, bp, events) -> None:
             cured = bp.status
             bp.status = None
             bp.vol.toxic_counter = 0
-            events.append(Event(E.ABILITY, side, {"ability": "shed-skin",
-                                                  "pokemon": bp.name}))
-            events.append(Event(E.STATUS_CURED, side,
-                                {"pokemon": bp.name, "status": cured,
-                                 "ability": "shed-skin"}))
+            events.append(eng.event(E.ABILITY, bp, {"ability": "shed-skin",
+                                                      "pokemon": bp.name}, side=side))
+            events.append(eng.event(E.STATUS_CURED, bp,
+                                    {"pokemon": bp.name, "status": cured,
+                                     "ability": "shed-skin"}, side=side))
     # Hydration: cure status in rain each turn
     if a == "hydration" and bp.status and eng.weather == "rain" and not bp.fainted:
         cured = bp.status
         bp.status = None
         bp.vol.toxic_counter = 0
-        events.append(Event(E.ABILITY, side, {"ability": "hydration",
-                                              "pokemon": bp.name}))
-        events.append(Event(E.STATUS_CURED, side,
-                            {"pokemon": bp.name, "status": cured,
-                             "ability": "hydration"}))
+        events.append(eng.event(E.ABILITY, bp, {"ability": "hydration",
+                                                  "pokemon": bp.name}, side=side))
+        events.append(eng.event(E.STATUS_CURED, bp,
+                                {"pokemon": bp.name, "status": cured,
+                                 "ability": "hydration"}, side=side))
     # Moody: +2 one random stat, -1 another random stat each turn
     if a == "moody" and not bp.fainted:
         from ..data.models import STAGE_KEYS
         raise_stat = eng.rng.choice(STAGE_KEYS)
         lower_pool = [s for s in STAGE_KEYS if s != raise_stat]
         lower_stat = eng.rng.choice(lower_pool)
-        events.append(Event(E.ABILITY, side, {"ability": "moody",
-                                              "pokemon": bp.name}))
+        events.append(eng.event(E.ABILITY, bp, {"ability": "moody",
+                                                  "pokemon": bp.name}, side=side))
         for stat, change in ((raise_stat, 2), (lower_stat, -1)):
             applied = bp.modify_stage(stat, change)
             if applied:
-                events.append(Event(E.STAT_CHANGE, side,
-                                    {"pokemon": bp.name, "stat": stat,
-                                     "change": applied,
-                                     "stage": bp.stages[stat]}))
+                events.append(eng.event(E.STAT_CHANGE, bp,
+                                        {"pokemon": bp.name, "stat": stat,
+                                         "change": applied,
+                                         "stage": bp.stages[stat]}, side=side))
     # Flame Orb: apply burn at end of turn if no status
     if held(bp) == "flame-orb" and not bp.status and not bp.fainted:
         from .moves import apply_status
@@ -1475,9 +1475,9 @@ def end_of_turn(eng, side: str, bp, events) -> None:
     # Perish Song countdown
     if bp.vol.perish_count > 0 and not bp.fainted:
         bp.vol.perish_count -= 1
-        events.append(Event(E.ABILITY, side, {"ability": "perish-song",
-                                              "pokemon": bp.name,
-                                              "count": bp.vol.perish_count}))
+        events.append(eng.event(E.ABILITY, bp, {"ability": "perish-song",
+                                                  "pokemon": bp.name,
+                                                  "count": bp.vol.perish_count}, side=side))
         if bp.vol.perish_count == 0:
             bp.take_damage(bp.current_hp)
             eng.announce_faint(bp, events)
@@ -1486,9 +1486,9 @@ def end_of_turn(eng, side: str, bp, events) -> None:
         if not magic_guard(bp):
             dmg = max(1, bp.max_hp // 4)
             bp.take_damage(dmg)
-            events.append(Event(E.STATUS_DAMAGE, side,
-                                {"pokemon": bp.name, "status": "nightmare",
-                                 "amount": dmg, "remaining_hp": bp.current_hp}))
+            events.append(eng.event(E.STATUS_DAMAGE, bp,
+                                    {"pokemon": bp.name, "status": "nightmare",
+                                     "amount": dmg, "remaining_hp": bp.current_hp}, side=side))
             eng.announce_faint(bp, events)
 
 
@@ -1496,8 +1496,8 @@ def on_absorb_raise(eng, side: str, defender, move, events) -> None:
     """Handle absorb-and-raise abilities (motor-drive, lightning-rod, sap-sipper,
     storm-drain). Called from execute_move when immunity_or_absorb returns 'absorb-raise'."""
     a = abil(defender)
-    events.append(Event(E.ABILITY, side,
-                        {"ability": a, "pokemon": defender.name}))
+    events.append(eng.event(E.ABILITY, defender,
+                            {"ability": a, "pokemon": defender.name}, side=side))
     stat_to_raise = None
     if a in ABSORB_RAISE:
         _, stat_to_raise, amt = ABSORB_RAISE[a]
@@ -1506,18 +1506,18 @@ def on_absorb_raise(eng, side: str, defender, move, events) -> None:
     if stat_to_raise:
         applied = defender.modify_stage(stat_to_raise, amt)
         if applied:
-            events.append(Event(E.STAT_CHANGE, side,
-                                {"pokemon": defender.name, "stat": stat_to_raise,
-                                 "change": applied,
-                                 "stage": defender.stages[stat_to_raise]}))
+            events.append(eng.event(E.STAT_CHANGE, defender,
+                                    {"pokemon": defender.name, "stat": stat_to_raise,
+                                     "change": applied,
+                                     "stage": defender.stages[stat_to_raise]}, side=side))
 
 
 def on_flash_fire(eng, side: str, defender, move, events) -> None:
     """Handle Flash Fire: immune to fire, activates boost."""
     defender.vol.flash_fire_active = True
-    events.append(Event(E.ABILITY, side,
-                        {"ability": "flash-fire", "pokemon": defender.name}))
-    events.append(Event(E.MOVE_IMMUNE, side, {"pokemon": defender.name}))
+    events.append(eng.event(E.ABILITY, defender,
+                            {"ability": "flash-fire", "pokemon": defender.name}, side=side))
+    events.append(eng.event(E.MOVE_IMMUNE, defender, {"pokemon": defender.name}, side=side))
 
 
 def on_dry_skin_fire(eng, defender, total_dmg: int, events) -> None:
@@ -1526,13 +1526,13 @@ def on_dry_skin_fire(eng, defender, total_dmg: int, events) -> None:
         side = eng.side_of(defender)
         extra = max(1, defender.max_hp // 4)
         defender.take_damage(extra)
-        events.append(Event(E.ABILITY, side,
-                            {"ability": "dry-skin", "pokemon": defender.name}))
-        events.append(Event(E.DAMAGE, side,
-                            {"pokemon": defender.name, "amount": extra,
-                             "remaining_hp": defender.current_hp,
-                             "max_hp": defender.max_hp,
-                             "crit": False, "effectiveness": 1.0}))
+        events.append(eng.event(E.ABILITY, defender,
+                                {"ability": "dry-skin", "pokemon": defender.name}, side=side))
+        events.append(eng.event(E.DAMAGE, defender,
+                                {"pokemon": defender.name, "amount": extra,
+                                 "remaining_hp": defender.current_hp,
+                                 "max_hp": defender.max_hp,
+                                 "crit": False, "effectiveness": 1.0}, side=side))
         eng.announce_faint(defender, events)
 
 
@@ -1551,9 +1551,9 @@ def on_defiant_competitive(eng, holder, stat: str, change: int,
     applied = holder.modify_stage(raise_stat, 2)
     if applied:
         side = eng.side_of(holder)
-        events.append(Event(E.ABILITY, side,
-                            {"ability": a, "pokemon": holder.name}))
-        events.append(Event(E.STAT_CHANGE, side,
-                            {"pokemon": holder.name, "stat": raise_stat,
-                             "change": applied,
-                             "stage": holder.stages[raise_stat]}))
+        events.append(eng.event(E.ABILITY, holder,
+                                {"ability": a, "pokemon": holder.name}, side=side))
+        events.append(eng.event(E.STAT_CHANGE, holder,
+                                {"pokemon": holder.name, "stat": raise_stat,
+                                 "change": applied,
+                                 "stage": holder.stages[raise_stat]}, side=side))

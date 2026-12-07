@@ -116,8 +116,8 @@ def apply_status(eng, target: BattlePokemon, status: str, events, *,
             if passives.abil(target) == "early-bird":
                 rolled = max(1, rolled // 2)
         target.vol.sleep_turns = rolled
-    events.append(Event(E.STATUS_APPLIED, eng.side_of(target),
-                        {"status": status, "pokemon": target.name}))
+    events.append(eng.event(E.STATUS_APPLIED, target,
+                            {"status": status, "pokemon": target.name}))
     passives.check_lum(eng, target, events)
     passives.check_status_berry(eng, target, events)
     # Synchronize: mirror status back to attacker
@@ -127,10 +127,10 @@ def apply_status(eng, target: BattlePokemon, status: str, events, *,
         mirror = "poison" if status == "toxic" else status
         if not from_attacker.status:
             from_attacker.status = mirror
-            events.append(Event(E.ABILITY, eng.side_of(target),
-                                {"ability": "synchronize", "pokemon": target.name}))
-            events.append(Event(E.STATUS_APPLIED, eng.side_of(from_attacker),
-                                {"status": mirror, "pokemon": from_attacker.name}))
+            events.append(eng.event(E.ABILITY, target,
+                                    {"ability": "synchronize", "pokemon": target.name}))
+            events.append(eng.event(E.STATUS_APPLIED, from_attacker,
+                                    {"status": mirror, "pokemon": from_attacker.name}))
     return True
 
 
@@ -142,15 +142,15 @@ def apply_ailment(eng, user: BattlePokemon, target: BattlePokemon,
     if target is not user and ailment in NONVOLATILE_AILMENTS | {"confusion"} \
             and eng.sides[eng.side_of(target)].safeguard > 0:
         if move.category == STATUS:
-            events.append(Event(E.MOVE_FAILED, eng.side_of(user),
-                                {"move": move.name, "safeguard": True}))
+            events.append(eng.event(E.MOVE_FAILED, user,
+                                    {"move": move.name, "safeguard": True}))
         return
     if ailment == "confusion":
         if target.vol.confusion_turns <= 0 and not target.fainted \
                 and not passives.confusion_blocked(target):
             target.vol.confusion_turns = eng.rng.randint(2, 5)
-            events.append(Event(E.CONFUSED, eng.side_of(target),
-                                {"pokemon": target.name, "start": True}))
+            events.append(eng.event(E.CONFUSED, target,
+                                    {"pokemon": target.name, "start": True}))
             passives.check_lum(eng, target, events)
         return
     if ailment in NONVOLATILE_AILMENTS:
@@ -158,15 +158,15 @@ def apply_ailment(eng, user: BattlePokemon, target: BattlePokemon,
         attacker_ref = user if target is not user else None
         ok = apply_status(eng, target, status, events, from_attacker=attacker_ref)
         if not ok and move.category == STATUS:
-            events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+            events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
         return
     if ailment == "leech-seed":
         if "grass" in target.types or target.vol.leech_seeded:
-            events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+            events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
         else:
             target.vol.leech_seeded = True
-            events.append(Event(E.LEECH_SEED, eng.side_of(target),
-                                {"pokemon": target.name}))
+            events.append(eng.event(E.LEECH_SEED, target,
+                                    {"pokemon": target.name}))
         return
     if ailment == "infatuation":
         # Oblivious is immune to infatuation
@@ -176,9 +176,9 @@ def apply_ailment(eng, user: BattlePokemon, target: BattlePokemon,
         # takes (documented in ARCHITECTURE.md).
         if not target.vol.infatuated and not target.fainted:
             target.vol.infatuated = True
-            events.append(Event(E.CONFUSED, eng.side_of(target),
-                                {"pokemon": target.name, "start": True,
-                                 "infatuated": True}))
+            events.append(eng.event(E.CONFUSED, target,
+                                    {"pokemon": target.name, "start": True,
+                                     "infatuated": True}))
         return
     if ailment == "trap":
         if target.vol.trap_turns <= 0 and not target.fainted:
@@ -188,12 +188,12 @@ def apply_ailment(eng, user: BattlePokemon, target: BattlePokemon,
                 target.vol.trap_turns = eng.rng.randint(4, 5)
             target.vol.trap_name = move.name
             target.vol.binding_band = (passives.held(user) == "binding-band")
-            events.append(Event(E.TRAPPED, eng.side_of(target),
-                                {"pokemon": target.name, "move": move.name}))
+            events.append(eng.event(E.TRAPPED, target,
+                                    {"pokemon": target.name, "move": move.name}))
         return
     # disable / encore / infatuation / etc. -- later phases
-    events.append(Event(E.EFFECT_SKIPPED, eng.side_of(user),
-                        {"move": move.id, "effect": ailment}))
+    events.append(eng.event(E.EFFECT_SKIPPED, user,
+                            {"move": move.id, "effect": ailment}))
 
 
 def apply_stat_changes(eng, user, target, move: MoveData, events, *,
@@ -228,8 +228,8 @@ def apply_stat_changes(eng, user, target, move: MoveData, events, *,
         if recipient.fainted:
             continue
         if misted and sc.change < 0:
-            events.append(Event(E.MOVE_FAILED, eng.side_of(user),
-                                {"move": move.name, "mist": True}))
+            events.append(eng.event(E.MOVE_FAILED, user,
+                                    {"move": move.name, "mist": True}))
             continue
         # Ability-based stat lower immunity
         if foe_lowering and sc.change < 0:
@@ -244,14 +244,14 @@ def apply_stat_changes(eng, user, target, move: MoveData, events, *,
         applied = recipient.modify_stage(sc.stat, sc.change)
         side = eng.side_of(recipient)
         if applied == 0:
-            events.append(Event(E.STAT_CHANGE_FAILED, side,
-                                {"pokemon": recipient.name, "stat": sc.stat,
-                                 "direction": "raise" if sc.change > 0 else "lower"}))
+            events.append(eng.event(E.STAT_CHANGE_FAILED, recipient,
+                                    {"pokemon": recipient.name, "stat": sc.stat,
+                                     "direction": "raise" if sc.change > 0 else "lower"}, side=side))
         else:
-            events.append(Event(E.STAT_CHANGE, side,
-                                {"pokemon": recipient.name, "stat": sc.stat,
-                                 "change": applied,
-                                 "stage": recipient.stages[sc.stat]}))
+            events.append(eng.event(E.STAT_CHANGE, recipient,
+                                    {"pokemon": recipient.name, "stat": sc.stat,
+                                     "change": applied,
+                                     "stage": recipient.stages[sc.stat]}, side=side))
         # Defiant / Competitive: triggered when foe lowers our stat
         if lowering_target and sc.change < 0 and not recipient.fainted:
             passives.on_defiant_competitive(eng, recipient, sc.stat, sc.change,
@@ -270,9 +270,9 @@ def deal_damage(eng, target: BattlePokemon, amount: int, events,
                 detail: dict | None = None) -> int:
     if amount >= target.current_hp and target.vol.endured:
         amount = target.current_hp - 1
-        events.append(Event(E.PROTECTED, eng.side_of(target),
-                            {"pokemon": target.name, "setup": False,
-                             "endure": True}))
+        events.append(eng.event(E.PROTECTED, target,
+                                {"pokemon": target.name, "setup": False,
+                                 "endure": True}))
     if amount >= target.current_hp:
         survive = passives.survives_lethal(target)
         if survive:
@@ -280,20 +280,20 @@ def deal_damage(eng, target: BattlePokemon, amount: int, events,
             amount = target.current_hp - 1
             if kind == "item":
                 target.state.held_item = None
-                events.append(Event(E.ITEM_HELD, eng.side_of(target),
-                                    {"item": name, "pokemon": target.name,
-                                     "endure": True}))
+                events.append(eng.event(E.ITEM_HELD, target,
+                                        {"item": name, "pokemon": target.name,
+                                         "endure": True}))
             else:
-                events.append(Event(E.ABILITY, eng.side_of(target),
-                                    {"ability": name, "pokemon": target.name,
-                                     "endure": True}))
+                events.append(eng.event(E.ABILITY, target,
+                                        {"ability": name, "pokemon": target.name,
+                                         "endure": True}))
     dealt = target.take_damage(amount)
     ev = {"pokemon": target.name, "amount": dealt,
           "remaining_hp": target.current_hp, "max_hp": target.max_hp}
     if detail:
         ev.update({"crit": detail.get("crit", False),
                    "effectiveness": detail.get("effectiveness", 1.0)})
-    events.append(Event(E.DAMAGE, eng.side_of(target), ev))
+    events.append(eng.event(E.DAMAGE, target, ev))
     eng.announce_faint(target, events)
     if not target.fainted:
         passives.check_hp_berry(eng, target, events)
@@ -316,10 +316,10 @@ def roll_hits(eng, eff: MoveEffect, user=None) -> int:
     return eng.rng.randint(eff.min_hits, eff.max_hits)
 
 
-def force_switch(eng, target_side: str, events) -> bool:
+def force_switch(eng, target_side: str, events, target=None) -> bool:
     """Roar/Whirlwind/Dragon Tail. Wild battles end; trainer battles drag
-    a random able benched Pokemon in."""
-    target = eng.active(target_side)
+    a random able benched Pokemon in, in the slot `target` stood in."""
+    target = target or eng.active(target_side)
     if passives.abil(target) == "suction-cups":
         return False
     if eng.wild:
@@ -329,14 +329,12 @@ def force_switch(eng, target_side: str, events) -> bool:
     bench = eng.bench(target_side)
     if not bench:
         return False
-    old = eng.active(target_side)
-    slot = next((i for i, idx in enumerate(eng.active_slots[target_side])
-                 if eng.parties[target_side][idx] is old), 0)
-    old.on_switch_out()
-    eng._set_active(target_side, eng.rng.choice(bench), slot)
-    events.append(Event(E.DRAGGED, target_side,
-                        {"pokemon": eng.parties[target_side][
-                            eng.active_slots[target_side][slot]].name}))
+    slot = eng.slot_of(target, target_side) or 0
+    target.on_switch_out()
+    new_index = eng.rng.choice(bench)
+    eng._set_active(target_side, new_index, slot)
+    incoming = eng.parties[target_side][new_index]
+    events.append(Event(E.DRAGGED, target_side, {"pokemon": incoming.name}, slot))
     events.append(eng._send_in_event(target_side, slot))
     eng._switch_in_effects(target_side, events, slot)
     return True
@@ -359,8 +357,8 @@ def execute_move(eng, side: str, move: MoveData, events,
     _mb = (passives.abil(user) == "mold-breaker"
            and not move.targets_user and target is not None)
     if _mb:
-        events.append(Event(E.ABILITY, side,
-                            {"ability": "mold-breaker", "pokemon": user.name}))
+        events.append(eng.event(E.ABILITY, user,
+                                {"ability": "mold-breaker", "pokemon": user.name}, side=side))
         passives.mb_suppress(target)
 
     try:
@@ -377,17 +375,17 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
         drive_type = passives.techno_blast_type(user)
         if drive_type:
             move = _dc.replace(move, type=drive_type)
-    events.append(Event(E.MOVE_USED, side, {
-        "pokemon": user.name, "move": move.name, "move_id": move.id,
-        "type": move.type, "category": move.category,
-        "self": move.targets_user}))
+    events.append(eng.event(E.MOVE_USED, user, {
+            "pokemon": user.name, "move": move.name, "move_id": move.id,
+            "type": move.type, "category": move.category,
+            "self": move.targets_user}, side=side))
 
     targets_foe = not move.targets_user
 
     # Protection blocks foe-targeted moves carrying the 'protect' flag.
     if targets_foe and target.vol.protected and "protect" in move.flags:
-        events.append(Event(E.PROTECTED, eng.side_of(target),
-                            {"pokemon": target.name, "setup": False}))
+        events.append(eng.event(E.PROTECTED, target,
+                                {"pokemon": target.name, "setup": False}))
         return
 
     # Semi-invulnerable target (Fly/Dig/...): auto-miss unless excepted.
@@ -395,24 +393,24 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
     if targets_foe and semi:
         mult = SEMI_HIT.get(semi, {}).get(move.id)
         if mult is None:
-            events.append(Event(E.MOVE_MISSED, side, {"move": move.name}))
+            events.append(eng.event(E.MOVE_MISSED, user, {"move": move.name}, side=side))
             return
         power_mult *= mult
 
     # Soundproof: immune to sound-based moves
     if targets_foe and move.id in SOUND_MOVES and passives.soundproof_immune(target):
-        events.append(Event(E.ABILITY, eng.side_of(target),
-                            {"ability": "soundproof", "pokemon": target.name}))
-        events.append(Event(E.MOVE_IMMUNE, eng.side_of(target),
-                            {"pokemon": target.name}))
+        events.append(eng.event(E.ABILITY, target,
+                                {"ability": "soundproof", "pokemon": target.name}))
+        events.append(eng.event(E.MOVE_IMMUNE, target,
+                                {"pokemon": target.name}))
         return
 
     # Overcoat: immune to powder / spore moves
     if targets_foe and move.id in POWDER_MOVES and passives.powder_immune(target):
-        events.append(Event(E.ABILITY, eng.side_of(target),
-                            {"ability": "overcoat", "pokemon": target.name}))
-        events.append(Event(E.MOVE_IMMUNE, eng.side_of(target),
-                            {"pokemon": target.name}))
+        events.append(eng.event(E.ABILITY, target,
+                                {"ability": "overcoat", "pokemon": target.name}))
+        events.append(eng.event(E.MOVE_IMMUNE, target,
+                                {"pokemon": target.name}))
         return
 
     if move.id in HANDLERS:
@@ -424,14 +422,14 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
     # ── OHKO moves ──
     if kind == "ohko":
         if eng.data.effectiveness(move.type, target.types) == 0:
-            events.append(Event(E.MOVE_IMMUNE, eng.side_of(target), {"pokemon": target.name}))
+            events.append(eng.event(E.MOVE_IMMUNE, target, {"pokemon": target.name}))
             return
         if target.level > user.level:
-            events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+            events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
             return
         acc = (move.accuracy or 30) + (user.level - target.level)
         if eng.rng.randint(1, 100) > acc:
-            events.append(Event(E.MOVE_MISSED, side, {"move": move.name}))
+            events.append(eng.event(E.MOVE_MISSED, user, {"move": move.name}, side=side))
             return
         deal_damage(eng, target, target.current_hp, events,
                     {"effectiveness": 1.0, "crit": False})
@@ -441,25 +439,25 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
     if move.is_damaging:
         absorb = passives.immunity_or_absorb(target, move)
         if absorb == "immune":
-            events.append(Event(E.ABILITY, eng.side_of(target),
-                                {"ability": passives.abil(target),
-                                 "pokemon": target.name}))
-            events.append(Event(E.MOVE_IMMUNE, eng.side_of(target),
-                                {"pokemon": target.name}))
+            events.append(eng.event(E.ABILITY, target,
+                                    {"ability": passives.abil(target),
+                                     "pokemon": target.name}))
+            events.append(eng.event(E.MOVE_IMMUNE, target,
+                                    {"pokemon": target.name}))
             return
         if absorb == "absorb":
-            events.append(Event(E.ABILITY, eng.side_of(target),
-                                {"ability": passives.abil(target),
-                                 "pokemon": target.name}))
+            events.append(eng.event(E.ABILITY, target,
+                                    {"ability": passives.abil(target),
+                                     "pokemon": target.name}))
             if passives.abil(target) == "dry-skin":
                 # Dry Skin heals 25% on water hit
                 healed = target.heal(max(1, target.max_hp // 4))
             else:
                 healed = target.heal(max(1, target.max_hp // 4))
             if healed:
-                events.append(Event(E.HEAL, eng.side_of(target),
-                                    {"pokemon": target.name, "amount": healed,
-                                     "remaining_hp": target.current_hp}))
+                events.append(eng.event(E.HEAL, target,
+                                        {"pokemon": target.name, "amount": healed,
+                                         "remaining_hp": target.current_hp}))
             return
         if absorb == "flash-fire":
             passives.on_flash_fire(eng, eng.side_of(target), target, move, events)
@@ -481,10 +479,10 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
             if passives.held(target) == "iron-ball" or eng.gravity_turns > 0:
                 eff_mult = 1.0
         if eff_mult == 0:
-            events.append(Event(E.MOVE_IMMUNE, eng.side_of(target), {"pokemon": target.name}))
+            events.append(eng.event(E.MOVE_IMMUNE, target, {"pokemon": target.name}))
             return
         if not _hits(eng, user, target, move):
-            events.append(Event(E.MOVE_MISSED, side, {"move": move.name}))
+            events.append(eng.event(E.MOVE_MISSED, user, {"move": move.name}, side=side))
             return
 
         # Foresight/Odor Sleuth: Normal/Fighting bypass Ghost immunity
@@ -540,16 +538,16 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
                     landed += 1
                     sub_was_hit = True
                     tside = eng.side_of(target)
-                    events.append(Event(E.DAMAGE, tside,
-                                        {"pokemon": target.name, "amount": sub_dmg,
-                                         "remaining_hp": target.current_hp,
-                                         "max_hp": target.max_hp,
-                                         "substitute": True,
-                                         "crit": detail.get("crit", False),
-                                         "effectiveness": detail.get("effectiveness", 1.0)}))
+                    events.append(eng.event(E.DAMAGE, target,
+                                            {"pokemon": target.name, "amount": sub_dmg,
+                                             "remaining_hp": target.current_hp,
+                                             "max_hp": target.max_hp,
+                                             "substitute": True,
+                                             "crit": detail.get("crit", False),
+                                             "effectiveness": detail.get("effectiveness", 1.0)}, side=tside))
                     if target.vol.substitute_hp == 0:
-                        events.append(Event(E.SUBSTITUTE_BROKEN, tside,
-                                            {"pokemon": target.name}))
+                        events.append(eng.event(E.SUBSTITUTE_BROKEN, target,
+                                                {"pokemon": target.name}, side=tside))
                     continue
                 sub_was_hit = False
                 # Resist berry: halve damage on first SE hit (or neutral for Chilan)
@@ -564,7 +562,7 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
                 landed += 1
                 target.vol.last_received_move = move.id
             if hits > 1:
-                events.append(Event(E.MULTI_HIT, side, {"hits": landed}))
+                events.append(eng.event(E.MULTI_HIT, user, {"hits": landed}, side=side))
         if total > 0:
             target.vol.last_hit = (move.category, total)
 
@@ -574,7 +572,7 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
 
         if target.status == "freeze" and move.type == "fire" and not target.fainted:
             target.status = None
-            events.append(Event(E.THAWED, eng.side_of(target), {"pokemon": target.name}))
+            events.append(eng.event(E.THAWED, target, {"pokemon": target.name}))
 
         # Dry Skin: fire hits do extra 25% damage
         if move.type == "fire" and not target.fainted and landed:
@@ -583,27 +581,27 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
         # Justified: hit by dark move -> +1 Atk
         if move.type == "dark" and not target.fainted and landed \
                 and passives.abil(target) == "justified":
-            events.append(Event(E.ABILITY, eng.side_of(target),
-                                {"ability": "justified", "pokemon": target.name}))
+            events.append(eng.event(E.ABILITY, target,
+                                    {"ability": "justified", "pokemon": target.name}))
             applied = target.modify_stage("attack", 1)
             if applied:
-                events.append(Event(E.STAT_CHANGE, eng.side_of(target),
-                                    {"pokemon": target.name, "stat": "attack",
-                                     "change": applied,
-                                     "stage": target.stages["attack"]}))
+                events.append(eng.event(E.STAT_CHANGE, target,
+                                        {"pokemon": target.name, "stat": "attack",
+                                         "change": applied,
+                                         "stage": target.stages["attack"]}))
 
         # Weak Armor: hit by physical move -> -1 Def, +1 Speed (Gen 5)
         if move.category == "physical" and not target.fainted and landed \
                 and passives.abil(target) == "weak-armor":
-            events.append(Event(E.ABILITY, eng.side_of(target),
-                                {"ability": "weak-armor", "pokemon": target.name}))
+            events.append(eng.event(E.ABILITY, target,
+                                    {"ability": "weak-armor", "pokemon": target.name}))
             for stat, change in (("defense", -1), ("speed", 1)):
                 applied = target.modify_stage(stat, change)
                 if applied:
-                    events.append(Event(E.STAT_CHANGE, eng.side_of(target),
-                                        {"pokemon": target.name, "stat": stat,
-                                         "change": applied,
-                                         "stage": target.stages[stat]}))
+                    events.append(eng.event(E.STAT_CHANGE, target,
+                                            {"pokemon": target.name, "stat": stat,
+                                             "change": applied,
+                                             "stage": target.stages[stat]}))
 
         # Drain / recoil
         drain = move.effect.drain
@@ -615,22 +613,22 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
                 # Liquid Ooze: drain deals damage to the drainer instead
                 rec = max(1, int(total * drain * drain_mult // 100))
                 user.take_damage(rec)
-                events.append(Event(E.ABILITY, eng.side_of(target),
-                                    {"ability": "liquid-ooze", "pokemon": target.name}))
-                events.append(Event(E.RECOIL, side,
-                                    {"pokemon": user.name, "amount": rec,
-                                     "remaining_hp": user.current_hp}))
+                events.append(eng.event(E.ABILITY, target,
+                                        {"ability": "liquid-ooze", "pokemon": target.name}))
+                events.append(eng.event(E.RECOIL, user,
+                                        {"pokemon": user.name, "amount": rec,
+                                         "remaining_hp": user.current_hp}, side=side))
                 eng.announce_faint(user, events)
             else:
                 healed = user.heal(max(1, int(total * drain * drain_mult // 100)))
                 if healed:
-                    events.append(Event(E.DRAIN, side, {"pokemon": user.name, "amount": healed}))
+                    events.append(eng.event(E.DRAIN, user, {"pokemon": user.name, "amount": healed}, side=side))
         elif drain < 0 and total > 0 and not user.fainted:
             if passives.abil(user) != "rock-head":
                 rec = max(1, total * (-drain) // 100)
                 user.take_damage(rec)
-                events.append(Event(E.RECOIL, side, {"pokemon": user.name, "amount": rec,
-                                                     "remaining_hp": user.current_hp}))
+                events.append(eng.event(E.RECOIL, user, {"pokemon": user.name, "amount": rec,
+                                                         "remaining_hp": user.current_hp}, side=side))
                 eng.announce_faint(user, events)
 
         # Contact abilities punish the attacker (but not through a substitute)
@@ -646,14 +644,14 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
         # Rattled: hit by Dark/Ghost/Bug -> +1 Speed
         if landed and not target.fainted and passives.abil(target) == "rattled" \
                 and move.type in ("dark", "ghost", "bug"):
-            events.append(Event(E.ABILITY, eng.side_of(target),
-                                {"ability": "rattled", "pokemon": target.name}))
+            events.append(eng.event(E.ABILITY, target,
+                                    {"ability": "rattled", "pokemon": target.name}))
             applied = target.modify_stage("speed", 1)
             if applied:
-                events.append(Event(E.STAT_CHANGE, eng.side_of(target),
-                                    {"pokemon": target.name, "stat": "speed",
-                                     "change": applied,
-                                     "stage": target.stages["speed"]}))
+                events.append(eng.event(E.STAT_CHANGE, target,
+                                        {"pokemon": target.name, "stat": "speed",
+                                         "change": applied,
+                                         "stage": target.stages["speed"]}))
 
         # Anger Point: critical hit -> maximize attack
         if landed and not target.fainted and passives.abil(target) == "anger-point":
@@ -663,25 +661,25 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
                     last_detail = ev.data
                     break
             if last_detail and last_detail.get("crit"):
-                events.append(Event(E.ABILITY, eng.side_of(target),
-                                    {"ability": "anger-point", "pokemon": target.name}))
+                events.append(eng.event(E.ABILITY, target,
+                                        {"ability": "anger-point", "pokemon": target.name}))
                 applied = target.modify_stage("attack", 12)  # max out at +6
                 if applied:
-                    events.append(Event(E.STAT_CHANGE, eng.side_of(target),
-                                        {"pokemon": target.name, "stat": "attack",
-                                         "change": applied,
-                                         "stage": target.stages["attack"]}))
+                    events.append(eng.event(E.STAT_CHANGE, target,
+                                            {"pokemon": target.name, "stat": "attack",
+                                             "change": applied,
+                                             "stage": target.stages["attack"]}))
 
         # Moxie: user KOs foe -> +1 Attack
         if target.fainted and not user.fainted and passives.abil(user) == "moxie":
-            events.append(Event(E.ABILITY, side,
-                                {"ability": "moxie", "pokemon": user.name}))
+            events.append(eng.event(E.ABILITY, user,
+                                    {"ability": "moxie", "pokemon": user.name}, side=side))
             applied = user.modify_stage("attack", 1)
             if applied:
-                events.append(Event(E.STAT_CHANGE, side,
-                                    {"pokemon": user.name, "stat": "attack",
-                                     "change": applied,
-                                     "stage": user.stages["attack"]}))
+                events.append(eng.event(E.STAT_CHANGE, user,
+                                        {"pokemon": user.name, "stat": "attack",
+                                         "change": applied,
+                                         "stage": user.stages["attack"]}, side=side))
 
         # Secondary effects only land if the target is still standing and wasn't
         # fully behind a substitute; Sheer Force removes all secondaries
@@ -706,24 +704,24 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
 
         # Force-switch riders (Dragon Tail / Circle Throw)
         if kind == "force-switch" and not target.fainted and not eng.over:
-            force_switch(eng, other(side), events)
+            force_switch(eng, other(side), events, target)
 
         # Life Orb recoil
         if landed and total > 0 and passives.held(user) == "life-orb" \
                 and not user.fainted:
             rec = max(1, user.max_hp // 10)
             user.take_damage(rec)
-            events.append(Event(E.ITEM_HELD, side, {"item": "life-orb",
-                                                    "pokemon": user.name}))
-            events.append(Event(E.RECOIL, side, {"pokemon": user.name, "amount": rec,
-                                                 "remaining_hp": user.current_hp}))
+            events.append(eng.event(E.ITEM_HELD, user, {"item": "life-orb",
+                                                        "pokemon": user.name}, side=side))
+            events.append(eng.event(E.RECOIL, user, {"pokemon": user.name, "amount": rec,
+                                                     "remaining_hp": user.current_hp}, side=side))
             eng.announce_faint(user, events)
 
         if move.id == "struggle" and not user.fainted:
             rec = max(1, user.max_hp // 4)
             user.take_damage(rec)
-            events.append(Event(E.RECOIL, side, {"pokemon": user.name, "amount": rec,
-                                                 "remaining_hp": user.current_hp}))
+            events.append(eng.event(E.RECOIL, user, {"pokemon": user.name, "amount": rec,
+                                                     "remaining_hp": user.current_hp}, side=side))
             eng.announce_faint(user, events)
 
         if move.id in RECHARGE_MOVES and landed and not user.fainted:
@@ -732,8 +730,8 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
         # Destiny Bond: if target fainted and had destiny-bond, user also faints
         if target.fainted and target.vol.destiny_bond and not user.fainted:
             user.take_damage(user.current_hp)
-            events.append(Event(E.ABILITY, eng.side_of(target),
-                                {"ability": "destiny-bond", "pokemon": target.name}))
+            events.append(eng.event(E.ABILITY, target,
+                                    {"ability": "destiny-bond", "pokemon": target.name}))
             eng.announce_faint(user, events)
 
         # Grudge: if target fainted and had grudge, KO move PP -> 0
@@ -741,9 +739,9 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
             slot = user.state.move_slot(move.id)
             if slot is not None:
                 slot.pp = 0
-                events.append(Event(E.ABILITY, eng.side_of(target),
-                                    {"ability": "grudge", "pokemon": target.name,
-                                     "move": move.id}))
+                events.append(eng.event(E.ABILITY, target,
+                                        {"ability": "grudge", "pokemon": target.name,
+                                         "move": move.id}))
         return
 
     # ── Status moves ──
@@ -752,30 +750,30 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
         foe = eng.active(other(side))
         if foe.vol.snatch_active:
             foe.vol.snatch_active = False
-            events.append(Event(E.ABILITY, eng.side_of(foe),
-                                {"ability": "snatch", "pokemon": foe.name,
-                                 "stolen": move.name}))
+            events.append(eng.event(E.ABILITY, foe,
+                                    {"ability": "snatch", "pokemon": foe.name,
+                                     "stolen": move.name}))
             # Execute the stolen move for the snatcher
             execute_move(eng, eng.side_of(foe), move, events)
             return
     # Assault Vest: user cannot use status moves
     if passives.held(user) == "assault-vest" and not move.is_damaging:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name,
-                                                   "reason": "assault-vest"}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name,
+                                                       "reason": "assault-vest"}, side=side))
         return
     if move.effect.ailment and move.effect.ailment in NONVOLATILE_AILMENTS:
         if eng.data.effectiveness(move.type, target.types) == 0:
-            events.append(Event(E.MOVE_IMMUNE, eng.side_of(target), {"pokemon": target.name}))
+            events.append(eng.event(E.MOVE_IMMUNE, target, {"pokemon": target.name}))
             return
     if targets_foe and not _hits(eng, user, target, move):
-        events.append(Event(E.MOVE_MISSED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_MISSED, user, {"move": move.name}, side=side))
         return
 
     # Substitute: block foe-targeted non-damaging moves (not sound moves)
     if targets_foe and not move.is_damaging and kind != "force-switch" \
             and target.vol.substitute_hp > 0 and move.id not in SOUND_MOVES:
-        events.append(Event(E.PROTECTED, eng.side_of(target),
-                            {"pokemon": target.name, "setup": False, "substitute": True}))
+        events.append(eng.event(E.PROTECTED, target,
+                                {"pokemon": target.name, "setup": False, "substitute": True}))
         return
 
     # Magic Bounce / Magic Coat: reflect foe-targeted status moves back at the user
@@ -784,8 +782,8 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
                  or target.vol.magic_coat_active):
         ability_name = ("magic-bounce" if passives.abil(target) == "magic-bounce"
                         else "magic-coat")
-        events.append(Event(E.ABILITY, eng.side_of(target),
-                            {"ability": ability_name, "pokemon": target.name}))
+        events.append(eng.event(E.ABILITY, target,
+                                {"ability": ability_name, "pokemon": target.name}))
         # Apply the move's ailment/stat effects to the original user instead
         if move.effect.ailment:
             apply_ailment(eng, target, user, move, events)
@@ -794,8 +792,8 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
         return
 
     if kind == "force-switch":
-        if not force_switch(eng, other(side), events):
-            events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        if not force_switch(eng, other(side), events, target):
+            events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
 
     did_something = False
@@ -808,20 +806,20 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
     if move.effect.healing:
         recipient = user if move.targets_user else target
         if recipient.vol.heal_block_turns > 0:
-            events.append(Event(E.MOVE_FAILED, side, {"move": move.name,
-                                                      "heal_block": True}))
+            events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name,
+                                                          "heal_block": True}, side=side))
             return
         healed = recipient.heal(max(1, recipient.max_hp * move.effect.healing // 100))
         if healed:
-            events.append(Event(E.HEAL, eng.side_of(recipient),
-                                {"pokemon": recipient.name, "amount": healed,
-                                 "remaining_hp": recipient.current_hp}))
+            events.append(eng.event(E.HEAL, recipient,
+                                    {"pokemon": recipient.name, "amount": healed,
+                                     "remaining_hp": recipient.current_hp}))
         else:
-            events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+            events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         did_something = True
     if not did_something:
-        events.append(Event(E.EFFECT_SKIPPED, side,
-                            {"move": move.id, "effect": move.effect.kind}))
+        events.append(eng.event(E.EFFECT_SKIPPED, user,
+                                {"move": move.id, "effect": move.effect.kind}, side=side))
 
 
 # ── Special-case handlers (the Phase 2 extension point) ──────────────
@@ -830,18 +828,18 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
 def _rest(eng, user, target, move, events):
     if user.current_hp == user.max_hp or user.status == "sleep" \
             or passives.status_blocked(user, "sleep"):
-        events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
         return
     user.status = None
     user.vol.toxic_counter = 0
     healed = user.heal(user.max_hp)
     user.status = "sleep"
     user.vol.sleep_turns = 2
-    events.append(Event(E.HEAL, eng.side_of(user),
-                        {"pokemon": user.name, "amount": healed,
-                         "remaining_hp": user.current_hp}))
-    events.append(Event(E.STATUS_APPLIED, eng.side_of(user),
-                        {"status": "sleep", "pokemon": user.name, "rest": True}))
+    events.append(eng.event(E.HEAL, user,
+                            {"pokemon": user.name, "amount": healed,
+                             "remaining_hp": user.current_hp}))
+    events.append(eng.event(E.STATUS_APPLIED, user,
+                            {"status": "sleep", "pokemon": user.name, "rest": True}))
 
 
 def _protect(eng, user, target, move, events):
@@ -851,11 +849,11 @@ def _protect(eng, user, target, move, events):
     if ok:
         user.vol.protected = True
         user.vol.protect_count += 1
-        events.append(Event(E.PROTECTED, side, {"pokemon": user.name,
-                                                "setup": True}))
+        events.append(eng.event(E.PROTECTED, user, {"pokemon": user.name,
+                                                    "setup": True}, side=side))
     else:
         user.vol.protect_count = 0
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
 
 
 HANDLERS["protect"] = _protect
@@ -865,7 +863,7 @@ HANDLERS["detect"] = _protect
 def _weather_move(kind):
     def fn(eng, user, target, move, events):
         if eng.weather == kind:
-            events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+            events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
         else:
             duration = 8 if passives.WEATHER_ROCKS.get(passives.held(user)) == kind else 5
             eng.set_weather(kind, duration, events)
@@ -883,7 +881,7 @@ def _screen(attr):
         side = eng.side_of(user)
         ss = eng.sides[side]
         if getattr(ss, attr) > 0:
-            events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+            events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
             return
         duration = 8 if passives.held(user) == "light-clay" else 5
         setattr(ss, attr, duration)
@@ -902,7 +900,7 @@ def _hazard(attr, maximum):
         ss = eng.sides[foe_side]
         cur = getattr(ss, attr)
         if cur is True or cur == maximum:
-            events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+            events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
             return
         setattr(ss, attr, True if maximum is True else cur + 1)
         events.append(Event(E.HAZARD_SET, foe_side,
@@ -920,7 +918,7 @@ HANDLERS["toxic-spikes"] = _hazard("toxic_spikes", 2)
 def _rapid_spin(eng, user, target, move, events):
     side = eng.side_of(user)
     if not accuracy_check(move, user, target, rng=eng.rng, weather=eng.weather):
-        events.append(Event(E.MOVE_MISSED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_MISSED, user, {"move": move.name}, side=side))
         return
     eff = eng.data.effectiveness(move.type, target.types)
     if eff > 0:
@@ -931,26 +929,26 @@ def _rapid_spin(eng, user, target, move, events):
                                   wonder_room=eng.wonder_room > 0)
         deal_damage(eng, target, dmg, events, detail)
     else:
-        events.append(Event(E.MOVE_IMMUNE, eng.side_of(target),
-                            {"pokemon": target.name}))
+        events.append(eng.event(E.MOVE_IMMUNE, target,
+                                {"pokemon": target.name}))
     for hz in eng.sides[side].clear_hazards():
         events.append(Event(E.HAZARD_CLEARED, side, {"hazard": hz}))
     user.vol.leech_seeded = False
     if user.vol.trap_turns > 0:
         user.vol.trap_turns = 0
-        events.append(Event(E.TRAP_END, side, {"pokemon": user.name}))
+        events.append(eng.event(E.TRAP_END, user, {"pokemon": user.name}, side=side))
 
 
 @handler("focus-energy")
 def _focus_energy(eng, user, target, move, events):
     side = eng.side_of(user)
     if user.vol.crit_bonus > 0:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     user.vol.crit_bonus = 2
-    events.append(Event(E.STAT_CHANGE, side,
-                        {"pokemon": user.name, "stat": "crit_rate",
-                         "change": 2, "stage": 2}))
+    events.append(eng.event(E.STAT_CHANGE, user,
+                            {"pokemon": user.name, "stat": "crit_rate",
+                             "change": 2, "stage": 2}, side=side))
 
 
 @handler("haze")
@@ -969,20 +967,20 @@ def _explode(eng, user, target, move, events):
 
     # Damp ability blocks explosion/self-destruct
     if passives.abil(user) == "damp" or passives.abil(target) == "damp":
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     if target.vol.protected:
-        events.append(Event(E.PROTECTED, eng.side_of(target),
-                            {"pokemon": target.name, "setup": False}))
+        events.append(eng.event(E.PROTECTED, target,
+                                {"pokemon": target.name, "setup": False}))
         faint_user()
         return
     eff = eng.data.effectiveness(move.type, target.types)
     if eff == 0:
-        events.append(Event(E.MOVE_IMMUNE, eng.side_of(target), {"pokemon": target.name}))
+        events.append(eng.event(E.MOVE_IMMUNE, target, {"pokemon": target.name}))
         faint_user()
         return
     if not accuracy_check(move, user, target, rng=eng.rng, weather=eng.weather):
-        events.append(Event(E.MOVE_MISSED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_MISSED, user, {"move": move.name}, side=side))
         faint_user()
         return
     crit = eng.rng.random() < eng.crit_chance_for(user, move, target)
@@ -1003,10 +1001,10 @@ def _false_swipe(eng, user, target, move, events):
     side = eng.side_of(user)
     eff = eng.data.effectiveness(move.type, target.types)
     if eff == 0:
-        events.append(Event(E.MOVE_IMMUNE, eng.side_of(target), {"pokemon": target.name}))
+        events.append(eng.event(E.MOVE_IMMUNE, target, {"pokemon": target.name}))
         return
     if not accuracy_check(move, user, target, rng=eng.rng, weather=eng.weather):
-        events.append(Event(E.MOVE_MISSED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_MISSED, user, {"move": move.name}, side=side))
         return
     crit = eng.rng.random() < eng.crit_chance_for(user, move, target)
     dmg, detail = calc_damage(eng.data, user, target, move, rng=eng.rng,
@@ -1017,17 +1015,17 @@ def _false_swipe(eng, user, target, move, events):
     if dmg:
         deal_damage(eng, target, dmg, events, detail)
     else:
-        events.append(Event(E.DAMAGE, eng.side_of(target),
-                            {"pokemon": target.name, "amount": 0,
-                             "remaining_hp": target.current_hp,
-                             "max_hp": target.max_hp, "crit": False,
-                             "effectiveness": eff}))
+        events.append(eng.event(E.DAMAGE, target,
+                                {"pokemon": target.name, "amount": 0,
+                                 "remaining_hp": target.current_hp,
+                                 "max_hp": target.max_hp, "crit": False,
+                                 "effectiveness": eff}))
 
 
 # ── Phase 2 status-move handlers (coverage batch) ────────────────────
 
 def _fails_in_singles(eng, user, target, move, events):
-    events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+    events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
 
 
 for _m in ("helping-hand", "follow-me", "rage-powder", "ally-switch", "splash"):
@@ -1041,11 +1039,11 @@ def _endure(eng, user, target, move, events):
     if ok:
         user.vol.endured = True
         user.vol.protect_count += 1
-        events.append(Event(E.PROTECTED, side, {"pokemon": user.name,
-                                                "setup": True, "endure": True}))
+        events.append(eng.event(E.PROTECTED, user, {"pokemon": user.name,
+                                                    "setup": True, "endure": True}, side=side))
     else:
         user.vol.protect_count = 0
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
 
 
 HANDLERS["endure"] = _endure
@@ -1056,7 +1054,7 @@ def _side_condition(attr, turns):
         side = eng.side_of(user)
         ss = eng.sides[side]
         if getattr(ss, attr) > 0:
-            events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+            events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
             return
         setattr(ss, attr, turns)
         events.append(Event(E.SCREEN_START, side,
@@ -1072,9 +1070,9 @@ HANDLERS["tailwind"] = _side_condition("tailwind", 4)
 
 def _lock_on(eng, user, target, move, events):
     user.vol.lock_on = True
-    events.append(Event(E.STAT_CHANGE, eng.side_of(user),
-                        {"pokemon": user.name, "stat": "accuracy",
-                         "change": 0, "stage": 0, "lock_on": True}))
+    events.append(eng.event(E.STAT_CHANGE, user,
+                            {"pokemon": user.name, "stat": "accuracy",
+                             "change": 0, "stage": 0, "lock_on": True}))
 
 
 HANDLERS["lock-on"] = _lock_on
@@ -1084,26 +1082,26 @@ HANDLERS["mind-reader"] = _lock_on
 @handler("psych-up")
 def _psych_up(eng, user, target, move, events):
     user.stages = dict(target.stages)
-    events.append(Event(E.STAGES_RESET, eng.side_of(user), {"copied": True}))
+    events.append(eng.event(E.STAGES_RESET, user, {"copied": True}))
 
 
 @handler("taunt")
 def _taunt(eng, user, target, move, events):
     if target.vol.taunt_turns > 0:
-        events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
         return
     target.vol.taunt_turns = 3
-    events.append(Event(E.TRAPPED, eng.side_of(target),
-                        {"pokemon": target.name, "move": move.name, "taunt": True}))
+    events.append(eng.event(E.TRAPPED, target,
+                            {"pokemon": target.name, "move": move.name, "taunt": True}))
 
 
 def _mean_look(eng, user, target, move, events):
     if target.vol.no_escape:
-        events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
         return
     target.vol.no_escape = True
-    events.append(Event(E.TRAPPED, eng.side_of(target),
-                        {"pokemon": target.name, "move": move.name}))
+    events.append(eng.event(E.TRAPPED, target,
+                            {"pokemon": target.name, "move": move.name}))
 
 
 for _m in ("mean-look", "block", "spider-web"):
@@ -1113,32 +1111,32 @@ for _m in ("mean-look", "block", "spider-web"):
 @handler("gastro-acid")
 def _gastro_acid(eng, user, target, move, events):
     if target.vol.ability_suppressed:
-        events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
         return
     target.vol.ability_suppressed = True
-    events.append(Event(E.ABILITY, eng.side_of(target),
-                        {"ability": "suppressed", "pokemon": target.name}))
+    events.append(eng.event(E.ABILITY, target,
+                            {"ability": "suppressed", "pokemon": target.name}))
 
 
 @handler("ingrain")
 def _ingrain(eng, user, target, move, events):
     if user.vol.ingrained:
-        events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
         return
     user.vol.ingrained = True
-    events.append(Event(E.LEECH_SEED, eng.side_of(user),
-                        {"pokemon": user.name, "ingrain": True}))
+    events.append(eng.event(E.LEECH_SEED, user,
+                            {"pokemon": user.name, "ingrain": True}))
 
 
 @handler("telekinesis")
 def _telekinesis(eng, user, target, move, events):
     if target.vol.telekinesis_turns > 0:
-        events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
         return
     target.vol.telekinesis_turns = 3
-    events.append(Event(E.STAT_CHANGE, eng.side_of(target),
-                        {"pokemon": target.name, "stat": "evasion",
-                         "change": 0, "stage": 0, "telekinesis": True}))
+    events.append(eng.event(E.STAT_CHANGE, target,
+                            {"pokemon": target.name, "stat": "evasion",
+                             "change": 0, "stage": 0, "telekinesis": True}))
 
 
 @handler("refresh")
@@ -1147,10 +1145,10 @@ def _refresh(eng, user, target, move, events):
         cured = user.status
         user.status = None
         user.vol.toxic_counter = 0
-        events.append(Event(E.STATUS_CURED, eng.side_of(user),
-                            {"pokemon": user.name, "status": cured}))
+        events.append(eng.event(E.STATUS_CURED, user,
+                                {"pokemon": user.name, "status": cured}))
     else:
-        events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
 
 
 def _heal_bell(eng, user, target, move, events):
@@ -1161,11 +1159,11 @@ def _heal_bell(eng, user, target, move, events):
             cured = bp.status
             bp.status = None
             bp.vol.toxic_counter = 0
-            events.append(Event(E.STATUS_CURED, side,
-                                {"pokemon": bp.name, "status": cured}))
+            events.append(eng.event(E.STATUS_CURED, bp,
+                                    {"pokemon": bp.name, "status": cured}, side=side))
             any_cured = True
     if not any_cured:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
 
 
 HANDLERS["heal-bell"] = _heal_bell
@@ -1177,26 +1175,26 @@ def _curse(eng, user, target, move, events):
     side = eng.side_of(user)
     if "ghost" in user.types:
         if target.vol.cursed:
-            events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+            events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
             return
         cost = max(1, user.max_hp // 2)
         user.take_damage(cost)
-        events.append(Event(E.DAMAGE, side, {"pokemon": user.name, "amount": cost,
-                                             "remaining_hp": user.current_hp,
-                                             "max_hp": user.max_hp,
-                                             "crit": False, "effectiveness": 1.0}))
+        events.append(eng.event(E.DAMAGE, user, {"pokemon": user.name, "amount": cost,
+                                                 "remaining_hp": user.current_hp,
+                                                 "max_hp": user.max_hp,
+                                                 "crit": False, "effectiveness": 1.0}, side=side))
         eng.announce_faint(user, events)
         target.vol.cursed = True
-        events.append(Event(E.LEECH_SEED, eng.side_of(target),
-                            {"pokemon": target.name, "curse": True}))
+        events.append(eng.event(E.LEECH_SEED, target,
+                                {"pokemon": target.name, "curse": True}))
     else:
         for stat, delta in (("attack", 1), ("defense", 1), ("speed", -1)):
             applied = user.modify_stage(stat, delta)
             if applied:
-                events.append(Event(E.STAT_CHANGE, side,
-                                    {"pokemon": user.name, "stat": stat,
-                                     "change": applied,
-                                     "stage": user.stages[stat]}))
+                events.append(eng.event(E.STAT_CHANGE, user,
+                                        {"pokemon": user.name, "stat": stat,
+                                         "change": applied,
+                                         "stage": user.stages[stat]}, side=side))
 
 
 @handler("pain-split")
@@ -1206,25 +1204,25 @@ def _pain_split(eng, user, target, move, events):
         s = eng.side_of(bp)
         if avg < bp.current_hp:
             bp.take_damage(bp.current_hp - avg)
-            events.append(Event(E.DAMAGE, s, {"pokemon": bp.name,
-                                              "amount": bp.current_hp - avg,
-                                              "remaining_hp": bp.current_hp,
-                                              "max_hp": bp.max_hp,
-                                              "crit": False, "effectiveness": 1.0}))
+            events.append(eng.event(E.DAMAGE, bp, {"pokemon": bp.name,
+                                                  "amount": bp.current_hp - avg,
+                                                  "remaining_hp": bp.current_hp,
+                                                  "max_hp": bp.max_hp,
+                                                  "crit": False, "effectiveness": 1.0}, side=s))
         elif avg > bp.current_hp:
             healed = bp.heal(avg - bp.current_hp)
-            events.append(Event(E.HEAL, s, {"pokemon": bp.name, "amount": healed,
-                                            "remaining_hp": bp.current_hp}))
+            events.append(eng.event(E.HEAL, bp, {"pokemon": bp.name, "amount": healed,
+                                                "remaining_hp": bp.current_hp}, side=s))
 
 
 @handler("super-fang")
 def _super_fang(eng, user, target, move, events):
     side = eng.side_of(user)
     if eng.data.effectiveness(move.type, target.types) == 0:
-        events.append(Event(E.MOVE_IMMUNE, eng.side_of(target), {"pokemon": target.name}))
+        events.append(eng.event(E.MOVE_IMMUNE, target, {"pokemon": target.name}))
         return
     if not _hits(eng, user, target, move):
-        events.append(Event(E.MOVE_MISSED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_MISSED, user, {"move": move.name}, side=side))
         return
     deal_damage(eng, target, max(1, target.current_hp // 2), events,
                 {"effectiveness": 1.0, "crit": False})
@@ -1237,7 +1235,7 @@ def _teleport(eng, user, target, move, events):
         events.append(Event(E.RUN_SUCCESS, side, {}))
         eng._end_battle("escaped", events)
     else:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
 
 
 def _counter(category, mult):
@@ -1245,7 +1243,7 @@ def _counter(category, mult):
         side = eng.side_of(user)
         hit = user.vol.last_hit
         if not hit or hit[0] != category or hit[1] <= 0:
-            events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+            events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
             return
         deal_damage(eng, target, hit[1] * mult, events,
                     {"effectiveness": 1.0, "crit": False})
@@ -1261,11 +1259,11 @@ HANDLERS["mirror-coat"] = _counter("special", 2)
 @handler("aqua-ring")
 def _aqua_ring(eng, user, target, move, events):
     if user.vol.aqua_ring:
-        events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
         return
     user.vol.aqua_ring = True
-    events.append(Event(E.LEECH_SEED, eng.side_of(user),
-                        {"pokemon": user.name, "aqua_ring": True}))
+    events.append(eng.event(E.LEECH_SEED, user,
+                            {"pokemon": user.name, "aqua_ring": True}))
 
 
 def _ability_override(which):
@@ -1274,12 +1272,12 @@ def _ability_override(which):
     def fn(eng, user, target, move, events):
         new = which if which else passives.abil(user)
         if not new or passives.abil(target) == new:
-            events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+            events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
             return
         target.vol.ability_override = new
-        events.append(Event(E.ABILITY, eng.side_of(target),
-                            {"ability": new, "pokemon": target.name,
-                             "overridden": True}))
+        events.append(eng.event(E.ABILITY, target,
+                                {"ability": new, "pokemon": target.name,
+                                 "overridden": True}))
     return fn
 
 
@@ -1293,42 +1291,42 @@ def _encore(eng, user, target, move, events):
     last = target.vol.last_move
     slot = target.state.move_slot(last) if last else None
     if not last or target.vol.encore_move or slot is None or slot.pp <= 0:
-        events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
         return
     target.vol.encore_move = last
     target.vol.encore_turns = 3
-    events.append(Event(E.TRAPPED, eng.side_of(target),
-                        {"pokemon": target.name, "move": move.name,
-                         "encore": last}))
+    events.append(eng.event(E.TRAPPED, target,
+                            {"pokemon": target.name, "move": move.name,
+                             "encore": last}))
 
 
 @handler("torment")
 def _torment(eng, user, target, move, events):
     if target.vol.tormented:
-        events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
         return
     target.vol.tormented = True
-    events.append(Event(E.TRAPPED, eng.side_of(target),
-                        {"pokemon": target.name, "move": move.name,
-                         "torment": True}))
+    events.append(eng.event(E.TRAPPED, target,
+                            {"pokemon": target.name, "move": move.name,
+                             "torment": True}))
 
 
 @handler("imprison")
 def _imprison(eng, user, target, move, events):
     if user.vol.imprison:
-        events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
         return
     user.vol.imprison = True
-    events.append(Event(E.TRAPPED, eng.side_of(user),
-                        {"pokemon": user.name, "move": move.name,
-                         "imprison": True}))
+    events.append(eng.event(E.TRAPPED, user,
+                            {"pokemon": user.name, "move": move.name,
+                             "imprison": True}))
 
 
 @handler("copycat")
 def _copycat(eng, user, target, move, events):
     last = target.vol.last_move
     if not last or last == "copycat" or not eng.data.has_move(last):
-        events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
         return
     execute_move(eng, eng.side_of(user), eng.data.move(last), events)
 
@@ -1336,20 +1334,20 @@ def _copycat(eng, user, target, move, events):
 @handler("bestow")
 def _bestow(eng, user, target, move, events):
     if not user.state.held_item or target.state.held_item:
-        events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
         return
     item = user.state.held_item
     user.state.held_item = None
     target.state.held_item = item
-    events.append(Event(E.ITEM_HELD, eng.side_of(target),
-                        {"item": item, "pokemon": target.name, "bestow": True}))
+    events.append(eng.event(E.ITEM_HELD, target,
+                            {"item": item, "pokemon": target.name, "bestow": True}))
 
 
 @handler("healing-wish")
 def _healing_wish(eng, user, target, move, events):
     side = eng.side_of(user)
     if not eng.bench(side):
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     eng.sides[side].healing_wish = True
     user.take_damage(user.current_hp)
@@ -1359,29 +1357,29 @@ def _healing_wish(eng, user, target, move, events):
 @handler("heal-block")
 def _heal_block(eng, user, target, move, events):
     if target.vol.heal_block_turns > 0:
-        events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
         return
     target.vol.heal_block_turns = 5
-    events.append(Event(E.TRAPPED, eng.side_of(target),
-                        {"pokemon": target.name, "move": move.name,
-                         "heal_block": True}))
+    events.append(eng.event(E.TRAPPED, target,
+                            {"pokemon": target.name, "move": move.name,
+                             "heal_block": True}))
 
 
 @handler("embargo")
 def _embargo(eng, user, target, move, events):
     if target.vol.embargo_turns > 0:
-        events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
         return
     target.vol.embargo_turns = 5
-    events.append(Event(E.TRAPPED, eng.side_of(target),
-                        {"pokemon": target.name, "move": move.name,
-                         "embargo": True}))
+    events.append(eng.event(E.TRAPPED, target,
+                            {"pokemon": target.name, "move": move.name,
+                             "embargo": True}))
 
 
 def _sport(kind):
     def fn(eng, user, target, move, events):
         if eng.sport[kind] > 0:
-            events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+            events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
             return
         eng.sport[kind] = 5  # simplification: 5 turns (Gen 5 ties it to
         # the user staying in; documented in ARCHITECTURE.md)
@@ -1401,17 +1399,16 @@ def _baton_pass(eng, user, target, move, events):
     side = eng.side_of(user)
     bench = eng.bench(side)
     if not bench:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     carry_stages = dict(user.stages)
     v = user.vol
     carry = {"crit_bonus": v.crit_bonus, "leech_seeded": v.leech_seeded,
              "confusion_turns": v.confusion_turns, "ingrained": v.ingrained,
              "aqua_ring": v.aqua_ring, "no_escape": v.no_escape}
-    slot = next((i for i, idx in enumerate(eng.active_slots[side])
-                 if eng.parties[side][idx] is user), 0)
+    slot = eng.slot_of(user, side) or 0
     user.on_switch_out()
-    events.append(Event(E.SWITCH_OUT, side, {"pokemon": user.name}))
+    events.append(eng.event(E.SWITCH_OUT, user, {"pokemon": user.name}, side=side))
     eng._set_active(side, eng.rng.choice(bench), slot)
     incoming = eng.parties[side][eng.active_slots[side][slot]]
     incoming.stages.update(carry_stages)
@@ -1425,18 +1422,18 @@ def _baton_pass(eng, user, target, move, events):
 def _belly_drum(eng, user, target, move, events):
     side = eng.side_of(user)
     if user.stages["attack"] >= 6 or user.current_hp * 2 <= user.max_hp:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     cost = user.max_hp // 2
     user.take_damage(cost)
-    events.append(Event(E.DAMAGE, side, {"pokemon": user.name, "amount": cost,
-                                         "remaining_hp": user.current_hp,
-                                         "max_hp": user.max_hp,
-                                         "crit": False, "effectiveness": 1.0}))
+    events.append(eng.event(E.DAMAGE, user, {"pokemon": user.name, "amount": cost,
+                                             "remaining_hp": user.current_hp,
+                                             "max_hp": user.max_hp,
+                                             "crit": False, "effectiveness": 1.0}, side=side))
     user.modify_stage("attack", 12)
-    events.append(Event(E.STAT_CHANGE, side, {"pokemon": user.name,
-                                              "stat": "attack", "change": 12,
-                                              "stage": user.stages["attack"]}))
+    events.append(eng.event(E.STAT_CHANGE, user, {"pokemon": user.name,
+                                                  "stat": "attack", "change": 12,
+                                                  "stage": user.stages["attack"]}, side=side))
 
 
 @handler("spite")
@@ -1445,24 +1442,24 @@ def _spite(eng, user, target, move, events):
     last = target.vol.last_move
     slot = target.state.move_slot(last) if last else None
     if slot is None or slot.pp <= 0:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     slot.pp = max(0, slot.pp - 4)
-    events.append(Event(E.TRAPPED, eng.side_of(target),
-                        {"pokemon": target.name, "move": move.name,
-                         "spite": last}))
+    events.append(eng.event(E.TRAPPED, target,
+                            {"pokemon": target.name, "move": move.name,
+                             "spite": last}))
 
 
 @handler("role-play")
 def _role_play(eng, user, target, move, events):
     new = passives.abil(target)
     if not new or passives.abil(user) == new:
-        events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
         return
     user.vol.ability_override = new
-    events.append(Event(E.ABILITY, eng.side_of(user),
-                        {"ability": new, "pokemon": user.name,
-                         "overridden": True}))
+    events.append(eng.event(E.ABILITY, user,
+                            {"ability": new, "pokemon": user.name,
+                             "overridden": True}))
 
 
 # ── Phase B move handlers ──────────────────────────────────────────────
@@ -1470,49 +1467,49 @@ def _role_play(eng, user, target, move, events):
 @handler("destiny-bond")
 def _destiny_bond(eng, user, target, move, events):
     user.vol.destiny_bond = True
-    events.append(Event(E.ABILITY, eng.side_of(user),
-                        {"ability": "destiny-bond", "pokemon": user.name}))
+    events.append(eng.event(E.ABILITY, user,
+                            {"ability": "destiny-bond", "pokemon": user.name}))
 
 
 @handler("grudge")
 def _grudge(eng, user, target, move, events):
     user.vol.grudge = True
-    events.append(Event(E.ABILITY, eng.side_of(user),
-                        {"ability": "grudge", "pokemon": user.name}))
+    events.append(eng.event(E.ABILITY, user,
+                            {"ability": "grudge", "pokemon": user.name}))
 
 
 @handler("snatch")
 def _snatch(eng, user, target, move, events):
     user.vol.snatch_active = True
-    events.append(Event(E.ABILITY, eng.side_of(user),
-                        {"ability": "snatch", "pokemon": user.name}))
+    events.append(eng.event(E.ABILITY, user,
+                            {"ability": "snatch", "pokemon": user.name}))
 
 
 @handler("magnet-rise")
 def _magnet_rise(eng, user, target, move, events):
     side = eng.side_of(user)
     if user.vol.magnet_rise_turns > 0 or passives.abil(user) == "levitate":
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     user.vol.magnet_rise_turns = 5
-    events.append(Event(E.ABILITY, side,
-                        {"ability": "magnet-rise", "pokemon": user.name}))
+    events.append(eng.event(E.ABILITY, user,
+                            {"ability": "magnet-rise", "pokemon": user.name}, side=side))
 
 
 @handler("guard-swap")
 def _guard_swap(eng, user, target, move, events):
     for stat in ("defense", "special_defense"):
         user.stages[stat], target.stages[stat] = target.stages[stat], user.stages[stat]
-    events.append(Event(E.STAGES_RESET, eng.side_of(user),
-                        {"pokemon": user.name, "swap": "guard"}))
+    events.append(eng.event(E.STAGES_RESET, user,
+                            {"pokemon": user.name, "swap": "guard"}))
 
 
 @handler("power-swap")
 def _power_swap(eng, user, target, move, events):
     for stat in ("attack", "special_attack"):
         user.stages[stat], target.stages[stat] = target.stages[stat], user.stages[stat]
-    events.append(Event(E.STAGES_RESET, eng.side_of(user),
-                        {"pokemon": user.name, "swap": "power"}))
+    events.append(eng.event(E.STAGES_RESET, user,
+                            {"pokemon": user.name, "swap": "power"}))
 
 
 @handler("yawn")
@@ -1520,34 +1517,34 @@ def _yawn(eng, user, target, move, events):
     side = eng.side_of(user)
     if target.status == "sleep" or target.vol.yawn_turns > 0 \
             or passives.status_blocked(target, "sleep"):
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     target.vol.yawn_turns = 2
-    events.append(Event(E.ABILITY, eng.side_of(target),
-                        {"ability": "yawn", "pokemon": target.name}))
+    events.append(eng.event(E.ABILITY, target,
+                            {"ability": "yawn", "pokemon": target.name}))
 
 
 @handler("perish-song")
 def _perish_song(eng, user, target, move, events):
     side = eng.side_of(user)
     if user.vol.perish_count > 0 or target.vol.perish_count > 0:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     user.vol.perish_count = 3
     target.vol.perish_count = 3
-    events.append(Event(E.ABILITY, side,
-                        {"ability": "perish-song", "pokemon": user.name,
-                         "count": 3}))
-    events.append(Event(E.ABILITY, eng.side_of(target),
-                        {"ability": "perish-song", "pokemon": target.name,
-                         "count": 3}))
+    events.append(eng.event(E.ABILITY, user,
+                            {"ability": "perish-song", "pokemon": user.name,
+                             "count": 3}, side=side))
+    events.append(eng.event(E.ABILITY, target,
+                            {"ability": "perish-song", "pokemon": target.name,
+                             "count": 3}))
 
 
 @handler("transform")
 def _transform(eng, user, target, move, events):
     side = eng.side_of(user)
     if user.vol.transformed or target.vol.transformed:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     # Copy target's types, stats (not HP), ability override, and moves
     user.species = target.species
@@ -1562,9 +1559,9 @@ def _transform(eng, user, target, move, events):
     for slot in target.state.moves:
         new_moves.append(MoveSlot(move_id=slot.move_id, pp=5, pp_max=5))
     user.state.moves = new_moves
-    events.append(Event(E.ABILITY, side,
-                        {"ability": "transform", "pokemon": user.name,
-                         "target": target.name}))
+    events.append(eng.event(E.ABILITY, user,
+                            {"ability": "transform", "pokemon": user.name,
+                             "target": target.name}, side=side))
 
 
 @handler("metronome")
@@ -1583,20 +1580,20 @@ def _metronome(eng, user, target, move, events):
         available = [f[:-5] for f in os.listdir(moves_dir)
                      if f.endswith(".json") and f[:-5] not in exclude]
     except Exception:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     if not available:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     chosen_id = eng.rng.choice(sorted(available))
     try:
         chosen = eng.data.move(chosen_id)
     except Exception:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
-    events.append(Event(E.ABILITY, side,
-                        {"ability": "metronome", "pokemon": user.name,
-                         "chosen": chosen_id}))
+    events.append(eng.event(E.ABILITY, user,
+                            {"ability": "metronome", "pokemon": user.name,
+                             "chosen": chosen_id}, side=side))
     execute_move(eng, side, chosen, events)
 
 
@@ -1609,44 +1606,44 @@ def _acupressure(eng, user, target, move, events):
     side = eng.side_of(user)
     available = [s for s in _ACUPRESSURE_STATS if user.stages.get(s, 0) < 6]
     if not available:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     chosen = eng.rng.choice(available)
     applied = user.modify_stage(chosen, 2)
     if applied:
-        events.append(Event(E.STAT_CHANGE, side,
-                            {"pokemon": user.name, "stat": chosen,
-                             "change": applied,
-                             "stage": user.stages[chosen]}))
+        events.append(eng.event(E.STAT_CHANGE, user,
+                                {"pokemon": user.name, "stat": chosen,
+                                 "change": applied,
+                                 "stage": user.stages[chosen]}, side=side))
 
 
 @handler("nightmare")
 def _nightmare(eng, user, target, move, events):
     side = eng.side_of(user)
     if target.status != "sleep":
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     if target.vol.nightmare:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     target.vol.nightmare = True
-    events.append(Event(E.ABILITY, eng.side_of(target),
-                        {"ability": "nightmare", "pokemon": target.name}))
+    events.append(eng.event(E.ABILITY, target,
+                            {"ability": "nightmare", "pokemon": target.name}))
 
 
 @handler("after-you")
 def _after_you(eng, user, target, move, events):
-    events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+    events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
 
 
 @handler("quick-guard")
 def _quick_guard(eng, user, target, move, events):
-    events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+    events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
 
 
 @handler("wide-guard")
 def _wide_guard(eng, user, target, move, events):
-    events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+    events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
 
 
 @handler("wonder-room")
@@ -1664,11 +1661,11 @@ def _wonder_room(eng, user, target, move, events):
 # Foresight / Odor Sleuth — allow Normal/Fighting to hit Ghost
 def _foresight(eng, user, target, move, events):
     if target.vol.foresight_active:
-        events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
         return
     target.vol.foresight_active = True
-    events.append(Event(E.ABILITY, eng.side_of(target),
-                        {"ability": "foresight", "pokemon": target.name}))
+    events.append(eng.event(E.ABILITY, target,
+                            {"ability": "foresight", "pokemon": target.name}))
 
 HANDLERS["foresight"] = _foresight
 HANDLERS["odor-sleuth"] = _foresight
@@ -1677,11 +1674,11 @@ HANDLERS["odor-sleuth"] = _foresight
 @handler("miracle-eye")
 def _miracle_eye(eng, user, target, move, events):
     if target.vol.miracle_eye_active:
-        events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
         return
     target.vol.miracle_eye_active = True
-    events.append(Event(E.ABILITY, eng.side_of(target),
-                        {"ability": "miracle-eye", "pokemon": target.name}))
+    events.append(eng.event(E.ABILITY, target,
+                            {"ability": "miracle-eye", "pokemon": target.name}))
 
 
 @handler("disable")
@@ -1690,13 +1687,13 @@ def _disable(eng, user, target, move, events):
     last = target.vol.last_move
     slot = target.state.move_slot(last) if last else None
     if not last or target.vol.disable_turns > 0 or slot is None or slot.pp <= 0:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     target.vol.disabled_move = last
     target.vol.disable_turns = 4
-    events.append(Event(E.TRAPPED, eng.side_of(target),
-                        {"pokemon": target.name, "move": move.name,
-                         "disabled": last}))
+    events.append(eng.event(E.TRAPPED, target,
+                            {"pokemon": target.name, "move": move.name,
+                             "disabled": last}))
 
 
 @handler("wish")
@@ -1704,76 +1701,76 @@ def _wish(eng, user, target, move, events):
     side = eng.side_of(user)
     ss = eng.sides[side]
     if ss.wish_turns > 0:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     ss.wish_turns = 2
     ss.wish_hp = max(1, user.max_hp // 2)
-    events.append(Event(E.ABILITY, side,
-                        {"ability": "wish", "pokemon": user.name}))
+    events.append(eng.event(E.ABILITY, user,
+                            {"ability": "wish", "pokemon": user.name}, side=side))
 
 
 @handler("substitute")
 def _substitute(eng, user, target, move, events):
     side = eng.side_of(user)
     if user.vol.substitute_hp > 0:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     cost = max(1, user.max_hp // 4)
     if user.current_hp <= cost:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     user.take_damage(cost)
     user.vol.substitute_hp = cost
-    events.append(Event(E.DAMAGE, side,
-                        {"pokemon": user.name, "amount": cost,
-                         "remaining_hp": user.current_hp, "max_hp": user.max_hp,
-                         "substitute_set": True, "crit": False, "effectiveness": 1.0}))
-    events.append(Event(E.PROTECTED, side,
-                        {"pokemon": user.name, "setup": True, "substitute": True}))
+    events.append(eng.event(E.DAMAGE, user,
+                            {"pokemon": user.name, "amount": cost,
+                             "remaining_hp": user.current_hp, "max_hp": user.max_hp,
+                             "substitute_set": True, "crit": False, "effectiveness": 1.0}, side=side))
+    events.append(eng.event(E.PROTECTED, user,
+                            {"pokemon": user.name, "setup": True, "substitute": True}, side=side))
 
 
 @handler("sleep-talk")
 def _sleep_talk(eng, user, target, move, events):
     side = eng.side_of(user)
     if user.status != "sleep":
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     exclude = {"sleep-talk", "snore", "focus-punch", "uproar"}
     usable = [s for s in user.state.moves if s.move_id not in exclude and s.pp > 0]
     if not usable:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     chosen_slot = eng.rng.choice(usable)
     if not eng.data.has_move(chosen_slot.move_id):
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     chosen = eng.data.move(chosen_slot.move_id)
-    events.append(Event(E.ABILITY, side,
-                        {"ability": "sleep-talk", "pokemon": user.name,
-                         "chosen": chosen.id}))
+    events.append(eng.event(E.ABILITY, user,
+                            {"ability": "sleep-talk", "pokemon": user.name,
+                             "chosen": chosen.id}, side=side))
     execute_move(eng, side, chosen, events)
 
 
 def _trick_swap(eng, user, target, move, events):
     side = eng.side_of(user)
     if passives.abil(target) == "sticky-hold":
-        events.append(Event(E.ABILITY, eng.side_of(target),
-                            {"ability": "sticky-hold", "pokemon": target.name}))
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.ABILITY, target,
+                                {"ability": "sticky-hold", "pokemon": target.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     user_item = user.state.held_item
     target_item = target.state.held_item
     if user_item == target_item:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     user.state.held_item = target_item
     target.state.held_item = user_item
-    events.append(Event(E.ITEM_HELD, side,
-                        {"item": target_item or "none",
-                         "pokemon": user.name, "trick": True}))
-    events.append(Event(E.ITEM_HELD, eng.side_of(target),
-                        {"item": user_item or "none",
-                         "pokemon": target.name, "trick": True}))
+    events.append(eng.event(E.ITEM_HELD, user,
+                            {"item": target_item or "none",
+                             "pokemon": user.name, "trick": True}, side=side))
+    events.append(eng.event(E.ITEM_HELD, target,
+                            {"item": user_item or "none",
+                             "pokemon": target.name, "trick": True}))
 
 HANDLERS["trick"] = _trick_swap
 HANDLERS["switcheroo"] = _trick_swap
@@ -1785,23 +1782,23 @@ def _skill_swap(eng, user, target, move, events):
     user_abil = passives.abil(user)
     target_abil = passives.abil(target)
     if not user_abil or not target_abil or user_abil == target_abil:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     user.vol.ability_override = target_abil
     target.vol.ability_override = user_abil
-    events.append(Event(E.ABILITY, side,
-                        {"ability": user_abil, "pokemon": user.name,
-                         "swapped_to": target_abil}))
-    events.append(Event(E.ABILITY, eng.side_of(target),
-                        {"ability": target_abil, "pokemon": target.name,
-                         "swapped_to": user_abil}))
+    events.append(eng.event(E.ABILITY, user,
+                            {"ability": user_abil, "pokemon": user.name,
+                             "swapped_to": target_abil}, side=side))
+    events.append(eng.event(E.ABILITY, target,
+                            {"ability": target_abil, "pokemon": target.name,
+                             "swapped_to": user_abil}))
 
 
 @handler("psycho-shift")
 def _psycho_shift(eng, user, target, move, events):
     side = eng.side_of(user)
     if not user.status or target.status:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     status = user.status
     user.status = None
@@ -1810,14 +1807,14 @@ def _psycho_shift(eng, user, target, move, events):
     ok = apply_status(eng, target, transferred, events)
     if not ok:
         user.status = status
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
 
 
 @handler("heart-swap")
 def _heart_swap(eng, user, target, move, events):
     user.stages, target.stages = dict(target.stages), dict(user.stages)
-    events.append(Event(E.STAGES_RESET, eng.side_of(user),
-                        {"pokemon": user.name, "swap": "heart"}))
+    events.append(eng.event(E.STAGES_RESET, user,
+                            {"pokemon": user.name, "swap": "heart"}))
 
 
 def _stat_split(stat_list):
@@ -1827,8 +1824,8 @@ def _stat_split(stat_list):
             avg = (user.stats[stat] + target.stats[stat]) // 2
             user.state.stats[stat] = avg
             target.state.stats[stat] = avg
-        events.append(Event(E.STAGES_RESET, side,
-                            {"pokemon": user.name, "split": stat_list}))
+        events.append(eng.event(E.STAGES_RESET, user,
+                                {"pokemon": user.name, "split": stat_list}, side=side))
     return fn
 
 HANDLERS["guard-split"] = _stat_split(["defense", "special_defense"])
@@ -1841,26 +1838,26 @@ def _power_trick(eng, user, target, move, events):
     user.state.stats["attack"], user.state.stats["defense"] = (
         user.state.stats["defense"], user.state.stats["attack"])
     user.vol.power_trick_swapped = not user.vol.power_trick_swapped
-    events.append(Event(E.STAT_CHANGE, side,
-                        {"pokemon": user.name, "power_trick": True,
-                         "swapped": user.vol.power_trick_swapped}))
+    events.append(eng.event(E.STAT_CHANGE, user,
+                            {"pokemon": user.name, "power_trick": True,
+                             "swapped": user.vol.power_trick_swapped}, side=side))
 
 
 @handler("soak")
 def _soak(eng, user, target, move, events):
     target.vol.type_override = ["water"]
-    events.append(Event(E.ABILITY, eng.side_of(target),
-                        {"ability": "soak", "pokemon": target.name,
-                         "type": "water"}))
+    events.append(eng.event(E.ABILITY, target,
+                            {"ability": "soak", "pokemon": target.name,
+                             "type": "water"}))
 
 
 @handler("reflect-type")
 def _reflect_type(eng, user, target, move, events):
     side = eng.side_of(user)
     user.vol.type_override = list(target.types)
-    events.append(Event(E.ABILITY, side,
-                        {"ability": "reflect-type", "pokemon": user.name,
-                         "types": list(target.types)}))
+    events.append(eng.event(E.ABILITY, user,
+                            {"ability": "reflect-type", "pokemon": user.name,
+                             "types": list(target.types)}, side=side))
 
 
 @handler("conversion")
@@ -1873,13 +1870,13 @@ def _conversion(eng, user, target, move, events):
         and eng.data.move(s.move_id).type not in ("typeless", None)
     })
     if not types_available:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     chosen = eng.rng.choice(sorted(types_available))
     user.vol.type_override = [chosen]
-    events.append(Event(E.ABILITY, side,
-                        {"ability": "conversion", "pokemon": user.name,
-                         "type": chosen}))
+    events.append(eng.event(E.ABILITY, user,
+                            {"ability": "conversion", "pokemon": user.name,
+                             "type": chosen}, side=side))
 
 
 _ALL_TYPES = ["normal", "fire", "water", "electric", "grass", "ice",
@@ -1892,22 +1889,22 @@ def _conversion2(eng, user, target, move, events):
     side = eng.side_of(user)
     last = target.vol.last_move
     if not last or not eng.data.has_move(last):
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     last_type = eng.data.move(last).type
     if last_type in ("typeless", None):
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     resistant = [t for t in _ALL_TYPES
                  if eng.data.effectiveness(last_type, [t]) < 1.0]
     if not resistant:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     chosen = eng.rng.choice(resistant)
     user.vol.type_override = [chosen]
-    events.append(Event(E.ABILITY, side,
-                        {"ability": "conversion-2", "pokemon": user.name,
-                         "type": chosen}))
+    events.append(eng.event(E.ABILITY, user,
+                            {"ability": "conversion-2", "pokemon": user.name,
+                             "type": chosen}, side=side))
 
 
 @handler("camouflage")
@@ -1915,9 +1912,9 @@ def _camouflage(eng, user, target, move, events):
     side = eng.side_of(user)
     new_type = "normal"  # No terrain in Gen 5; indoor/no terrain = Normal
     user.vol.type_override = [new_type]
-    events.append(Event(E.ABILITY, side,
-                        {"ability": "camouflage", "pokemon": user.name,
-                         "type": new_type}))
+    events.append(eng.event(E.ABILITY, user,
+                            {"ability": "camouflage", "pokemon": user.name,
+                             "type": new_type}, side=side))
 
 
 @handler("nature-power")
@@ -1925,12 +1922,12 @@ def _nature_power(eng, user, target, move, events):
     side = eng.side_of(user)
     chosen_id = "tri-attack"  # Gen 5 Wi-Fi / no terrain: Tri Attack
     if not eng.data.has_move(chosen_id):
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     chosen = eng.data.move(chosen_id)
-    events.append(Event(E.ABILITY, side,
-                        {"ability": "nature-power", "pokemon": user.name,
-                         "chosen": chosen_id}))
+    events.append(eng.event(E.ABILITY, user,
+                            {"ability": "nature-power", "pokemon": user.name,
+                             "chosen": chosen_id}, side=side))
     execute_move(eng, side, chosen, events)
 
 
@@ -1938,7 +1935,7 @@ def _nature_power(eng, user, target, move, events):
 def _lunar_dance(eng, user, target, move, events):
     side = eng.side_of(user)
     if not eng.bench(side):
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     eng.sides[side].lunar_dance = True
     user.take_damage(user.current_hp)
@@ -1950,12 +1947,12 @@ def _recycle(eng, user, target, move, events):
     side = eng.side_of(user)
     item = user.vol.last_used_item
     if not item or user.state.held_item:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     user.state.held_item = item
     user.vol.last_used_item = None
-    events.append(Event(E.ITEM_HELD, side,
-                        {"item": item, "pokemon": user.name, "recycle": True}))
+    events.append(eng.event(E.ITEM_HELD, user,
+                            {"item": item, "pokemon": user.name, "recycle": True}, side=side))
 
 
 @handler("mirror-move")
@@ -1963,7 +1960,7 @@ def _mirror_move(eng, user, target, move, events):
     side = eng.side_of(user)
     last = user.vol.last_received_move
     if not last or not eng.data.has_move(last):
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     chosen = eng.data.move(last)
     execute_move(eng, side, chosen, events)
@@ -1984,7 +1981,7 @@ def _trick_room(eng, user, target, move, events):
 def _gravity(eng, user, target, move, events):
     side = eng.side_of(user)
     if eng.gravity_turns > 0:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     eng.gravity_turns = 5
     events.append(Event(E.SCREEN_START, None, {"screen": "gravity"}))
@@ -2027,13 +2024,13 @@ def _assist(eng, user, target, move, events):
                         and eng.data.has_move(slot.move_id):
                     available.append(slot.move_id)
     if not available:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     chosen_id = eng.rng.choice(sorted(set(available)))
     chosen = eng.data.move(chosen_id)
-    events.append(Event(E.ABILITY, side,
-                        {"ability": "assist", "pokemon": user.name,
-                         "chosen": chosen_id}))
+    events.append(eng.event(E.ABILITY, user,
+                            {"ability": "assist", "pokemon": user.name,
+                             "chosen": chosen_id}, side=side))
     execute_move(eng, side, chosen, events)
 
 
@@ -2042,19 +2039,19 @@ def _sketch(eng, user, target, move, events):
     side = eng.side_of(user)
     last = target.vol.last_move
     if not last or last == "sketch" or not eng.data.has_move(last):
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     slot = user.state.move_slot("sketch")
     if slot is None:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     new_mv = eng.data.move(last)
     slot.move_id = last
     slot.pp = new_mv.pp
     slot.pp_max = new_mv.pp
-    events.append(Event(E.ABILITY, side,
-                        {"ability": "sketch", "pokemon": user.name,
-                         "move": last}))
+    events.append(eng.event(E.ABILITY, user,
+                            {"ability": "sketch", "pokemon": user.name,
+                             "move": last}, side=side))
 
 
 @handler("mimic")
@@ -2062,12 +2059,12 @@ def _mimic(eng, user, target, move, events):
     side = eng.side_of(user)
     last = target.vol.last_move
     if not last or not eng.data.has_move(last):
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     chosen = eng.data.move(last)
-    events.append(Event(E.ABILITY, side,
-                        {"ability": "mimic", "pokemon": user.name,
-                         "move": last}))
+    events.append(eng.event(E.ABILITY, user,
+                            {"ability": "mimic", "pokemon": user.name,
+                             "move": last}, side=side))
     execute_move(eng, side, chosen, events)
 
 
@@ -2075,21 +2072,21 @@ def _mimic(eng, user, target, move, events):
 def _magic_coat(eng, user, target, move, events):
     side = eng.side_of(user)
     if user.vol.magic_coat_active:
-        events.append(Event(E.MOVE_FAILED, side, {"move": move.name}))
+        events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     user.vol.magic_coat_active = True
-    events.append(Event(E.PROTECTED, side,
-                        {"pokemon": user.name, "setup": True, "magic_coat": True}))
+    events.append(eng.event(E.PROTECTED, user,
+                            {"pokemon": user.name, "setup": True, "magic_coat": True}, side=side))
 
 
 @handler("quash")
 def _quash(eng, user, target, move, events):
     # Doubles-only: no effect in singles
-    events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+    events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
 
 
 @handler("me-first")
 def _me_first(eng, user, target, move, events):
     # Me First requires knowing the foe's not-yet-executed move this turn,
     # which isn't accessible after actions are submitted simultaneously.
-    events.append(Event(E.MOVE_FAILED, eng.side_of(user), {"move": move.name}))
+    events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))

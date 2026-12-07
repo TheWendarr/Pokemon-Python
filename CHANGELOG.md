@@ -4,6 +4,14 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Slot-aware battle events
+- Battle events about a battler carry its `slot` (also in `to_dict`), so
+  double battles show hits, faints and status on the right Pokemon even
+  when both foes are the same species.
+- Fixed: in doubles, Roar, Whirlwind, Dragon Tail, Red Card and Eject
+  Button replaced the Pokemon in slot 0 instead of the one hit, and a
+  switch during a move from slot 1 (Baton Pass, Red Card) could be lost.
+
 ### Verification commands
 - **`pkmn-check DIR`** floods the world with the engine's movement rules
   for each story stage in `gates.json` and checks every NPC, sign, warp

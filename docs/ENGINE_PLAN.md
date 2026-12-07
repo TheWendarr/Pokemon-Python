@@ -434,6 +434,29 @@ and `to_dict` includes it.
 **Done when** the fallback never triggers in the doubles test suite.
 This also unblocks triple battles later.
 
+**Built (2026-12-07).** `Event.slot`, set through
+`BattleEngine.event(type, bp, data, side=None)` (on the engine rather
+than `Event.of`, because the slot comes from the engine's field). About
+380 call sites in `engine.py`, `moves.py` and `passives.py` moved over
+by a script that kept their layout: an event about a battler gets its
+slot, including move-failed and missed events about the move's user.
+Events about a whole side (screens, hazards, running, catching) keep
+`slot=None`. `battle_doubles._event_keys` reads the slot; name matching
+is left as `_guess_key` and counts `slot_fallbacks`. Tests: every event
+naming a battler in 12 seeded random doubles battles (mirror teams included)
+has the slot that holds it, a mirror match, and Roar.
+
+Writing the tests found two doubles bugs, now fixed:
+- Roar, Whirlwind, Dragon Tail, Red Card and Eject Button always
+  replaced the Pokemon in slot 0, whichever one was hit.
+- While a doubles move runs, slot 0 is pointed at the actor so the
+  singles move code works. A switch during a slot-1 move (Baton Pass,
+  Red Card) wrote into that stand-in, so the move's cleanup undid it
+  (found by reading the code; the test data has no Baton Pass or held
+  items to test it with). The
+  engine now keeps the real field in `field(side)` during the move,
+  `_set_active` writes to it, and the move ends by restoring it.
+
 ---
 
 ## D. Saves (M)
@@ -728,16 +751,17 @@ zip in `test_examples_boot.py`.
 | H | Hot reload | M | 5 | E |
 | J | Zipped game folders | M | 5 | E, H |
 
-**Progress (2026-12-06):** A, A2, B1, B (elevation and stairs, see
-B.7), D (saves), E (authoring kit) and F (verification commands) are done,
-see their "Built" notes; see the CHANGELOG's
-"Engine foundations" entry. Two pieces deliberately stayed out:
+**Progress (2026-12-07):** A, A2, B1, B (elevation and stairs, see
+B.7), D (saves), E (authoring kit), F (verification commands) and C
+(slot-aware events) are done, see their "Built" notes; see the
+CHANGELOG's "Engine foundations" entry. Left: G, I, H and J. Two pieces
+deliberately stayed out:
 - The battle engine still assigns status strings itself. A test checks
   every one is a `Status`, which gives the safety without touching ~40
   call sites.
 - `pkmn-lint` still reads maps with raw `pytmx` so it runs without
-  pygame. Its only map rule is "objects stand on unblocked tiles", not
-  movement, so it is moved onto `Nav` with the elevation checks in F4.
+  pygame. Its only map rule is "objects stand on unblocked tiles";
+  movement and reachability are `pkmn-check`'s job (F).
 
 Suggested first sprint: **A, A2 and B1**. They are small, carry little
 risk and change nothing visible, and they unblock the stairs work and

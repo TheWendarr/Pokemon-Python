@@ -4,10 +4,12 @@ replacements and the two-on-two layout.
 A double battle plays out on the same step timeline as a single one
 (battle_timeline). The difference is what a step is keyed by: in
 singles every per-battler table (HP shown, hit flash, faint, sprite on
-show) is keyed by side, in doubles by a (side, slot) pair. The engine's
-events name the Pokemon but not its slot, so `_event_keys` follows the
-board as the events go by (SEND_IN carries the slot) to pin each event
-on the battler it is about.
+show) is keyed by side, in doubles by a (side, slot) pair. The engine
+fills each event's `slot` with the field position of the battler it is
+about, so `_event_keys` reads the key straight off the event. Events
+about a whole side (screens, hazards) go to the battler acting.
+Matching by name is only a fallback for events built without a slot;
+`slot_fallbacks` counts them, and the doubles tests keep it at zero.
 
 Each turn the player gives a command to each of their battlers in turn
 (FIGHT / BAG / PKMN / RUN; B on the second goes back to the first), and
@@ -84,28 +86,17 @@ class DoublesMixin:
                 keys.append(None)
                 continue
             if ev.type == E.SEND_IN:
-                k = (side, d.get("slot", 0))
+                k = (side, ev.slot if ev.slot is not None else d.get("slot", 0))
                 board[k] = d.get("pokemon")
                 down.discard(k)
                 keys.append(k)
                 continue
-            name = d.get("pokemon")
-            cands = [k for k in sorted(board)
-                     if k[0] == side and board[k] == name] if name else []
-            if len(cands) > 1:                   # two battlers share a name
-                cands = [k for k in cands if k not in down] or cands
-                if ev.type == E.MOVE_USED:
-                    cands = [k for k in cands if k not in acted] or cands
-                elif actor in cands:
-                    cands = [actor]
-            if cands:
-                k = cands[0]
-            elif actor is not None and actor[0] == side:
-                k = actor                        # "...but it missed!" etc.
+            if ev.slot is not None:
+                k = (side, ev.slot)
+            elif "pokemon" not in d and actor is not None and actor[0] == side:
+                k = actor                        # a side-wide effect of a move
             else:
-                live = [k for k in sorted(board)
-                        if k[0] == side and k not in down]
-                k = live[0] if live else (side, 0)
+                k = self._guess_key(ev, board, down, acted, actor)
             if ev.type == E.MOVE_USED:
                 acted.add(k)
                 actor = k
@@ -113,6 +104,31 @@ class DoublesMixin:
                 down.add(k)
             keys.append(k)
         return keys
+
+    def _guess_key(self, ev, board, down, acted, actor):
+        """Pin an event without a slot on a battler by name. Only events
+        built outside `BattleEngine.event` get here."""
+        if "pokemon" in ev.data:
+            self.slot_fallbacks = getattr(self, "slot_fallbacks", 0) + 1
+        side, d = ev.side, ev.data
+        name = d.get("pokemon")
+        cands = [k for k in sorted(board)
+                 if k[0] == side and board[k] == name] if name else []
+        if len(cands) > 1:                   # two battlers share a name
+            cands = [k for k in cands if k not in down] or cands
+            if ev.type == E.MOVE_USED:
+                cands = [k for k in cands if k not in acted] or cands
+            elif actor in cands:
+                cands = [actor]
+        if cands:
+            k = cands[0]
+        elif actor is not None and actor[0] == side:
+            k = actor                        # "...but it missed!" etc.
+        else:
+            live = [k for k in sorted(board)
+                    if k[0] == side and k not in down]
+            k = live[0] if live else (side, 0)
+        return k
 
     # ── command input ────────────────────────────────────────────────
     def _cmd_mon(self):

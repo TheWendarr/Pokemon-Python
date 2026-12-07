@@ -75,6 +75,9 @@ class BattleEngine:
         self.magic_room: int = 0
         self.wonder_room: int = 0
         self.log: list[Event] = []
+        # The real field while _do_move_doubles points slot 0 at the actor.
+        self._true_slots: dict[str, list[int]] = {}
+        self._acting_slot: Optional[int] = None
         ev = [Event(E.BATTLE_START, None, {"wild": wild})]
         for side in SIDES:
             for slot in range(len(self.active_slots[side])):
@@ -103,7 +106,18 @@ class BattleEngine:
 
     def _set_active(self, side: str, party_index: int, slot: int = 0) -> None:
         """Point a slot at a new party member, keeping active_idx (slot 0
-        mirror) and active_slots in sync."""
+        mirror) and active_slots in sync. During a doubles move, when slot
+        0 stands in for the actor, `slot` is still the real slot: the
+        change goes to the real field and to the stand-in if it is the
+        actor's."""
+        if side in self._true_slots:
+            self._true_slots[side][slot] = party_index
+            if slot == self._acting_slot:
+                self.active_slots[side][0] = party_index
+                self.active_idx[side] = party_index
+            if slot != 0:
+                self.active_slots[side][slot] = party_index
+            return
         self.active_slots[side][slot] = party_index
         if slot == 0:
             self.active_idx[side] = party_index
@@ -117,12 +131,37 @@ class BattleEngine:
                 return side
         return "?"
 
+    def field(self, side: str) -> list[int]:
+        """Party indexes on the field by slot. Unlike `active_slots`, it
+        is right during a doubles move, when slot 0 stands in for the
+        actor."""
+        return self._true_slots.get(side) or self.active_slots[side]
+
+    def slot_of(self, bp: BattlePokemon, side: Optional[str] = None) -> Optional[int]:
+        """The field slot `bp` stands in, or None if it isn't on the field."""
+        side = side or self.side_of(bp)
+        party = self.parties.get(side, [])
+        for slot, idx in enumerate(self.field(side) if party else []):
+            if party[idx] is bp:
+                return slot
+        return None
+
+    def event(self, type: E, bp: BattlePokemon, data: Optional[dict] = None,
+              side: Optional[str] = None) -> Event:
+        """An event about battler `bp`, with its side and slot filled in.
+        Pass `side` when the event belongs to a different side than the
+        battler (the slot is then left out)."""
+        own = self.side_of(bp)
+        side = own if side is None else side
+        slot = self.slot_of(bp, own) if side == own else None
+        return Event(type, side, data if data is not None else {}, slot)
+
     def _send_in_event(self, side: str, slot: int = 0) -> Event:
-        idx = self.active_slots[side][slot]
+        idx = self.field(side)[slot]
         bp = self.parties[side][idx]
         return Event(E.SEND_IN, side, {"pokemon": bp.name, "level": bp.level,
                                        "hp": bp.current_hp, "max_hp": bp.max_hp,
-                                       "party_index": idx, "slot": slot})
+                                       "party_index": idx, "slot": slot}, slot)
 
     def crit_chance_for(self, user: BattlePokemon, move,
                         defender: Optional[BattlePokemon] = None) -> float:
@@ -150,11 +189,11 @@ class BattleEngine:
     def announce_faint(self, bp: BattlePokemon, events) -> None:
         if bp.fainted and not getattr(bp, "_faint_announced", False):
             bp._faint_announced = True
-            events.append(Event(E.FAINT, self.side_of(bp), {"pokemon": bp.name}))
+            events.append(self.event(E.FAINT, bp, {"pokemon": bp.name}))
 
     def bench(self, side: str) -> list[int]:
         return [i for i, bp in enumerate(self.parties[side])
-                if i not in self.active_slots[side] and not bp.fainted]
+                if i not in self.field(side) and not bp.fainted]
 
     def screened(self, defender_side: str, move) -> bool:
         ss = self.sides[defender_side]
@@ -282,8 +321,8 @@ class BattleEngine:
             elif it == "custap-berry" and bp.current_hp * 4 <= bp.max_hp:
                 bp.state.held_item = None
                 passives.on_item_consumed(bp, "custap-berry")
-                events.append(Event(E.ITEM_HELD, s,
-                                    {"item": "custap-berry", "pokemon": bp.name}))
+                events.append(self.event(E.ITEM_HELD, bp,
+                                         {"item": "custap-berry", "pokemon": bp.name}, side=s))
                 speed_override[s] = 999999
             elif it in ("lagging-tail", "full-incense"):
                 speed_override[s] = -999999
@@ -395,16 +434,16 @@ class BattleEngine:
 
     # ── switch-in pipeline (hazards, then abilities) ─────────────────
     def _switch_in_effects(self, side: str, events, slot: int = 0) -> None:
-        bp = self.parties[side][self.active_slots[side][slot]]
+        bp = self.parties[side][self.field(side)[slot]]
         ss = self.sides[side]
         if ss.stealth_rock and not bp.fainted and not passives.magic_guard(bp):
             eff = self.data.effectiveness("rock", bp.types)
             if eff > 0:
                 dmg = max(1, int(bp.max_hp * eff) // 8)
                 bp.take_damage(dmg)
-                events.append(Event(E.HAZARD_DAMAGE, side,
-                                    {"hazard": "stealth-rock", "pokemon": bp.name,
-                                     "amount": dmg, "remaining_hp": bp.current_hp}))
+                events.append(self.event(E.HAZARD_DAMAGE, bp,
+                                         {"hazard": "stealth-rock", "pokemon": bp.name,
+                                          "amount": dmg, "remaining_hp": bp.current_hp}, side=side))
                 self.announce_faint(bp, events)
         grounded = (self.gravity_turns > 0
                     or ("flying" not in bp.types
@@ -413,15 +452,15 @@ class BattleEngine:
         if not bp.fainted and grounded and ss.spikes > 0 and not passives.magic_guard(bp):
             dmg = max(1, bp.max_hp // {1: 8, 2: 6}.get(ss.spikes, 4))
             bp.take_damage(dmg)
-            events.append(Event(E.HAZARD_DAMAGE, side,
-                                {"hazard": "spikes", "pokemon": bp.name,
-                                 "amount": dmg, "remaining_hp": bp.current_hp}))
+            events.append(self.event(E.HAZARD_DAMAGE, bp,
+                                     {"hazard": "spikes", "pokemon": bp.name,
+                                      "amount": dmg, "remaining_hp": bp.current_hp}, side=side))
             self.announce_faint(bp, events)
         if not bp.fainted and grounded and ss.toxic_spikes > 0:
             if "poison" in bp.types:
                 ss.toxic_spikes = 0
-                events.append(Event(E.HAZARD_CLEARED, side,
-                                    {"hazard": "toxic-spikes", "pokemon": bp.name}))
+                events.append(self.event(E.HAZARD_CLEARED, bp,
+                                         {"hazard": "toxic-spikes", "pokemon": bp.name}, side=side))
             else:
                 movex.apply_status(self, bp,
                                    "poison" if ss.toxic_spikes == 1 else "toxic",
@@ -432,20 +471,20 @@ class BattleEngine:
             bp.vol.toxic_counter = 0
             healed = bp.heal(bp.max_hp)
             if healed:
-                events.append(Event(E.HEAL, side,
-                                    {"pokemon": bp.name, "amount": healed,
-                                     "remaining_hp": bp.current_hp,
-                                     "healing_wish": True}))
+                events.append(self.event(E.HEAL, bp,
+                                         {"pokemon": bp.name, "amount": healed,
+                                          "remaining_hp": bp.current_hp,
+                                          "healing_wish": True}, side=side))
         if not bp.fainted and ss.lunar_dance:
             ss.lunar_dance = False
             bp.status = None
             bp.vol.toxic_counter = 0
             healed = bp.heal(bp.max_hp)
             if healed:
-                events.append(Event(E.HEAL, side,
-                                    {"pokemon": bp.name, "amount": healed,
-                                     "remaining_hp": bp.current_hp,
-                                     "lunar_dance": True}))
+                events.append(self.event(E.HEAL, bp,
+                                         {"pokemon": bp.name, "amount": healed,
+                                          "remaining_hp": bp.current_hp,
+                                          "lunar_dance": True}, side=side))
             # Also restore all PP
             for slot in bp.state.moves:
                 slot.pp = slot.pp_max
@@ -477,7 +516,7 @@ class BattleEngine:
         if user.vol.recharging:
             user.vol.recharging = False
             user.vol.has_moved = True
-            events.append(Event(E.RECHARGING, side, {"pokemon": user.name}))
+            events.append(self.event(E.RECHARGING, user, {"pokemon": user.name}, side=side))
             return
 
         if targets is None and target.fainted:
@@ -510,15 +549,15 @@ class BattleEngine:
             user.vol.charging = move.id
             user.vol.semi_invulnerable = movex.CHARGE_MOVES[move.id]
             user.vol.has_moved = True
-            events.append(Event(E.CHARGING, side, {"pokemon": user.name,
-                                                   "move": move.name}))
+            events.append(self.event(E.CHARGING, user, {"pokemon": user.name,
+                                                        "move": move.name}, side=side))
             if move.id == "skull-bash":
                 applied = user.modify_stage("defense", 1)
                 if applied:
-                    events.append(Event(E.STAT_CHANGE, side,
-                                        {"pokemon": user.name, "stat": "defense",
-                                         "change": applied,
-                                         "stage": user.stages["defense"]}))
+                    events.append(self.event(E.STAT_CHANGE, user,
+                                             {"pokemon": user.name, "stat": "defense",
+                                              "change": applied,
+                                              "stage": user.stages["defense"]}, side=side))
             return
 
         if releasing:
@@ -583,9 +622,9 @@ class BattleEngine:
             if not user.fainted and user.vol.confusion_turns <= 0 \
                     and not passives.confusion_blocked(user):
                 user.vol.confusion_turns = self.rng.randint(2, 5)
-                events.append(Event(E.CONFUSED, side, {"pokemon": user.name,
-                                                       "start": True,
-                                                       "fatigue": True}))
+                events.append(self.event(E.CONFUSED, user, {"pokemon": user.name,
+                                                            "start": True,
+                                                            "fatigue": True}, side=side))
 
     def _can_act(self, side, user: BattlePokemon, move, events) -> bool:
         """Pre-move incapacity gauntlet: truant -> sleep/freeze -> flinch ->
@@ -594,9 +633,9 @@ class BattleEngine:
         if passives.abil(user) == "truant":
             if user.vol.truant_resting:
                 user.vol.truant_resting = False
-                events.append(Event(E.ABILITY, side,
-                                    {"ability": "truant", "pokemon": user.name,
-                                     "loafing": True}))
+                events.append(self.event(E.ABILITY, user,
+                                         {"ability": "truant", "pokemon": user.name,
+                                          "loafing": True}, side=side))
                 return False
             else:
                 user.vol.truant_resting = True
@@ -611,60 +650,60 @@ class BattleEngine:
                 user.vol.sleep_turns = base
             if user.vol.sleep_turns > 0:
                 user.vol.sleep_turns -= 1
-                events.append(Event(E.ASLEEP, side, {"pokemon": user.name}))
+                events.append(self.event(E.ASLEEP, user, {"pokemon": user.name}, side=side))
                 if move.id != "sleep-talk":
                     return False
                 # Sleep Talk fires while asleep; fall through to execute
             else:
                 user.status = None
-                events.append(Event(E.WOKE_UP, side, {"pokemon": user.name}))
+                events.append(self.event(E.WOKE_UP, user, {"pokemon": user.name}, side=side))
         elif user.status == "freeze":
             if "defrost" in move.flags or self.rng.random() < 0.20:
                 user.status = None
-                events.append(Event(E.THAWED, side, {"pokemon": user.name}))
+                events.append(self.event(E.THAWED, user, {"pokemon": user.name}, side=side))
             else:
-                events.append(Event(E.FROZEN, side, {"pokemon": user.name}))
+                events.append(self.event(E.FROZEN, user, {"pokemon": user.name}, side=side))
                 return False
 
         if user.vol.flinched:
-            events.append(Event(E.FLINCHED, side, {"pokemon": user.name}))
+            events.append(self.event(E.FLINCHED, user, {"pokemon": user.name}, side=side))
             # Steadfast: flinch causes +1 Speed
             if passives.abil(user) == "steadfast":
                 applied = user.modify_stage("speed", 1)
                 if applied:
-                    events.append(Event(E.ABILITY, side,
-                                        {"ability": "steadfast", "pokemon": user.name}))
-                    events.append(Event(E.STAT_CHANGE, side,
-                                        {"pokemon": user.name, "stat": "speed",
-                                         "change": applied,
-                                         "stage": user.stages["speed"]}))
+                    events.append(self.event(E.ABILITY, user,
+                                             {"ability": "steadfast", "pokemon": user.name}, side=side))
+                    events.append(self.event(E.STAT_CHANGE, user,
+                                             {"pokemon": user.name, "stat": "speed",
+                                              "change": applied,
+                                              "stage": user.stages["speed"]}, side=side))
             return False
 
         if user.vol.confusion_turns > 0:
             user.vol.confusion_turns -= 1
             if user.vol.confusion_turns == 0:
-                events.append(Event(E.CONFUSION_ENDED, side, {"pokemon": user.name}))
+                events.append(self.event(E.CONFUSION_ENDED, user, {"pokemon": user.name}, side=side))
             else:
-                events.append(Event(E.CONFUSED, side, {"pokemon": user.name, "start": False}))
+                events.append(self.event(E.CONFUSED, user, {"pokemon": user.name, "start": False}, side=side))
                 if self.rng.random() < 0.5:  # Gen 5: 50% self-hit
                     from .damage import calc_damage
                     dmg, _ = calc_damage(self.data, user, user, movex.CONFUSION_HIT,
                                          rng=self.rng, crit=False)
                     user.take_damage(dmg)
-                    events.append(Event(E.CONFUSION_SELF_HIT, side,
-                                        {"pokemon": user.name, "amount": dmg,
-                                         "remaining_hp": user.current_hp}))
+                    events.append(self.event(E.CONFUSION_SELF_HIT, user,
+                                             {"pokemon": user.name, "amount": dmg,
+                                              "remaining_hp": user.current_hp}, side=side))
                     self.announce_faint(user, events)
                     return False
 
         if user.vol.infatuated and self.rng.random() < 0.5:
-            events.append(Event(E.CONFUSED, side, {"pokemon": user.name,
-                                                   "start": False,
-                                                   "infatuated": True}))
+            events.append(self.event(E.CONFUSED, user, {"pokemon": user.name,
+                                                        "start": False,
+                                                        "infatuated": True}, side=side))
             return False
 
         if user.status == "paralysis" and self.rng.random() < 0.25:
-            events.append(Event(E.FULLY_PARALYZED, side, {"pokemon": user.name}))
+            events.append(self.event(E.FULLY_PARALYZED, user, {"pokemon": user.name}, side=side))
             return False
         return True
 
@@ -672,9 +711,9 @@ class BattleEngine:
         if new_index not in self.bench(side):
             raise BattleError(f"Illegal switch to index {new_index}")
         old = self.active(side)
-        passives.on_switch_out(old, events, side)
+        passives.on_switch_out(old, events, side, 0)
         old.on_switch_out()
-        events.append(Event(E.SWITCH_OUT, side, {"pokemon": old.name}))
+        events.append(self.event(E.SWITCH_OUT, old, {"pokemon": old.name}, side=side))
         self._set_active(side, new_index)
         events.append(self._send_in_event(side))
         self._switch_in_effects(side, events)
@@ -683,9 +722,9 @@ class BattleEngine:
         if new_index not in self.bench(side):
             raise BattleError(f"Illegal switch to index {new_index}")
         old = self.parties[side][self.active_slots[side][slot]]
-        passives.on_switch_out(old, events, side)
+        passives.on_switch_out(old, events, side, slot)
         old.on_switch_out()
-        events.append(Event(E.SWITCH_OUT, side, {"pokemon": old.name}))
+        events.append(self.event(E.SWITCH_OUT, old, {"pokemon": old.name}, side=side))
         self._set_active(side, new_index, slot)
         events.append(self._send_in_event(side, slot))
         self._switch_in_effects(side, events, slot)
@@ -732,15 +771,18 @@ class BattleEngine:
 
         # Point slot 0 at this actor so the existing _do_move bookkeeping
         # (user = self.active(side), PP, choice lock, etc.) operates on it.
-        saved0 = self.active_slots[side][0]
-        saved_idx = self.active_idx[side]
+        self._true_slots = {side: list(self.active_slots[side])}
+        self._acting_slot = cur_slot
         self.active_slots[side][0] = self.active_slots[side][cur_slot]
         self.active_idx[side] = self.active_slots[side][0]
         try:
             self._do_move(side, action, events, targets=targets)
         finally:
-            self.active_slots[side][0] = saved0
-            self.active_idx[side] = saved_idx
+            # Put the real field back, with any switch made during the move.
+            self.active_slots[side] = self._true_slots[side]
+            self.active_idx[side] = self.active_slots[side][0]
+            self._true_slots = {}
+            self._acting_slot = None
 
     def _do_item(self, side: str, action: ItemAction, events) -> None:
         item = self.data.item(action.item_id)
@@ -762,32 +804,32 @@ class BattleEngine:
                 events.append(Event(E.ITEM_FAILED, side,
                                     {"item": item.name, "reason": "no_effect"}))
                 return
-            events.append(Event(E.ITEM_USED, side, {"item": item.name,
-                                                    "pokemon": target.name}))
+            events.append(self.event(E.ITEM_USED, target, {"item": item.name,
+                                                         "pokemon": target.name}, side=side))
             target.state.current_hp = max(1, int(target.max_hp * item.revive))
             target.status = None
             target._faint_announced = False
-            events.append(Event(E.HEAL, side, {"pokemon": target.name,
-                                               "amount": target.current_hp,
-                                               "remaining_hp": target.current_hp}))
+            events.append(self.event(E.HEAL, target, {"pokemon": target.name,
+                                                    "amount": target.current_hp,
+                                                    "remaining_hp": target.current_hp}, side=side))
             return
-        events.append(Event(E.ITEM_USED, side, {"item": item.name,
-                                                "pokemon": target.name}))
+        events.append(self.event(E.ITEM_USED, target, {"item": item.name,
+                                                     "pokemon": target.name}, side=side))
         did = False
         active = self.active(side)
         for stat, change in item.stages:
             applied = active.modify_stage(stat, change)
             if applied:
-                events.append(Event(E.STAT_CHANGE, side,
-                                    {"pokemon": active.name, "stat": stat,
-                                     "change": applied,
-                                     "stage": active.stages[stat]}))
+                events.append(self.event(E.STAT_CHANGE, active,
+                                         {"pokemon": active.name, "stat": stat,
+                                          "change": applied,
+                                          "stage": active.stages[stat]}, side=side))
                 did = True
         if item.crit and active.vol.crit_bonus < item.crit:
             active.vol.crit_bonus = item.crit
-            events.append(Event(E.STAT_CHANGE, side,
-                                {"pokemon": active.name, "stat": "crit_rate",
-                                 "change": item.crit, "stage": item.crit}))
+            events.append(self.event(E.STAT_CHANGE, active,
+                                     {"pokemon": active.name, "stat": "crit_rate",
+                                      "change": item.crit, "stage": item.crit}, side=side))
             did = True
         if item.guard and self.sides[side].mist <= 0:
             self.sides[side].mist = 5
@@ -797,16 +839,16 @@ class BattleEngine:
             amount = target.max_hp if item.heal == -1 else item.heal
             healed = target.heal(amount)
             if healed:
-                events.append(Event(E.HEAL, side, {"pokemon": target.name,
-                                                   "amount": healed,
-                                                   "remaining_hp": target.current_hp}))
+                events.append(self.event(E.HEAL, target, {"pokemon": target.name,
+                                                        "amount": healed,
+                                                        "remaining_hp": target.current_hp}, side=side))
                 did = True
         if item.cures and target.status and ("all" in item.cures or target.status in item.cures):
             cured = target.status
             target.status = None
             target.vol.toxic_counter = 0
-            events.append(Event(E.STATUS_CURED, side, {"pokemon": target.name,
-                                                       "status": cured}))
+            events.append(self.event(E.STATUS_CURED, target, {"pokemon": target.name,
+                                                            "status": cured}, side=side))
             did = True
         if not did:
             events.append(Event(E.ITEM_FAILED, side, {"item": item.name,
@@ -871,7 +913,7 @@ class BattleEngine:
             events.append(Event(E.CATCH_SHAKE, side,
                                 {"shake": s + 1, "critical": critical}))
         if caught:
-            events.append(Event(E.CATCH_SUCCESS, side, {"pokemon": target.name}))
+            events.append(self.event(E.CATCH_SUCCESS, target, {"pokemon": target.name}, side=side))
             self.caught_pokemon = target.state
             self._end_battle("caught", events)
         else:
@@ -894,9 +936,9 @@ class BattleEngine:
                         continue
                     dmg = max(1, bp.max_hp // 16)
                     bp.take_damage(dmg)
-                    events.append(Event(E.WEATHER_DAMAGE, side,
-                                        {"weather": self.weather, "pokemon": bp.name,
-                                         "amount": dmg, "remaining_hp": bp.current_hp}))
+                    events.append(self.event(E.WEATHER_DAMAGE, bp,
+                                             {"weather": self.weather, "pokemon": bp.name,
+                                              "amount": dmg, "remaining_hp": bp.current_hp}, side=side))
                     self.announce_faint(bp, events)
         if self.weather and self.weather_turns > 0:
             self.weather_turns -= 1
@@ -914,10 +956,10 @@ class BattleEngine:
                             and bp.vol.heal_block_turns <= 0:
                         healed = bp.heal(ss.wish_hp)
                         if healed:
-                            events.append(Event(E.HEAL, side,
-                                                {"pokemon": bp.name, "amount": healed,
-                                                 "remaining_hp": bp.current_hp,
-                                                 "wish": True}))
+                            events.append(self.event(E.HEAL, bp,
+                                                     {"pokemon": bp.name, "amount": healed,
+                                                      "remaining_hp": bp.current_hp,
+                                                      "wish": True}, side=side))
         # 2. item/ability residuals (Leftovers, berries, Speed Boost)
         for side in order:
             for bp in self.actives(side):
@@ -929,10 +971,10 @@ class BattleEngine:
                         and bp.current_hp < bp.max_hp:
                     mult = passives.drain_mult(bp)
                     healed = bp.heal(max(1, int(bp.max_hp * mult // 16)))
-                    events.append(Event(E.HEAL, side,
-                                        {"pokemon": bp.name, "amount": healed,
-                                         "remaining_hp": bp.current_hp,
-                                         "ingrain": True}))
+                    events.append(self.event(E.HEAL, bp,
+                                             {"pokemon": bp.name, "amount": healed,
+                                              "remaining_hp": bp.current_hp,
+                                              "ingrain": True}, side=side))
         # 3. Leech Seed
         for side in order:
             for bp in self.actives(side):
@@ -944,16 +986,16 @@ class BattleEngine:
                             if not b.fainted), None)
                 dmg = max(1, bp.max_hp // 8)
                 dealt = bp.take_damage(dmg)
-                events.append(Event(E.LEECH_DRAIN, side,
-                                    {"pokemon": bp.name, "amount": dealt,
-                                     "remaining_hp": bp.current_hp}))
+                events.append(self.event(E.LEECH_DRAIN, bp,
+                                         {"pokemon": bp.name, "amount": dealt,
+                                          "remaining_hp": bp.current_hp}, side=side))
                 self.announce_faint(bp, events)
                 if foe is not None and not foe.fainted and dealt:
                     healed = foe.heal(dealt)
                     if healed:
-                        events.append(Event(E.HEAL, other(side),
-                                            {"pokemon": foe.name, "amount": healed,
-                                             "remaining_hp": foe.current_hp}))
+                        events.append(self.event(E.HEAL, foe,
+                                                 {"pokemon": foe.name, "amount": healed,
+                                                  "remaining_hp": foe.current_hp}, side=other(side)))
         # 4. status damage
         for side in order:
             for bp in self.actives(side):
@@ -969,9 +1011,9 @@ class BattleEngine:
                     continue
                 dmg = max(1, bp.max_hp // 4)
                 bp.take_damage(dmg)
-                events.append(Event(E.STATUS_DAMAGE, side,
-                                    {"pokemon": bp.name, "status": "curse",
-                                     "amount": dmg, "remaining_hp": bp.current_hp}))
+                events.append(self.event(E.STATUS_DAMAGE, bp,
+                                         {"pokemon": bp.name, "status": "curse",
+                                          "amount": dmg, "remaining_hp": bp.current_hp}, side=side))
                 self.announce_faint(bp, events)
         # 5. partial trapping
         for side in order:
@@ -982,13 +1024,13 @@ class BattleEngine:
                     divisor = 8 if bp.vol.binding_band else 16
                     dmg = max(1, bp.max_hp // divisor)
                     bp.take_damage(dmg)
-                    events.append(Event(E.TRAP_DAMAGE, side,
-                                        {"pokemon": bp.name, "move": bp.vol.trap_name,
-                                         "amount": dmg, "remaining_hp": bp.current_hp}))
+                    events.append(self.event(E.TRAP_DAMAGE, bp,
+                                             {"pokemon": bp.name, "move": bp.vol.trap_name,
+                                              "amount": dmg, "remaining_hp": bp.current_hp}, side=side))
                     self.announce_faint(bp, events)
                 bp.vol.trap_turns -= 1
                 if bp.vol.trap_turns == 0:
-                    events.append(Event(E.TRAP_END, side, {"pokemon": bp.name}))
+                    events.append(self.event(E.TRAP_END, bp, {"pokemon": bp.name}, side=side))
         # 6. side-condition + volatile countdowns
         for side in SIDES:
             ss = self.sides[side]
@@ -1038,11 +1080,11 @@ class BattleEngine:
             # Poison Heal: heal 1/8 max HP instead of taking damage
             healed = bp.heal(max(1, bp.max_hp // 8))
             if healed:
-                events.append(Event(E.ABILITY, side,
-                                    {"ability": "poison-heal", "pokemon": bp.name}))
-                events.append(Event(E.HEAL, side,
-                                    {"pokemon": bp.name, "amount": healed,
-                                     "remaining_hp": bp.current_hp}))
+                events.append(self.event(E.ABILITY, bp,
+                                         {"ability": "poison-heal", "pokemon": bp.name}, side=side))
+                events.append(self.event(E.HEAL, bp,
+                                         {"pokemon": bp.name, "amount": healed,
+                                          "remaining_hp": bp.current_hp}, side=side))
             if bp.status == "toxic":
                 bp.vol.toxic_counter += 1
             return
@@ -1061,9 +1103,9 @@ class BattleEngine:
         else:
             return
         bp.take_damage(dmg)
-        events.append(Event(E.STATUS_DAMAGE, side,
-                            {"pokemon": bp.name, "status": bp.status,
-                             "amount": dmg, "remaining_hp": bp.current_hp}))
+        events.append(self.event(E.STATUS_DAMAGE, bp,
+                                 {"pokemon": bp.name, "status": bp.status,
+                                  "amount": dmg, "remaining_hp": bp.current_hp}, side=side))
         self.announce_faint(bp, events)
 
     def _resolve_faints(self, events) -> None:

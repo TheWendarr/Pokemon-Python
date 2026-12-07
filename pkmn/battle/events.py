@@ -86,12 +86,25 @@ class E(str, Enum):
 
 @dataclass
 class Event:
+    """One thing that happened. `side` is the side it concerns; `slot`
+    is the field position (0 or 1 in doubles) of the battler it is
+    about, when it is about one. The engine fills `slot` through
+    `BattleEngine.event`, so renderers never have to guess which of two
+    same-named battlers an event means."""
     type: E
     side: str | None = None      # 'p1' | 'p2' | None
     data: dict = field(default_factory=dict)
+    slot: int | None = None
 
     def to_dict(self) -> dict:
-        return {"type": self.type.value, "side": self.side, **self.data}
+        d = {"type": self.type.value, "side": self.side}
+        if self.slot is not None:
+            d["slot"] = self.slot
+        d.update(self.data)
+        return d
 
     def __repr__(self) -> str:  # compact for logs/tests
-        return f"<{self.type.value} {self.side or ''} {self.data}>"
+        where = self.side or ""
+        if self.slot is not None:
+            where += f"/{self.slot}"
+        return f"<{self.type.value} {where} {self.data}>"
