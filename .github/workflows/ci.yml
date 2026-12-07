@@ -41,9 +41,35 @@ jobs:
 
       - name: Lint all examples
         run: |
-          for dir in examples/triad examples/isleton examples/kanto examples/eventlab examples/seamless; do
-            echo "=== $dir ===" && pkmn-lint --game "$dir"
+          for dir in examples/triad examples/isleton examples/kanto examples/eventlab examples/seamless examples/velmire; do
+            echo "=== $dir ===" && pkmn-lint "$dir"
           done
+
+      - name: Gate checks and a short playtest
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: |
+          for dir in examples/*/; do
+            if [ -f "$dir/gates.json" ]; then
+              echo "=== check $dir ===" && pkmn-check "$dir"
+            fi
+            if [ -f "$dir/route.json" ]; then
+              echo "=== playtest $dir ===" && pkmn-playtest "$dir" --chapters 1
+            fi
+          done
+
+      - name: New game scaffold builds, lints, checks and plays
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: |
+          pkmn-new-game /tmp/newgame --name "CI Game"
+          pkmn-lint /tmp/newgame
+          pkmn-check /tmp/newgame
+          pkmn-playtest /tmp/newgame
+          pkmn-pack /tmp/newgame -o /tmp/dist/
+          pkmn-lint /tmp/dist/newgame.pkmn.zip
 
   audit:
     name: Data audit
