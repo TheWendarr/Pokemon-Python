@@ -20,6 +20,7 @@ from xml.sax.saxutils import quoteattr
 import pygame
 
 import art
+from pkmn.game import elevation as ELEV
 import velmire_art as V
 import velmire_forest as VF
 import velmire_terrain as VT
@@ -712,7 +713,36 @@ def _attr(v) -> str:
     return f"value={quoteattr(str(v))}"
 
 
-def write_tmx(out, m: Map, ts: Tileset, objects) -> None:
+def elevation_grid(m: Map) -> list | None:
+    """The map's `elevation` layer as elevation-tileset ids (None for maps
+    without terraces): each cell's height, stairs climbing toward their
+    higher end (pkmn/game/elevation.py)."""
+    if m.room or not m.heights:
+        return None
+    levels = [[m.L(x, y) for x in range(m.w)] for y in range(m.h)]
+
+    def is_stair(x, y):     # waterfalls climb between water levels too
+        return m.cell(x, y) in ("@stairs", "@woodstairs", "waterfall")
+    ups = ELEV.infer_stairs(levels, is_stair)
+    grid = []
+    for y in range(m.h):
+        row = []
+        for x in range(m.w):
+            if is_stair(x, y):
+                up = ups.get((x, y))
+                spec = {"stairs": up} if up else {"elev_any": True}
+                if up and m.cell(x, y) == "waterfall":
+                    spec["stairs_style"] = "ramp"     # no treads to step on
+            else:
+                spec = {"elev": levels[y][x]}
+            row.append(ELEV.tile_id(spec))
+        grid.append(row)
+    return grid
+
+
+def write_tmx(out, m: Map, ts: Tileset, objects, elev_gid=None) -> None:
+    """Write one map. `elev_gid` is the elevation tileset's firstgid, so
+    terraced maps get an `elevation` layer (heights and stairs)."""
     ground, upper = [], []
     for y in range(m.h):
         gr, up = [], []
@@ -722,6 +752,7 @@ def write_tmx(out, m: Map, ts: Tileset, objects) -> None:
             up.append(0 if b is None else b + 1)
         ground.append(gr)
         upper.append(up)
+    elev = elevation_grid(m) if elev_gid else None
 
     def csv(grid):
         return ",\n".join(",".join(str(c) for c in row) for row in grid)
@@ -736,6 +767,12 @@ def write_tmx(out, m: Map, ts: Tileset, objects) -> None:
     if any(any(r) for r in upper):
         layers += (f' <layer id="3" name="obstacles" width="{m.w}" height="{m.h}">\n'
                    f'  <data encoding="csv">\n{csv(upper)}\n</data>\n </layer>\n')
+    tilesets = ' <tileset firstgid="1" source="../tiles.tsx"/>\n'
+    if elev is not None:
+        tilesets += f' <tileset firstgid="{elev_gid}" source="../elevation.tsx"/>\n'
+        layers += (f' <layer id="4" name="elevation" width="{m.w}" height="{m.h}"'
+                   f' visible="0">\n  <data encoding="csv">\n'
+                   f'{csv([[c + elev_gid for c in r] for r in elev])}\n</data>\n </layer>\n')
     objs = []
     for i, (kind, x, y, p) in enumerate(objects, 1):
         ps = "".join(f'<property name="{k}" {_attr(v)}/>' for k, v in p.items())
@@ -748,7 +785,7 @@ def write_tmx(out, m: Map, ts: Tileset, objects) -> None:
             f'<map version="1.10" orientation="orthogonal" renderorder="right-down"'
             f' width="{m.w}" height="{m.h}" tilewidth="{T}" tileheight="{T}"'
             f' infinite="0" nextobjectid="{len(objects) + 1}">\n{props}'
-            f' <tileset firstgid="1" source="../tiles.tsx"/>\n{layers}'
+            f'{tilesets}{layers}'
             f' <objectgroup id="2" name="objects">\n' + "\n".join(objs)
             + "\n </objectgroup>\n</map>\n")
 
@@ -836,9 +873,17 @@ class Region:
                     tmap, tmk = spec["to"]
                     if tmap not in self.maps or tmk not in self.maps[tmap].pos:
                         raise ValueError(f"{m.name}:{mk} warps to missing {spec['to']}")
+        # resolve every map first so the tileset is complete; the
+        # elevation tileset's gids start after it
         for m in self.maps.values():
-            write_tmx(self.out, m, self.ts, self.objects_for(m))
+            for y in range(m.h):
+                for x in range(m.w):
+                    m.resolve(self.ts, x, y)
+        elev_gid = len(self.ts.keys) + 1
+        for m in self.maps.values():
+            write_tmx(self.out, m, self.ts, self.objects_for(m), elev_gid)
         self.ts.write(self.out, tileset_name)
+        ELEV.write_tileset(self.out)
 
     def gid(self, key, flags=None, animated=False) -> int:
         return self.ts.get(key, flags, animated) + 1

@@ -4,6 +4,28 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Elevation and stairs
+- **Maps can carry an `elevation` layer** (heights 0–19, stairs, ramps,
+  ladders and `any` landings, painted from a tileset that
+  `python -m pkmn.game.elevation <game>` writes). Cliffs block without
+  `blocked` flags; stairs can only be walked along their direction.
+  Maps without the layer behave exactly as before.
+- **Stairs feel like stairs**: steps on them are slower
+  (`settings.stairs_speed`, default 0.75), each tread bobs one art pixel
+  with a soft `stairs` sound, and ladders are climbed facing away.
+  Scripted NPC walks slow down on stairs too. Moving sprites snap to the
+  art-pixel grid.
+- People up or down a cliff can't be talked to, trainers can't see over
+  cliffs, and stairs have no wild encounters.
+- `pkmn-lint` checks every staircase climbs the way it says.
+- **Velmire's terraced maps now have elevation layers**, generated from
+  the heights it already used for its art (waterfalls are ramps). Its
+  cliffs were already solid, so the one change in play is that its
+  staircases can't be stepped onto or off sideways; every story gate
+  still holds.
+- Fix: grass under a bridge no longer rolls encounters while you're on
+  the bridge's layer.
+
 ### Engine foundations (from docs/ENGINE_PLAN.md, phase 1)
 - **One home for the movement rules** (`pkmn/game/nav.py`). The overworld
   and `tools/velmire_check.py` now ask `Nav` whether a step is legal, so

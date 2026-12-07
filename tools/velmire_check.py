@@ -92,15 +92,20 @@ def targets(tm):
     return out
 
 
-def near(seen, mid, tile, adjacent, W):
+def near(seen, mid, tile, adjacent, W, talk=False):
+    """Is a target reachable: stood on, or (adjacent targets) stood next
+    to? People (`talk`) must also be at the player's height: you can't
+    talk up or down a cliff."""
     if (mid, *tile) in seen:
         return True
     if not adjacent:
         return False
     tm = W.get(mid)
+    nav = Nav(W)
+    here = Pos(mid, *tile)
     for dx, dy in DIRS.values():
         x, y = tile[0] + dx, tile[1] + dy
-        if (mid, x, y) in seen:
+        if (mid, x, y) in seen and (not talk or nav.same_level(Pos(mid, x, y), here)):
             return True
         # across a counter
         if tm.in_bounds(x, y) and tm._merged(x, y).get("counter") \
@@ -172,7 +177,7 @@ def main():
     for m in maps:
         tm = W.get(m)
         for kind, label, tile, adj in targets(tm):
-            if not near(seen, m, tile, adj, W):
+            if not near(seen, m, tile, adj, W, talk=kind in ("npc", "trainer")):
                 fails.append(f"{m}: {kind} {label!r} at {tile} unreachable")
     for f in fails:
         print("FAIL", f)
