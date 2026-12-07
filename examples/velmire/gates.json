@@ -1,0 +1,30 @@
+{
+ "start": {"map": "ferrows_landing", "trigger": "arrive_landing"},
+ "also_start": [{"map": "marguerite"}],
+ "stages": [
+  {"name": "A: no field moves",
+   "flags": ["arrived", "checked_in"],
+   "reach": ["mossgrave_chapel", "thorne_house", "eel_shack"],
+   "not_reach": ["glowcap_wood", "saltreach"]},
+  {"name": "B: Cut, Hesper beaten",
+   "flags": ["arrived", "checked_in", "beat_hesper", "can_cut"],
+   "reach": ["bureau_hq", "rusk_office", "saltreach_clinic"],
+   "not_reach": ["salt_mine", "brinewhite_flats", "lamplight_point"]},
+  {"name": "C: Rock Smash, pens freed",
+   "flags": ["arrived", "checked_in", "beat_hesper", "beat_twins", "beat_hale",
+             "can_cut", "can_rock_smash"],
+   "reach": ["lamplight_point"],
+   "not_reach": ["tidewrack_shore"]},
+  {"name": "D: Surf, Flats open",
+   "flags": ["arrived", "checked_in", "beat_hesper", "beat_twins", "beat_hale",
+             "flats_open", "met_bram", "can_cut", "can_rock_smash", "can_surf"],
+   "reach": ["lighthouse"],
+   "not_reach": ["drowned_chapel"]},
+  {"name": "E: Waterfall",
+   "flags": ["arrived", "checked_in", "beat_hesper", "beat_twins", "beat_hale",
+             "flats_open", "met_bram", "can_cut", "can_rock_smash", "can_surf",
+             "can_waterfall"],
+   "reach": ["drowned_chapel"]}
+ ],
+ "ignore_unreachable": []
+}

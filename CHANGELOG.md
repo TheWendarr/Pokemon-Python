@@ -4,6 +4,24 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Verification commands
+- **`pkmn-check DIR`** floods the world with the engine's movement rules
+  for each story stage in `gates.json` and checks every NPC, sign, warp
+  and trigger can be reached (`--json` for CI).
+- **`pkmn-playtest DIR`** plays `route.json` headless (talk, trainers,
+  bosses, wild grass, flags, chapters), walking between beats or
+  teleporting, and reports levels, battles and tries per boss.
+- **`pkmn-preview DIR OUT`** renders maps; `--region` stitches the
+  seamless world, `--elev` shows heights and stairs.
+- **`pkmn-lint`** now follows story flags (read but never set: error;
+  set but never read: warning), checks song names, statuses and `can_*`
+  capability names, warns about warps with no way back, and with
+  `--strict` lists unused sprite sheets and music. `pkmn-lint DIR` works
+  without `--game`.
+- Velmire ships `gates.json` and `route.json`; its check and playtest
+  scripts are now wrappers. CI runs lint, check and a one-chapter
+  playtest on every example that has them, and on a new scaffold.
+
 ### Authoring kit
 - **`pkmn-new-game DIR --name NAME`** starts a game folder: a story
   bible, an art sheet and `src/` scripts that build a small playable game

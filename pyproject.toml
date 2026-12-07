@@ -32,6 +32,9 @@ pkmn-sprites  = "pkmn.cli.sprites:main"
 pkmn-fetch-data = "pkmn.datagen.fetch:main"
 pkmn-audio    = "pkmn.cli.audio:main"
 pkmn-new-game = "pkmn.kit.newgame:main"
+pkmn-check    = "pkmn.cli.check:main"
+pkmn-playtest = "pkmn.kit.playtest:main"
+pkmn-preview  = "pkmn.cli.preview:main"
 
 [tool.setuptools.packages.find]
 where = ["."]

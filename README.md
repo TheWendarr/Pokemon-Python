@@ -109,7 +109,10 @@ Run tests: `pytest`
 | `pkmn-new-game DIR --name NAME` | Start a game folder from the authoring kit (see [docs/KIT.md](docs/KIT.md)) |
 | `pkmn-demo` | Interactive CLI battle demo |
 | `pkmn-demo --auto --seed N` | Seeded AI-vs-AI battle |
-| `pkmn-lint --game DIR` | Validate a game folder (exits nonzero on errors) |
+| `pkmn-lint DIR [--strict]` | Validate a game folder: schema, references, story flags, songs, warps (exits nonzero on errors) |
+| `pkmn-check DIR` | Reachability by story stage, from `DIR/gates.json`; every object reachable |
+| `pkmn-playtest DIR [--hero N] [--until CH]` | Play the game headless along `DIR/route.json` and report levels and boss tries |
+| `pkmn-preview DIR OUT [--region] [--elev]` | Render maps (or the stitched seamless world) to PNGs |
 | `pkmn-audit` | Cross-reference audit across the data catalog |
 | `pkmn-coverage` | Report move implementation rate (0 skipped required for release) |
 | `pkmn-sprites --game DIR` | Pre-warm sprite cache for a game |

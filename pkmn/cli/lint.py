@@ -5,7 +5,11 @@ against the dataset and the engine's command set — the authoring
 equivalent of `pkmn.cli.audit` for data. Runs headless (no pygame):
 maps are parsed with pytmx's base loader.
 
-    python -m pkmn.cli.lint --game examples/isleton [--data game/data]
+    pkmn-lint examples/isleton [--data game/data] [--strict]
+
+Beyond schema and references it follows story flags (one read but never
+set is an error; one set but never read, a warning), song names, warps
+with no way back, and, with --strict, files nothing uses.
 """
 from __future__ import annotations
 
@@ -16,6 +20,7 @@ import re
 
 import pytmx
 
+from ..core.ids import Capability, status_id
 from ..data.repository import GameData
 from ..game import elevation
 from ..game.assets import Assets
@@ -29,9 +34,11 @@ DIRS = {"up", "down", "left", "right"}      # sprite facings (not map edges)
 
 
 class Lint:
-    def __init__(self, game_dir: str, data: GameData):
+    def __init__(self, game_dir: str, data: GameData, strict: bool = False):
         self.dir = game_dir
         self.data = data
+        self.strict = strict
+        self.manifest: dict = {}
         self.errors: list[str] = []
         self.warnings: list[str] = []
         self.maps: dict[str, pytmx.TiledMap] = {}
@@ -82,6 +89,7 @@ class Lint:
                                    m.get("level", 5))
                 if m.get("item"):
                     self.check_item(where, m["item"])
+                self.check_status(where, m.get("status"))
                 for mv in (m.get("moves") or []):
                     if not self.data.has_move(mv):
                         self.warn(where, f"unknown move {mv!r}")
@@ -96,6 +104,10 @@ class Lint:
     def check_item(self, where, iid):
         if self.data.item(iid) is None:
             self.err(where, f"unknown item {iid!r}")
+
+    def check_status(self, where, status):
+        if status and status_id(status) is None:
+            self.err(where, f"unknown status {status!r}")
 
     # ── sections ─────────────────────────────────────────────────────
     def load_maps(self):
@@ -286,6 +298,7 @@ class Lint:
                                        g.get("level", 5))
                     if g.get("item"):
                         self.check_item(where, g["item"])
+                    self.check_status(where, g.get("status"))
                 for j, sub in enumerate(branches(step)):
                     walk(f"{name}.{i}.{j}", sub)
 
@@ -370,9 +383,162 @@ class Lint:
             if not os.path.exists(os.path.join(self.dir, spr)):
                 self.err(spr, "missing sprite sheet")
 
+
+    # ── story flags ──────────────────────────────────────────────────
+    def collect_flags(self):
+        """(set, read) flag names with where each is first seen. Set by
+        set_flag, battle steps and trainers (on defeat) and the manifest;
+        read by conditions, if_flag, clear_flag, visible_if/unless and
+        trigger unless_flag. The engine reads every capability flag."""
+        sets: dict = {}
+        reads: dict = {}
+
+        def walk(obj, where, parent=None):
+            if isinstance(obj, list):
+                for i, v in enumerate(obj):
+                    walk(v, f"{where}[{i}]", parent)
+                return
+            if not isinstance(obj, dict):
+                return
+            for k, v in obj.items():
+                if not isinstance(v, str):
+                    walk(v, where, k)
+                    continue
+                if k == "set_flag":
+                    sets.setdefault(v, where)
+                elif k in ("if_flag", "clear_flag", "visible_if",
+                           "visible_unless", "unless_flag"):
+                    reads.setdefault(v, where)
+                elif k == "flag":
+                    (sets if parent == "battle" else reads).setdefault(v, where)
+
+        for name, defn in self.scripts.items():
+            walk(defn, f"scripts.json[{name}]")
+        for f in self.manifest.get("flags", []):
+            sets.setdefault(f, "game.json flags")
+        for mid, tm in self.maps.items():
+            for obj in tm.objects:
+                p = obj.properties
+                where = f"maps/{mid} {obj.name}"
+                if obj.name == "trainer" and p.get("flag"):
+                    sets.setdefault(p["flag"], where)
+                    reads.setdefault(p["flag"], where)
+                for k in ("visible_if", "visible_unless", "unless_flag"):
+                    if p.get(k):
+                        reads.setdefault(p[k], where)
+        return sets, reads
+
+    def check_flags(self):
+        sets, reads = self.collect_flags()
+        caps = {c.value for c in Capability}
+        for f, where in sorted({**sets, **reads}.items()):
+            if f.startswith("can_") and f not in caps:
+                self.err(where, f"unknown capability flag {f!r} "
+                                f"(known: {sorted(caps)})")
+        for f, where in sorted(reads.items()):
+            if f not in sets:
+                self.err(where, f"flag {f!r} is read but nothing sets it")
+        for f, where in sorted(sets.items()):
+            if f not in reads and f not in caps:
+                self.warn(where, f"flag {f!r} is set but nothing reads it")
+
+    # ── songs ────────────────────────────────────────────────────────
+    def song_names(self) -> set:
+        from ..game.audio import SONGS, load_songbook, _MUSIC_EXTS
+        names = set(SONGS) | set(load_songbook(os.path.join(self.dir, "audio")))
+        mdir = os.path.join(self.dir, "audio", "music")
+        if os.path.isdir(mdir):
+            names |= {os.path.splitext(f)[0] for f in os.listdir(mdir)
+                      if f.lower().endswith(_MUSIC_EXTS)}
+        return names
+
+    def check_songs(self):
+        known = self.song_names()
+
+        def need(where, name):
+            if name and name not in known:
+                self.err(where, f"unknown song {name!r}")
+
+        title = self.manifest.get("title") or {}
+        if isinstance(title, dict):
+            need("game.json title", title.get("music"))
+        for mid, tm in self.maps.items():
+            need(f"maps/{mid} music", (getattr(tm, "properties", {}) or {}).get("music"))
+            for obj in tm.objects:
+                if obj.name == "trainer":
+                    need(f"maps/{mid} trainer {obj.properties.get('display', '')!r}",
+                         obj.properties.get("music"))
+
+        def walk(obj, where):
+            if isinstance(obj, list):
+                for i, v in enumerate(obj):
+                    walk(v, f"{where}[{i}]")
+            elif isinstance(obj, dict):
+                if "music" in obj and isinstance(obj["music"], (str, dict)):
+                    m = obj["music"]
+                    need(where, m.get("name") if isinstance(m, dict) else m)
+                if isinstance(obj.get("battle"), dict):
+                    need(where, obj["battle"].get("victory"))
+                for k, v in obj.items():
+                    if isinstance(v, (list, dict)) and k != "music":
+                        walk(v, where)
+        for name, defn in self.scripts.items():
+            walk(defn, f"scripts.json[{name}]")
+
+    # ── warps ────────────────────────────────────────────────────────
+    def check_warp_returns(self):
+        """A warp into a map that has no warp back is usually a missing
+        exit (a one-way drop is fine: ignore the warning)."""
+        out = {}
+        for mid, tm in self.maps.items():
+            for obj in tm.objects:
+                if obj.name == "warp":
+                    out.setdefault(mid, set()).add(obj.properties.get("to_map"))
+        for mid, targets in out.items():
+            for dest in sorted(t for t in targets if t in self.maps):
+                if dest != mid and mid not in out.get(dest, set()):
+                    self.warn(f"maps/{mid}", f"warps to {dest}, but {dest} "
+                                             f"has no warp back to {mid}")
+
+    # ── files nothing uses (--strict) ────────────────────────────────
+    def check_unused_files(self):
+        words: set = set()
+
+        def collect(obj):
+            if isinstance(obj, str):
+                words.add(obj)
+                words.update(re.split(r"[^A-Za-z0-9_.-]+", obj))
+            elif isinstance(obj, list):
+                for v in obj:
+                    collect(v)
+            elif isinstance(obj, dict):
+                for k, v in obj.items():
+                    collect(k)
+                    collect(v)
+        collect(self.scripts)
+        collect(self.manifest)
+        for tm in self.maps.values():
+            collect(dict(getattr(tm, "properties", {}) or {}))
+            for obj in tm.objects:
+                collect(dict(obj.properties))
+        for fn in sorted(os.listdir(self.dir)):
+            stem, ext = os.path.splitext(fn)
+            if ext != ".png" or stem in ("player", "npc", "tiles", "elevation"):
+                continue
+            if stem not in words and fn not in words:
+                self.warn(fn, "not used by any map, script or the manifest")
+        from ..game.audio import SONGS
+        # files named after the engine's own songs replace them: in use
+        words |= set(SONGS) | {"victory_wild", "victory_trainer"}
+        mdir = os.path.join(self.dir, "audio", "music")
+        if os.path.isdir(mdir):
+            for fn in sorted(os.listdir(mdir)):
+                if os.path.splitext(fn)[0] not in words:
+                    self.warn(f"audio/music/{fn}", "no map or script plays it")
+
     # ── run ──────────────────────────────────────────────────────────
     def run(self) -> int:
-        manifest = self._json("game.json", required=True)
+        manifest = self.manifest = self._json("game.json", required=True)
         self.scripts = self._json("scripts.json")
         self.load_maps()
         self.check_manifest(manifest)
@@ -381,6 +547,11 @@ class Lint:
         self.check_elevation()
         self.check_scripts()
         self.check_encounters(self._json("encounters.json"))
+        self.check_flags()
+        self.check_songs()
+        self.check_warp_returns()
+        if self.strict:
+            self.check_unused_files()
         for w in self.warnings:
             print("WARN ", w)
         for e in self.errors:
@@ -395,11 +566,15 @@ class Lint:
 def main() -> None:
     import pathlib as _pl
     _data_default = str(_pl.Path(__file__).resolve().parent.parent.parent / "game" / "data")
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--game", default="game/assets")
+    ap = argparse.ArgumentParser(prog="pkmn-lint")
+    ap.add_argument("game", nargs="?", help="game folder (or --game)")
+    ap.add_argument("--game", dest="game_opt", default=None)
     ap.add_argument("--data", default=_data_default)
+    ap.add_argument("--strict", action="store_true",
+                    help="also warn about files nothing uses")
     a = ap.parse_args()
-    raise SystemExit(Lint(a.game, GameData(a.data)).run())
+    game = a.game or a.game_opt or "game/assets"
+    raise SystemExit(Lint(game, GameData(a.data), strict=a.strict).run())
 
 
 if __name__ == "__main__":

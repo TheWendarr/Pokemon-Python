@@ -132,6 +132,33 @@ this order saves rework:
 6. **Polish and check.** Run `pkmn-lint`, the gate check and a full
    playthrough.
 
+## Checking a game
+
+```bash
+pkmn-lint games/harbour            # schema, references, story flags, songs, warps
+pkmn-check games/harbour           # gates.json: what each story stage can reach
+pkmn-playtest games/harbour        # route.json, played headless by a bot
+pkmn-preview games/harbour out/ --region --elev
+```
+
+- **`pkmn-lint`** errors on a flag something reads but nothing sets, an
+  unknown song, status or `can_*` capability; it warns on a flag set but
+  never read and a warp into a map with no warp back. `--strict` also
+  lists sprite sheets and music files nothing uses.
+- **`pkmn-check`** flood-fills the world with the engine's own movement
+  rules for each stage in `gates.json` (its flags, the maps it must and
+  must not reach), then checks that every NPC, sign, warp and trigger
+  can be reached with every field move. Without `gates.json` it does
+  only the last part.
+- **`pkmn-playtest`** plays `route.json`: talk, fight every trainer on a
+  map, beat a boss (retrying up to five times), walk into the grass for
+  a wild battle, check flags, mark chapters. With `"walk": true` it
+  walks between beats along paths found with `Nav`, so a beat it can't
+  reach is a real problem. It prints party levels per chapter, battles,
+  and tries per boss. `--chapters 1` is the quick CI run.
+- **`pkmn-preview`** renders maps with object markers; `--region` stitches
+  the seamless maps, `--elev` overlays heights and stair arrows.
+
 ## Velmire
 
 `tools/velmire_*.py` now hold only Velmire's data: layouts, story,

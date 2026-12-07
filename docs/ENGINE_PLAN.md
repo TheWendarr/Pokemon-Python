@@ -611,6 +611,28 @@ works the way people naturally type it.
 chapter 1) for every example folder that ships `gates.json` and
 `route.json`.
 
+**Built (2026-12-07).** All four commands, plus CI steps for them and
+for a freshly scaffolded game. Velmire ships `gates.json` (the old five
+stages give the same 14/21/29/31/33 maps) and `route.json`; the
+route-driven bot reproduces the old bot's run exactly (seed 1, hero 0:
+same levels, battles and frame count). Differences from the design:
+- `pkmn-playtest` lives in `pkmn/kit/playtest.py`; check and preview in
+  `pkmn/cli`. The `tools/velmire_*` and `map_preview` scripts are now
+  wrappers.
+- Routes can walk (pathfinding with `Nav`, through warps and seamless
+  edges) or teleport (`"walk": false`). Velmire teleports, like its old
+  bot, because walking needs field-move prompts the bot doesn't answer
+  yet. The scaffold walks.
+- `--chapters N` was added for CI; `--until` names a chapter.
+- Lint: flags, songs, statuses, capability names, warp returns and
+  `--strict` unused files are in, plus the positional game argument.
+  Not done: moving lint's map rule onto `Nav` (lint stays pygame-free),
+  and generating the settings schema from the AUTHORING table.
+- The new checks found pre-existing content problems, left for a
+  content pass: Triad's two north warps on `route_shoreline` sit on
+  blocked tiles, Seamless's `rock.tmx` is an orphan map, and Velmire,
+  Isleton and Triad set a few flags nothing reads.
+
 ---
 
 ## G. Theme tokens (S)
@@ -707,7 +729,8 @@ zip in `test_examples_boot.py`.
 | J | Zipped game folders | M | 5 | E, H |
 
 **Progress (2026-12-06):** A, A2, B1, B (elevation and stairs, see
-B.7), D (saves) and E (authoring kit, see its "Built" note) are done; see the CHANGELOG's
+B.7), D (saves), E (authoring kit) and F (verification commands) are done,
+see their "Built" notes; see the CHANGELOG's
 "Engine foundations" entry. Two pieces deliberately stayed out:
 - The battle engine still assigns status strings itself. A test checks
   every one is a `Status`, which gives the safety without touching ~40

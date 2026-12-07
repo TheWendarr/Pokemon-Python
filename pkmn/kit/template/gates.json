@@ -1,6 +1,5 @@
 {
-  "_doc": "Reachability gates for pkmn-check (engine plan F1): from `start`, each stage's story flags must let the player reach every map in `reach` and none in `not_reach`.",
-  "start": {"map": "home", "tile": [4, 5]},
+  "_doc": "Reachability gates for pkmn-check: from `start` (default: the manifest's), each stage's story flags must let the player reach every map in `reach` (or 'map:x,y' tile) and none in `not_reach`.",
   "stages": [
     {"name": "start", "flags": [], "reach": ["home", "town"], "not_reach": []}
   ],

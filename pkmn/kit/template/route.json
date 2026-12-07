@@ -1,7 +1,12 @@
 {
-  "_doc": "The playtest bot's route (engine plan F2): beats in order, e.g. {\"goto\": \"town:12,14\"}, {\"talk\": \"elder\"}, {\"expect_flag\": \"met_elder\"}, {\"battle\": \"any\"}.",
+  "_doc": "The walkthrough pkmn-playtest plays: beats in order (see pkmn/kit/playtest.py for every kind). The bot walks between them with the engine's movement rules, so a beat it can't walk to is a real problem.",
+  "walk": true,
+  "items": {"battle": "potion", "heal": {"potion": 3}},
   "beats": [
-    {"talk": "elder"},
-    {"expect_flag": "met_elder"}
+    {"talk": "Mom"},
+    {"talk": "Elder", "expect": "met_elder"},
+    {"chapter": "supplies"},
+    {"battle": "any"},
+    {"chapter": "first wild battle"}
   ]
 }

@@ -90,7 +90,7 @@ Multi-Z layers: tile layers carry an integer `z` property. `_merged(x, y, player
 
 ### Movement rules (`pkmn/game/nav.py`)
 
-`Nav` is the single home of the walking rules: blocked tiles, surf and waterfall, one-way ledges, directional `block_<dir>` edges, occupied tiles and seamless edges (it reads tiles through `World.resolve`). `Nav.step(pos, facing, surfing)` returns a `Step` (`walk`, `surf`, `ledge`, `bump` or `stop`); `Nav.neighbours` yields every legal step, rebased onto the map that owns it. The overworld's input handling, `tools/velmire_check.py` and the tests all use it, so a reachability check can't disagree with the game. `tests/test_nav.py` holds the pre-`Nav` rules as a reference and checks every tile of every example map against them.
+`Nav` is the single home of the walking rules: blocked tiles, surf and waterfall, one-way ledges, directional `block_<dir>` edges, occupied tiles and seamless edges (it reads tiles through `World.resolve`). `Nav.step(pos, facing, surfing)` returns a `Step` (`walk`, `surf`, `ledge`, `bump` or `stop`); `Nav.neighbours` yields every legal step, rebased onto the map that owns it. The overworld's input handling, `pkmn-check`, the playtest bot's pathfinding and the tests all use it, so a reachability check can't disagree with the game. `tests/test_nav.py` holds the pre-`Nav` rules as a reference and checks every tile of every example map against them.
 
 ### Overworld scene (`pkmn/game/overworld.py`)
 

@@ -5,7 +5,7 @@ Point the engine at it and it runs; validate it any time with the linter.
 
 ```bash
 python -m pkmn.game.play --game path/to/yourgame
-python -m pkmn.cli.lint --game path/to/yourgame   # exits nonzero on errors
+python -m pkmn.cli.lint path/to/yourgame   # exits nonzero on errors
 ```
 
 The fastest start is the authoring kit:
@@ -582,12 +582,39 @@ Override the bindings file path: `--controls PATH`.
 The linter and runtime both read it — they can never disagree.
 
 ```bash
-pkmn-lint --game path/to/yourgame
+pkmn-lint path/to/yourgame            # add --strict to list unused files
 ```
 
 The linter checks referential integrity (warps, connections, scripts, species, items,
 moves), flags unknown tile/map/object properties and commands, and verifies
-`engine_version`. **If it lints, it runs.**
+`engine_version`. **If it lints, it runs.** It also checks:
+
+| Rule | Level |
+|---|---|
+| A story flag is read (`if_flag`, `visible_if`, a condition, a trigger's `unless_flag`) but nothing sets it | error |
+| A `can_*` flag that isn't an engine capability | error |
+| An unknown song name (title, map, trainer, script `music`) or status | error |
+| A flag is set but nothing reads it (capability flags excepted) | warning |
+| Map A warps to B, but B has no warp back to A | warning |
+| `--strict`: sprite sheets and music files nothing references | warning |
+
+Three more commands check that the game plays, not just that it loads:
+
+```bash
+pkmn-check path/to/yourgame       # reachability per story stage, from gates.json
+pkmn-playtest path/to/yourgame    # a bot plays route.json headless
+pkmn-preview path/to/yourgame out/ --region --elev
+```
+
+`gates.json` lists story stages, each with the flags set by then and the
+maps it must (`reach`) and must not (`not_reach`) reach; `start` is
+`{"map", "tile"|"trigger"}` or the manifest's start. Every NPC, sign, warp
+and trigger must also be reachable with all field moves, unless listed in
+`ignore_unreachable` (`"map"`, `"map:kind"` or `"map:kind:label"`).
+`route.json` is a list of `beats` (`talk`, `goto`, `warp`, `choose`,
+`fight_all`, `boss`, `battle`, `heal`, `chapter`, `expect_flag`,
+`expect_map`); see `examples/velmire/route.json` and the scaffold's
+template. Both are described in `docs/KIT.md`.
 
 ---
 
