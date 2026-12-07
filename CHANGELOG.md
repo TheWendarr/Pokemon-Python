@@ -4,6 +4,22 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Engine foundations (from docs/ENGINE_PLAN.md, phase 1)
+- **One home for the movement rules** (`pkmn/game/nav.py`). The overworld
+  and `tools/velmire_check.py` now ask `Nav` whether a step is legal, so
+  the story-gate check can't disagree with the game. The gate check now
+  also respects one-way `block_<dir>` edges and NPCs on ledge landings,
+  as the game always did. A parity test checks every tile of every example
+  map against the old rules.
+- **Music set by a script survives menus and battles.** A looping
+  `music` step becomes the field's track; before, closing the next dialog
+  or menu switched back to the map's song.
+- **Scenes get `on_focus()`**, called once a frame's pushes and pops have
+  settled, for music and other presentation; `on_resume()` stays for logic.
+- **Shared identifiers** (`pkmn/core/ids.py`): status conditions and
+  field-move capabilities are named once. A test fails if a status the
+  battle engine can set has no tag, colour or animation.
+
 ### Fixes
 - **numpy is now a declared dependency.** The audio synthesizer imports it, so a fresh `pip install` crashed on launch without it.
 - **NPCs and trainers can have their own sprite sheets.** New optional `sprite` object property (e.g. `"npc-nurse"` → `npc-nurse.png`); objects without it keep using `npc.png`. `pkmn-lint` reports missing sheets. Previously every NPC drew from `npc.png`, despite the docs.

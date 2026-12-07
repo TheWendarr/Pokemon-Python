@@ -249,7 +249,9 @@ and `victory` name the battle song and win fanfare (defaults:
 
 **Audio**
 `music "name"` (or `{name, loop}`) — switch the music now, e.g. for a
-cutscene; `""` stops it. The next map change plays that map's music again.
+cutscene; `""` stops it. A looping song (or silence) stays the field's
+track after menus, dialogs and battles; a `{name, loop: false}` jingle
+doesn't. The next map change plays that map's music again.
 
 **Player**
 `set_player {name?, sprite?}` — renames the player and swaps the walking

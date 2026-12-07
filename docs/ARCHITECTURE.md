@@ -76,6 +76,8 @@ Both emit identical normalized JSON. The dataset is the complete Gen 1–5 catal
 
 `Game` is a shell holding a scene stack. Scenes push/pop: `OverworldScene` → `DialogScene` → `BattleScene`, etc. Input is expressed as logical actions (`a`, `b`, `up`, ...) — the pygame event pump only feeds `Input`; scenes drive themselves on `update()` and render on `draw()`. CI runs the real scene loop headless via SDL's dummy driver.
 
+Two lifecycle hooks: `on_resume()` runs logic when a scene above is popped (the overworld continues its script, which may push another scene straight away); `on_focus()` runs once the frame's pushes and pops have settled (`Game.settle_focus`, called by `tick`), for presentation such as music. A scene that is only passed through on the way to another, such as the field between a dialog and the battle it opens, never gets focus, so it can't restart its music over the battle's.
+
 ### Tilemap and world (`pkmn/game/tilemap.py`)
 
 `TileMap` is a pytmx wrapper. All tile layers are composited in order; layers flagged `over` draw above sprites. Per-tile properties (set in the Tiled tileset) drive gameplay: `blocked`, `grass`, `surf`, `ledge_<dir>`, `block_<dir>`, `headbutt_tree`, etc. Tile size is read from the `.tmx` (`tilewidth`) rather than hard-coded.
@@ -83,6 +85,10 @@ Both emit identical normalized JSON. The dataset is the complete Gen 1–5 catal
 `World` stitches seamlessly connected maps via a single recursive primitive: `World.resolve(x, y)` returns the tile at any absolute coordinate by recursing through map edges. Rendering, collision, and boundary crossing all call through `resolve` — the stitch is defined in exactly one place. Maps without connections use a simple single-map path; both topologies coexist freely.
 
 Multi-Z layers: tile layers carry an integer `z` property. `_merged(x, y, player_z)` filters collision flags by elevation, enabling bridges and underpasses where the player's Z determines which layer they interact with.
+
+### Movement rules (`pkmn/game/nav.py`)
+
+`Nav` is the single home of the walking rules: blocked tiles, surf and waterfall, one-way ledges, directional `block_<dir>` edges, occupied tiles and seamless edges (it reads tiles through `World.resolve`). `Nav.step(pos, facing, surfing)` returns a `Step` (`walk`, `surf`, `ledge`, `bump` or `stop`); `Nav.neighbours` yields every legal step, rebased onto the map that owns it. The overworld's input handling, `tools/velmire_check.py` and the tests all use it, so a reachability check can't disagree with the game. `tests/test_nav.py` holds the pre-`Nav` rules as a reference and checks every tile of every example map against them.
 
 ### Overworld scene (`pkmn/game/overworld.py`)
 
@@ -108,6 +114,10 @@ It is a state machine (msg / menu / moves / bag / party) over the pure engine. T
 - `send` — snaps a freshly sent-in Pokémon's bar
 
 `disp_hp` tracks display targets independently of the engine's already-final HP values, so HP bars settle at correct intermediate values between sequential faints. Battle text comes from the same `format_event` as the CLI demo.
+
+### Shared identifiers (`pkmn/core/ids.py`)
+
+`Status`, `Volatile` and `Capability` are `str` enums naming status conditions and field-move capability flags. The UI's status labels, colours and battle animations, `GameState`'s `can_*` properties and the contract's `CAPABILITY_FLAGS` are all keyed by them; `status_id()` maps other spellings (`bad-poison`) to the canonical one. `tests/test_ids.py` fails if a status the battle engine can set has no label, colour or animation.
 
 ### Menus and game systems (`pkmn/game/menus/`, `pkmn/game/save.py`)
 
