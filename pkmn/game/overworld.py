@@ -16,11 +16,22 @@ from .config import (A, ASSET_DIR, DIRS, DOWN, ENCOUNTER_CHANCE, LEFT,
                      LOGICAL_H, LOGICAL_W, RIGHT, START, TILE, TURN_FRAMES,
                      UP, WALK_SPEED, SCALE as S)
 from .dialog import DialogScene
+from .nav import Nav, Pos
 from .scene import Scene
 from .script import DONE, ScriptRunner, resolve_script
 from .tilemap import TileMap, World
 
 OPPOSITE = {"up": "down", "down": "up", "left": "right", "right": "left"}
+
+
+class _LiveFlags:
+    """The current GameState's flags, looked up on every check (loading a
+    save replaces the state object)."""
+    def __init__(self, game):
+        self.game = game
+
+    def __contains__(self, flag) -> bool:
+        return flag in self.game.state.flags
 # fishing: rod item id -> encounter method, best-first
 ROD_METHOD = {"old-rod": "old_rod", "good-rod": "good_rod",
               "super-rod": "super_rod"}
@@ -93,6 +104,10 @@ class OverworldScene(Scene):
         self.script: ScriptRunner | None = None
         self.cutscene: dict | None = None   # {'npc', 'pause', 'then'}
         self.world = World(game.game_dir)   # caches maps; stitches neighbours
+        # movement rules (pkmn/game/nav.py); flags are read live from
+        # whatever GameState the game holds, NPCs block on the current map
+        self.nav = Nav(self.world, _LiveFlags(game),
+                       lambda map_id, x, y: self._occupied(x, y))
         game.assets.use_player(game.state.player_sprite)
         self.surfing = False                # riding water (Surf)
         self.jump = False                   # mid ledge-hop
@@ -159,33 +174,23 @@ class OverworldScene(Scene):
     def _occupied(self, x, y) -> bool:
         return any(n.tile == (x, y) and not n.hidden for n in self.npcs)
 
+    # tile queries: thin wrappers over self.nav, in the current map's frame
+    def _pos(self, x, y) -> Pos:
+        return Pos(self.map.id, x, y, self.game.state.z)
+
     def _blocked(self, x, y) -> bool:
-        z = self.game.state.z
-        return (self.world.blocked(self.map.id, x, y, z) if self.map.is_seamless
-                else self.map.blocked(x, y, z))
+        return self.nav.blocked(self._pos(x, y))
 
     def _is_surf(self, x, y) -> bool:
-        z = self.game.state.z
-        return (self.world.is_surf(self.map.id, x, y, z) if self.map.is_seamless
-                else self.map.is_surf(x, y, z))
+        return self.nav.is_surf(self._pos(x, y))
 
     def _has_ledge(self, x, y, facing) -> bool:
-        z = self.game.state.z
-        if self.map.is_seamless:
-            r = self.world.resolve(self.map.id, x, y)
-            return bool(r) and r[0].has_ledge(r[1], r[2], facing, z)
-        return self.map.has_ledge(x, y, facing, z)
+        return self.nav.has_ledge(self._pos(x, y), facing)
 
     def _can_cross(self, src, d, dst) -> bool:
         """Directional (partial) passability: you must be able to leave the
         source tile toward `d` and enter the destination from the reverse."""
-        z = self.game.state.z
-        rev = OPPOSITE[d]
-        if self.map.is_seamless:
-            return (self.world.passable(self.map.id, src[0], src[1], d, z)
-                    and self.world.passable(self.map.id, dst[0], dst[1], rev, z))
-        return (self.map.passable(src[0], src[1], d, z)
-                and self.map.passable(dst[0], dst[1], rev, z))
+        return self.nav.can_cross(self._pos(*src), d, self._pos(*dst))
 
     def _try_cut(self, x, y) -> bool:
         if not self.game.state.can_cut:
@@ -206,11 +211,7 @@ class OverworldScene(Scene):
         return self.map.do_rock_smash(x, y, z)
 
     def _is_waterfall(self, x, y) -> bool:
-        z = self.game.state.z
-        if self.map.is_seamless:
-            r = self.world.resolve(self.map.id, x, y)
-            return bool(r) and r[0].is_waterfall(r[1], r[2], z)
-        return self.map.is_waterfall(x, y, z)
+        return self.nav.is_waterfall(self._pos(x, y))
 
     def _is_headbutt_tree(self, x, y) -> bool:
         z = self.game.state.z
@@ -229,20 +230,11 @@ class OverworldScene(Scene):
         return bool(self.map._merged(x, y, z).get("counter"))
 
     def _walkable(self, x, y) -> bool:
-        if self._occupied(x, y):
-            return False
-        if self._is_surf(x, y):                # water: only if able to surf
-            return self.surfing or self.game.state.can_surf
-        return not self._blocked(x, y)
+        return self.nav.can_enter(self._pos(x, y), "", self.surfing)
 
     def _walkable_dir(self, x, y, direction: str) -> bool:
         """Like _walkable but also blocks waterfall upward movement."""
-        if not self._walkable(x, y):
-            return False
-        if (direction == "up" and self._is_waterfall(x, y)
-                and not self.game.state.can_waterfall):
-            return False
-        return True
+        return self.nav.can_enter(self._pos(x, y), direction, self.surfing)
 
     def _cross_to(self, tm: TileMap, tile: tuple) -> None:
         """Seamless boundary crossing: make a neighbour the current map and
@@ -409,19 +401,12 @@ class OverworldScene(Scene):
             return
         if self.turn_cool > 0:
             return  # still pivoting; hold to start walking
-        dx, dy = DIRS[d]
-        nx, ny = st.tile[0] + dx, st.tile[1] + dy
-        if self._has_ledge(nx, ny, d):           # one-way ledge: hop over it
-            lx, ly = nx + dx, ny + dy
-            if (not self._blocked(lx, ly) and not self._is_surf(lx, ly)
-                    and not self._occupied(lx, ly)):
-                self.moving, self.move_px = True, 0
-                self._dest, self._move_dist, self.jump = (lx, ly), 2 * TILE, True
-            return
-        if self._walkable_dir(nx, ny, d) and self._can_cross(st.tile, d, (nx, ny)):
+        step = self.nav.step(self._pos(*st.tile), d, self.surfing)
+        if step.ok:
             self.moving, self.move_px = True, 0
-            self._dest, self._move_dist, self.jump = (nx, ny), TILE, False
-        elif self.bump_cool == 0:                 # walked into something solid
+            self._dest = step.dest.tile
+            self._move_dist, self.jump = step.tiles * TILE, step.kind == "ledge"
+        elif step.kind == "bump" and self.bump_cool == 0:   # walked into something solid
             self.game.audio.play_sfx("bump")
             self.bump_cool = 12
 

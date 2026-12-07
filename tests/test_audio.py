@@ -189,8 +189,8 @@ def test_overworld_bump_sound_is_throttled():
     g.push(ow)
     calls = []
     g.audio.play_sfx = lambda name: calls.append(name)
-    ow._walkable = lambda x, y: False                  # everything is solid
-    ow._has_ledge = lambda x, y, d: False
+    ow.nav.can_enter = lambda pos, d, surfing: False   # everything is solid
+    ow.nav.has_ledge = lambda pos, d: False
     ow.moving, ow.bump_cool, ow.turn_cool = False, 0, 0
     g.state.facing = DOWN
     inp = type("I", (), {"pressed": set(), "held": {DOWN}})()

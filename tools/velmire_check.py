@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pygame  # noqa: E402
 
-from pkmn.game.contract import LEDGE_FLAGS  # noqa: E402
+from pkmn.game.nav import Nav, Pos  # noqa: E402
 from pkmn.game.tilemap import World  # noqa: E402
 
 GAME = "examples/velmire"
@@ -31,37 +31,36 @@ def visible(o, flags):
     return (not vi or vi in flags) and (not vu or vu not in flags)
 
 
+# stage abilities -> the capability flags the engine reads
+CAPS = {"cut": "can_cut", "smash": "can_rock_smash", "surf": "can_surf",
+        "waterfall": "can_waterfall"}
+
+
 class Walker:
+    """Flood fill over the engine's own movement rules (pkmn.game.nav),
+    so this check can never disagree with the game about a step."""
+
     def __init__(self, world, maps):
         self.W = world
         self.maps = maps
 
-    def occupied(self, tm, x, y, flags, npcs):
-        if not npcs:
-            return False
-        return any(o.tile == (x, y) and visible(o, flags)
-                   for o in tm.npcs + tm.trainers)
+    def nav(self, ab, flags, npcs):
+        state = set(flags) | {CAPS[a] for a in ab}
 
-    def open_(self, tm, x, y, d, ab, flags, npcs):
-        if self.occupied(tm, x, y, flags, npcs):
-            return False
-        if tm.is_surf(x, y):
-            if "surf" not in ab:
+        def occupied(mid, x, y):
+            if not npcs:
                 return False
-            if d == "up" and tm.is_waterfall(x, y) and "waterfall" not in ab:
+            r = self.W.resolve(mid, x, y)
+            if not r:
                 return False
-            return True
-        if tm.blocked(x, y):
-            p = tm._merged(x, y)
-            if p.get("cuttable") and "cut" in ab:
-                return True
-            if p.get("rock_smash") and "smash" in ab:
-                return True
-            return False
-        return True
+            tm, lx, ly = r
+            return any(o.tile == (lx, ly) and visible(o, state)
+                       for o in tm.npcs + tm.trainers)
+        # Cut / Rock Smash obstacles count as open once you have the move
+        return Nav(self.W, state, occupied, clear_obstacles=True)
 
     def flood(self, start, ab=(), flags=(), npcs=True):
-        ab, flags = set(ab), set(flags)
+        nav = self.nav(ab, flags, npcs)
         seen = set()
         q = deque([start])
         while q:
@@ -70,23 +69,11 @@ class Walker:
                 continue
             seen.add(node)
             mid, x, y = node
-            tm = self.W.get(mid)
-            w = tm.warps.get((x, y))
-            if w and (mid, x, y) != start:
+            w = self.W.get(mid).warps.get((x, y))
+            if w and node != start:
                 q.append((w.to_map, *w.to_tile))
-            for d, (dx, dy) in DIRS.items():
-                r = self.W.resolve(mid, x + dx, y + dy)
-                if not r:
-                    continue
-                nt, nx, ny = r
-                if nt._merged(nx, ny).get(LEDGE_FLAGS[d]):
-                    r2 = self.W.resolve(nt.id, nx + dx, ny + dy)
-                    if r2 and not r2[0].blocked(r2[1], r2[2]) \
-                            and not r2[0].is_surf(r2[1], r2[2]):
-                        q.append((r2[0].id, r2[1], r2[2]))
-                    continue
-                if self.open_(nt, nx, ny, d, ab, flags, npcs):
-                    q.append((nt.id, nx, ny))
+            for _d, _step, dest in nav.neighbours(Pos(mid, x, y)):
+                q.append((dest.map_id, dest.x, dest.y))
         return seen
 
 
