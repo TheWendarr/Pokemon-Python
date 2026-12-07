@@ -613,6 +613,30 @@ Override the bindings file path: `--controls PATH`.
 
 ---
 
+## Hot reload
+
+Run with `pkmn-play --game DIR --dev` (or set `"dev": true` in
+`settings`) and edits show up in the running game:
+
+- **F5** reloads everything.
+- A **watcher** checks the folder once a second and reloads what changed.
+- The cheat console (`--cheat T`, open with `~`) has
+  `reload [map|scripts|songs|all]`. It works without `--dev` too.
+
+| Part | Files | What happens |
+|---|---|---|
+| `map` | `maps/*.tmx`, tilesets, `tiles*.png`, `elevation.*` | The current map is rebuilt in place. Position, elevation, facing, flags and party stay; NPCs return to their spawn tiles. |
+| `scripts` | `scripts.json`, `encounters.json` | New scripts and encounter tables. |
+| `songs` | `audio/` | The songbook is re-read and the current track restarts. |
+
+A map or script reload waits until you are back on the overworld and
+standing still, and cancels a running script. If a file doesn't load (a
+half-saved map, say), the old version stays and the console says why.
+`game.json` changes need a restart. With the kit, rebuild
+(`python src/build.py`) and the watcher picks the new files up.
+
+---
+
 ## Validation
 
 `pkmn/game/contract.py` is the single source of truth for what a region may contain.

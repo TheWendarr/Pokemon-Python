@@ -9,7 +9,7 @@ worked example.
 
 ```bash
 pkmn-new-game games/harbour --name "Harbour Lights"
-pkmn-play --game games/harbour
+pkmn-play --game games/harbour --dev     # reloads what you rebuild
 ```
 
 `pkmn-new-game` copies a template and runs its build once, so the folder

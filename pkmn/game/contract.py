@@ -177,6 +177,7 @@ SETTINGS: set[str] = {
     "font",          # TTF/OTF path in the game folder; default: built-in pixel font
     "text_speed",    # "slow" | "mid" | "fast" | "instant" (dialog reveal)
     "stairs_speed",  # walk speed on stairs and ladders, x normal (default 0.75)
+    "dev",           # true: hot reload (F5, file watcher, console `reload`)
 }
 
 # ── helpers ──────────────────────────────────────────────────────────

@@ -828,6 +828,20 @@ class AudioManager:
         return bool(name) and (name in self.songbook or name in SONGS
                                or self._find_music_file(name) is not None)
 
+    def reload_songs(self) -> int:
+        """Re-read audio/songs.json (hot reload) and restart the current
+        track so an edited song is heard. Returns the number of songs."""
+        self.songbook = load_songbook(self.audio_dir)
+        self._song_cache.clear()
+        name = self._music_name
+        if name and self.enabled:
+            with self._lock:
+                self._request += 1
+                self._pending = None
+            self._music_name = None
+            self.play_music(name)
+        return len(self.songbook)
+
     def play_music(self, name: str, loop: bool = True) -> None:
         if not self.enabled or not name:
             return

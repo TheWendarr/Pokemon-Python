@@ -6,6 +6,7 @@ Commands
   party <n> iv <stat|all> <value>
   party <n> ev <stat|all> <value>
   party <n> moves <move1> [move2] [move3] [move4]
+  reload [map|scripts|songs|all]     (hot reload; see hotreload.py)
 
 Stat names accepted: hp, atk/attack, def/defense, spa/spatk,
                      spd/spdef, spe/speed  (or full snake_case).
@@ -134,6 +135,7 @@ class CheatConsoleScene(Scene):
                 "party <n> iv <stat|all> <val>   (0-31)\n"
                 "party <n> ev <stat|all> <val>   (0-252)\n"
                 "party <n> moves <m1> [m2] [m3] [m4]\n"
+                "reload [map|scripts|songs|all]\n"
                 "Stats: hp atk def spa spd spe"
             )
 
@@ -151,6 +153,24 @@ class CheatConsoleScene(Scene):
                     f"(party has {len(party)} member(s))")
             ps = party[slot]
             return self._party_cmd(ps, parts[2].lower(), parts[3:])
+
+        if verb == "reload":
+            from .hotreload import HotReload, parse_parts
+            try:
+                parts = parse_parts(parts[1:])
+            except ValueError as e:
+                return self._err(str(e))
+            hr = self.game.hotreload
+            if hr is None:                     # works without --dev too
+                hr = self.game.hotreload = HotReload(self.game, watch=False)
+            start = len(hr.log)
+            hr.request(parts)
+            hr.apply()
+            for msg in hr.log[start:]:
+                self._ok(msg)
+            if hr.pending:
+                self._ok("waiting to reload: " + ", ".join(sorted(hr.pending)))
+            return ""
 
         return self._err(f"unknown command: {verb!r}  (try 'help')")
 

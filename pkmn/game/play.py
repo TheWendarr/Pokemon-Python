@@ -43,6 +43,9 @@ def main() -> None:
     ap.add_argument("--fill", action="store_true",
                     help="fill the screen (sharp-bilinear) instead of the "
                          "default pixel-perfect integer scaling")
+    ap.add_argument("--dev", action="store_true",
+                    help="hot reload: F5, a file watcher and the console's "
+                         "`reload` (also settings.dev in game.json)")
     ap.add_argument("--cheat", default="F",
                     help="enable cheat console (T to enable; opens with ~)")
     args = ap.parse_args()
@@ -58,7 +61,7 @@ def main() -> None:
                 legacy_saves=legacy, game_dir=args.game,
                 fullscreen=args.fullscreen, fill=args.fill, mute=args.mute,
                 controls_path=args.controls, daynight=args.time,
-                cheat=cheat)
+                cheat=cheat, dev=True if args.dev else None)
     game.push(TitleScene(game))
     game.run()
 

@@ -79,22 +79,20 @@ class Trainer(Npc):
         self.music = getattr(spawn, "music", "")
 
 
+def _read_json(path) -> dict:
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return {}
+
+
 class OverworldScene(Scene):
     def __init__(self, game):
         super().__init__(game)
         root = game.game_dir
-        try:
-            with open(os.path.join(root, "encounters.json"),
-                      encoding="utf-8") as f:
-                self._encounters = json.load(f)
-        except FileNotFoundError:
-            self._encounters = {}
-        try:
-            with open(os.path.join(root, "scripts.json"),
-                      encoding="utf-8") as f:
-                self.scripts = json.load(f)
-        except FileNotFoundError:
-            self.scripts = {}
+        self._encounters = _read_json(os.path.join(root, "encounters.json"))
+        self.scripts = _read_json(os.path.join(root, "scripts.json"))
         self.map: TileMap = None
         self.field_music: str | None = None   # track to resume on focus
         self.npcs: list[Npc] = []
@@ -162,6 +160,52 @@ class OverworldScene(Scene):
                     self.start_script(steps, event_key=ek)
                 else:               # spawn-map event: fire once we're on top
                     self._pending_entry = (steps, ek)
+
+    # ── hot reload (pkmn/game/hotreload.py) ──────────────────────────
+    def reload_content(self, parts) -> list[str]:
+        """Reload `parts` ({'map', 'scripts'}) from disk, keeping the
+        player where they are. Returns messages for the log. A file that
+        fails to load keeps the old version."""
+        msgs = []
+        if self.script is not None or self.parallel:
+            msgs.append("cancelled the running script")
+        self.script = None
+        self.parallel = []
+        self.cutscene = None
+        root = self.game.game_dir
+        if "scripts" in parts:
+            try:
+                scripts = _read_json(os.path.join(root, "scripts.json"))
+                encounters = _read_json(os.path.join(root, "encounters.json"))
+            except (OSError, ValueError) as e:
+                msgs.append(f"scripts not reloaded: {e}")
+            else:
+                self.scripts, self._encounters = scripts, encounters
+                msgs.append(f"scripts reloaded ({len(scripts)} scripts)")
+        if "map" in parts:
+            st = self.game.state
+            world = World(root)
+            try:
+                tm = world.get(st.map_id)
+            except Exception as e:           # a half-saved file, a typo
+                msgs.append(f"map not reloaded: {e}")
+                return msgs
+            self.world = world
+            self.nav = Nav(self.world, _LiveFlags(self.game),
+                           lambda map_id, x, y: self._occupied(x, y))
+            self.map = tm
+            flags = st.flags
+            self.npcs = [Npc(s) for s in tm.npcs if visible(s, flags)]
+            self.npcs += [Trainer(s) for s in tm.trainers if visible(s, flags)]
+            self.moving = False
+            self.move_px = 0
+            music = tm.props.get("music", "route")
+            if music != self.field_music:
+                self.field_music = music
+                self.game.audio.play_music(music)
+            self.game.battle_bg = tm.props.get("battle_bg", "field")
+            msgs.append(f"map {st.map_id} reloaded")
+        return msgs
 
     def find_npc(self, name: str):
         for n in self.npcs:

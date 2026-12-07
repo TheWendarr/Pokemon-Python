@@ -105,7 +105,7 @@ Run tests: `pytest`
 
 | Command | Description |
 |---------|-------------|
-| `pkmn-play --game DIR` | Launch a game folder |
+| `pkmn-play --game DIR [--dev]` | Launch a game folder; `--dev` hot-reloads edited maps, scripts and songs (F5 or on save) |
 | `pkmn-new-game DIR --name NAME` | Start a game folder from the authoring kit (see [docs/KIT.md](docs/KIT.md)) |
 | `pkmn-demo` | Interactive CLI battle demo |
 | `pkmn-demo --auto --seed N` | Seeded AI-vs-AI battle |

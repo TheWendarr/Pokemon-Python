@@ -4,6 +4,12 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Hot reload
+- `pkmn-play --dev` (or `settings.dev`): F5, a file watcher and the
+  console's `reload [map|scripts|songs|all]` reload edited maps,
+  tilesets, scripts, encounters and songs while you play, keeping your
+  position, flags and party. See AUTHORING.md, "Hot reload".
+
 ### Theme tokens
 - An optional `theme` block in `game.json` sets UI colours (panels, text
   boxes, text, the cursor, HP bars), frame corners and bevel, the warp

@@ -83,7 +83,7 @@ class Game:
                  fill: bool = False, mute: bool = False,
                  controls_path: str | None = None, daynight=None,
                  cheat: bool = False, saves_dir: str | None = None,
-                 legacy_saves: tuple = ()):
+                 legacy_saves: tuple = (), dev: bool | None = None):
         self.headless = headless
         if headless:
             os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -111,6 +111,13 @@ class Game:
         from . import theme, ui
         ui.set_skin(ui.Skin(game_dir))
         theme.apply(self.manifest.get("theme"))
+        if dev is None:
+            dev = bool((self.manifest.get("settings") or {}).get("dev", False))
+        self.dev = dev
+        self.hotreload = None
+        if dev:
+            from .hotreload import HotReload
+            self.hotreload = HotReload(self, watch=not headless)
         self.assets = Assets(game_dir,
                              font=(self.manifest.get("settings") or {}).get("font"))
         self._seed = seed
@@ -300,6 +307,8 @@ class Game:
         if not self.scenes:
             self.running = False
             return
+        if self.hotreload is not None:
+            self.hotreload.tick()
         if getattr(self.top, "counts_playtime", True):
             self.state.playtime += 1 / 60
         self.top.handle(self.input)
@@ -378,6 +387,9 @@ class Game:
                     self.running = False
                 elif ev.type == pygame.KEYDOWN and ev.key == pygame.K_F11:
                     self._open_window(not self.fullscreen)
+                elif (ev.type == pygame.KEYDOWN and ev.key == pygame.K_F5
+                      and self.hotreload is not None):
+                    self.hotreload.request(("map", "scripts", "songs"))
                 elif (ev.type == pygame.KEYDOWN
                       and ev.key == pygame.K_BACKQUOTE
                       and self.cheat):

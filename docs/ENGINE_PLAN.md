@@ -706,6 +706,19 @@ back; lint validates tokens and checks contrast.
 - Add a cheat terminal command `reload [map|scripts|songs|all]`.
 - Pairs with the kit (E): edit layout → rebuild → the game picks it up.
 
+**Built (2026-12-07).** `pkmn/game/hotreload.py` (`HotReload`,
+`Watcher`), `OverworldScene.reload_content`, `AudioManager.reload_songs`,
+`--dev` / `settings.dev`, F5 and the console's `reload`. Differences from
+the design:
+- The watcher ignores `src/` and `saves/` and maps each file to a part,
+  so a rebuild reloads only what changed.
+- Map and script reloads wait for the overworld to be on top (the
+  console may be open) and the player to stand still, rather than
+  applying under a battle or menu. Songs reload at once.
+- NPCs return to their spawn tiles; a file that fails to load keeps the
+  old version.
+- `game.json` (theme, settings) still needs a restart.
+
 ---
 
 ## I. Animation backlog (L, split per item)
@@ -767,8 +780,9 @@ zip in `test_examples_boot.py`.
 
 **Progress (2026-12-07):** A, A2, B1, B (elevation and stairs, see
 B.7), D (saves), E (authoring kit), F (verification commands) and C
-(slot-aware events) and G (theme tokens) are done, see their "Built"
-notes; see the CHANGELOG's "Engine foundations" entry. Left: I, H and J. Two pieces
+(slot-aware events), G (theme tokens) and H (hot reload) are done, see
+their "Built" notes; see the CHANGELOG's "Engine foundations" entry.
+Left: I and J. Two pieces
 deliberately stayed out:
 - The battle engine still assigns status strings itself. A test checks
   every one is a `Status`, which gives the safety without touching ~40
