@@ -4,6 +4,15 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Packed games
+- **`pkmn-pack DIR`** lints a game and packs it into
+  `<game_id>[-<version>].pkmn.zip` (no `src/`, saves or local files;
+  the same folder always gives the same bytes).
+- `pkmn-play --game x.pkmn.zip` and `pkmn-lint x.pkmn.zip` run packed
+  games. A zip is extracted once into a cache named after its contents;
+  saves stay outside it. Every example boots from its folder and from a
+  packed zip in the tests.
+
 ### Hot reload
 - `pkmn-play --dev` (or `settings.dev`): F5, a file watcher and the
   console's `reload [map|scripts|songs|all]` reload edited maps,

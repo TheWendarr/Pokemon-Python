@@ -113,6 +113,7 @@ Run tests: `pytest`
 | `pkmn-check DIR` | Reachability by story stage, from `DIR/gates.json`; every object reachable |
 | `pkmn-playtest DIR [--hero N] [--until CH]` | Play the game headless along `DIR/route.json` and report levels and boss tries |
 | `pkmn-preview DIR OUT [--region] [--elev]` | Render maps (or the stitched seamless world) to PNGs |
+| `pkmn-pack DIR [-o OUT]` | Lint, then pack a game folder into one `.pkmn.zip` that `pkmn-play --game` runs |
 | `pkmn-audit` | Cross-reference audit across the data catalog |
 | `pkmn-coverage` | Report move implementation rate (0 skipped required for release) |
 | `pkmn-sprites --game DIR` | Pre-warm sprite cache for a game |

@@ -759,6 +759,20 @@ flipped to **Exists** and a test of its timing.
 **Done when** every example boots both from its folder and from a packed
 zip in `test_examples_boot.py`.
 
+**Built (2026-12-07).** `pkmn/game/gamefs.py` (`GameFS`,
+`PackedGameFS`, `open_game`, `pack`) and `pkmn/cli/pack.py`
+(`pkmn-pack`). The design changed in one place: rather than routing
+every read through a zip, a packed game is extracted once into a cache
+folder named after the archive's hash and served from there. pytmx,
+pygame fonts and streamed music all need real files anyway (the plan
+already extracted TMX and TSX), so this keeps every loader as it was
+and a changed zip still gets a fresh folder. `Game` opens its game
+through `open_game` and keeps `game.fs`; the manifest, scripts,
+encounters and map checks read through it, and `game_id` falls back to
+the game's own name (not the cache folder's). Extraction is atomic and
+rejects paths that leave the folder. `pkmn-lint` takes a zip. The boot
+test for zips is `tests/test_gamefs.py` (every example, packed).
+
 ---
 
 ## Tracking
@@ -780,9 +794,9 @@ zip in `test_examples_boot.py`.
 
 **Progress (2026-12-07):** A, A2, B1, B (elevation and stairs, see
 B.7), D (saves), E (authoring kit), F (verification commands) and C
-(slot-aware events), G (theme tokens) and H (hot reload) are done, see
-their "Built" notes; see the CHANGELOG's "Engine foundations" entry.
-Left: I and J. Two pieces
+(slot-aware events), G (theme tokens), H (hot reload) and J (packed
+games) are done, see their "Built" notes; see the CHANGELOG's "Engine
+foundations" entry. Left: I. Two pieces
 deliberately stayed out:
 - The battle engine still assigns status strings itself. A test checks
   every one is a `Status`, which gives the safety without touching ~40

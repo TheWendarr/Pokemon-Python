@@ -4,9 +4,6 @@ step-on/auto triggers, trainer line-of-sight battles, and the event
 script runner that glues them together."""
 from __future__ import annotations
 
-import json
-import os
-
 import pygame
 
 from ..core.pokemon import PokemonState
@@ -79,20 +76,11 @@ class Trainer(Npc):
         self.music = getattr(spawn, "music", "")
 
 
-def _read_json(path) -> dict:
-    try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except FileNotFoundError:
-        return {}
-
-
 class OverworldScene(Scene):
     def __init__(self, game):
         super().__init__(game)
-        root = game.game_dir
-        self._encounters = _read_json(os.path.join(root, "encounters.json"))
-        self.scripts = _read_json(os.path.join(root, "scripts.json"))
+        self._encounters = game.fs.read_json("encounters.json")
+        self.scripts = game.fs.read_json("scripts.json")
         self.map: TileMap = None
         self.field_music: str | None = None   # track to resume on focus
         self.npcs: list[Npc] = []
@@ -175,8 +163,8 @@ class OverworldScene(Scene):
         root = self.game.game_dir
         if "scripts" in parts:
             try:
-                scripts = _read_json(os.path.join(root, "scripts.json"))
-                encounters = _read_json(os.path.join(root, "encounters.json"))
+                scripts = self.game.fs.read_json("scripts.json")
+                encounters = self.game.fs.read_json("encounters.json")
             except (OSError, ValueError) as e:
                 msgs.append(f"scripts not reloaded: {e}")
             else:

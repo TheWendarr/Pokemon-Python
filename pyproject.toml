@@ -35,6 +35,7 @@ pkmn-new-game = "pkmn.kit.newgame:main"
 pkmn-check    = "pkmn.cli.check:main"
 pkmn-playtest = "pkmn.kit.playtest:main"
 pkmn-preview  = "pkmn.cli.preview:main"
+pkmn-pack     = "pkmn.cli.pack:main"
 
 [tool.setuptools.packages.find]
 where = ["."]

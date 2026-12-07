@@ -580,6 +580,8 @@ def main() -> None:
                     help="also warn about files nothing uses")
     a = ap.parse_args()
     game = a.game or a.game_opt or "game/assets"
+    from ..game import gamefs
+    game = gamefs.open_game(game).root            # a folder or a .pkmn.zip
     raise SystemExit(Lint(game, GameData(a.data), strict=a.strict).run())
 
 

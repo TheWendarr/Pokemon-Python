@@ -679,6 +679,28 @@ template. Both are described in `docs/KIT.md`.
 
 ---
 
+## Packing a game
+
+```bash
+pkmn-pack path/to/yourgame -o dist/      # lint, then write dist/<game_id>[-<version>].pkmn.zip
+pkmn-play --game dist/yourgame.pkmn.zip
+```
+
+A packed game is one file with `game.json` at the top of the zip. It
+leaves out `src/`, saves, `controls.json`, dotfiles and caches, and
+refuses to pack a game with lint errors (`--no-lint` skips that). The
+same folder always packs to the same bytes. Add `"version": "1.2"` to
+`game.json` to put it in the file name.
+
+The engine extracts a zip once into a cache folder named after its
+contents (`~/.cache/pkmn/games/`, or `$PKMN_CACHE`), so a new version of
+the zip gets a fresh folder. Saves are never written inside the game;
+they go to the saves folder under `game_id` (or the zip's name without
+`.pkmn.zip`), so a folder and its packed zip share saves when they set
+the same `game_id`. `pkmn-lint` takes a zip too.
+
+---
+
 ## Versioning and compatibility
 
 Declare the engine version your game targets in `game.json`:

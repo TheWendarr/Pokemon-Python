@@ -95,8 +95,13 @@ class Game:
             self.window = pygame.display.set_mode((LOGICAL_W, LOGICAL_H))
         else:
             self._open_window(fullscreen)
+        # a folder or a packed .pkmn.zip (pkmn/game/gamefs.py); game_dir
+        # is always a real folder from here on
+        from . import gamefs
+        self.fs = gamefs.open_game(game_dir)
+        game_dir = self.fs.root
         self.game_dir = game_dir
-        self.manifest = self._load_manifest(game_dir)
+        self.manifest = self.fs.read_json("game.json")
         ev = self.manifest.get("engine_version", contract.ENGINE_VERSION)
         if not contract.compatible(ev):
             raise ValueError(
@@ -117,7 +122,8 @@ class Game:
         self.hotreload = None
         if dev:
             from .hotreload import HotReload
-            self.hotreload = HotReload(self, watch=not headless)
+            self.hotreload = HotReload(self, watch=not headless
+                                       and not self.fs.packed)
         self.assets = Assets(game_dir,
                              font=(self.manifest.get("settings") or {}).get("font"))
         self._seed = seed
@@ -125,9 +131,7 @@ class Game:
         # <saves_dir>/<game_id>/; `save_path` alone is one file (--save,
         # tools and tests). Either way a save from another game is
         # refused with a note for the title screen, never loaded.
-        self.game_id = str(self.manifest.get("game_id")
-                           or os.path.basename(os.path.normpath(game_dir))
-                           or "game")
+        self.game_id = str(self.manifest.get("game_id") or self.fs.name)
         self.saves_dir = saves_dir
         self.save_path = save_path
         self.slot: int | None = None       # slot being played (slot mode)
@@ -246,8 +250,7 @@ class Game:
         return ""
 
     def _has_map(self, map_id) -> bool:
-        return os.path.exists(os.path.join(self.game_dir, "maps",
-                                           f"{map_id}.tmx"))
+        return self.fs.exists(f"maps/{map_id}.tmx")
 
     def whiteout_location(self):
         """Where the player reappears after whiting out: the manifest's
@@ -269,15 +272,6 @@ class Game:
                 except (ValueError, TypeError):
                     return None
         return None
-
-    @staticmethod
-    def _load_manifest(game_dir: str) -> dict:
-        import json
-        path = os.path.join(game_dir, "game.json")
-        if os.path.exists(path):
-            with open(path, encoding="utf-8") as f:
-                return json.load(f)
-        return {}
 
     # ── scene stack ──────────────────────────────────────────────────
     def push(self, scene: Scene) -> None:
