@@ -371,6 +371,43 @@ All of this is presentation only; `Nav.step` returns `kind="stairs"` and
 
 ---
 
+### B.7 What was built (2026-12-06)
+
+Done: B.6 steps 1, 2, 4 (most), 5 (lint only), 6 and 7. The build
+changed the design in a few places:
+
+- **The walker has no elevation of its own.** The height comes from the
+  cell being stood on, so there is no state to save, migrate or reset on
+  warps. `GameState.z` keeps its old meaning, the bridge layer.
+- **Stairs need no `low` / `high` properties.** A staircase is just a
+  direction. The rule only asks that steps onto, along and off it follow
+  that direction, and lint checks the run's ends climb the right way.
+  `elevation.infer_stairs` points generated stairs uphill.
+- **Heights are per map.** Velmire numbers each map's terraces on its own
+  scale, so steps across a seamless edge aren't height-checked. Matching
+  heights across maps would mean renumbering every map, for no gain in
+  play.
+- **Wide staircases can be crossed sideways** between their own cells.
+  Velmire's 2-wide stairs needed it, and players expect it.
+- **Side stairs bob instead of lifting.** In Velmire's top-down
+  projection, both ends of a side staircase are drawn on the same row, so
+  a half-tile lift would snap back at the top. Every staircase gets a
+  one-art-pixel tread bob, a slowdown and a step sound instead.
+- **Waterfalls are `ramp` stairs** in generated maps: the height rule
+  lets them climb, and the `waterfall` flag still needs `can_waterfall`.
+
+Still open, carried into later workstreams:
+
+- **Bridges** still use the layer `z` system with `z_up` / `z_down`
+  tiles. Folding them into elevation (the `bridge` cell in B.2) waits
+  for a game that needs one. No example uses bridges today.
+- **Ladder sheet row:** ladders reuse the "up" walk frames.
+- **NPC elevation:** NPCs stand on cells, so talking and sight already
+  respect heights. An explicit `elev` property on objects isn't needed
+  yet.
+- **`pkmn-preview --elev`** overlay moves to F3, and the "invisible
+  cliff" lint warning moves to F4.
+
 ## C. Slot-aware battle events (M)
 
 **Problem.** `Event` has a `side` but no slot (`battle/events.py:88`).
@@ -637,7 +674,8 @@ zip in `test_examples_boot.py`.
 | H | Hot reload | M | 5 | E |
 | J | Zipped game folders | M | 5 | E, H |
 
-**Progress (2026-12-06):** A, A2 and B1 are done; see the CHANGELOG's
+**Progress (2026-12-06):** A, A2, B1 and B (elevation and stairs, see
+B.7) are done; see the CHANGELOG's
 "Engine foundations" entry. Two pieces deliberately stayed out:
 - The battle engine still assigns status strings itself. A test checks
   every one is a `Status`, which gives the safety without touching ~40

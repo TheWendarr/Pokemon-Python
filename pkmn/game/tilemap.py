@@ -10,6 +10,7 @@ from pytmx import TiledTileLayer
 from pytmx.util_pygame import load_pygame
 
 from .config import ASSET_DIR, TILE
+from .elevation import LAYER as ELEV_LAYER, Cell, cell_from_props
 from .contract import (BASE_LAYER, DIR_BLOCK_FLAGS, DIRECTIONS,
                        LEDGE_FLAGS, rebase)
 
@@ -95,7 +96,12 @@ class TileMap:
         # declares which elevation level its tiles belong to.
         self.tile_layers: list[int] = []
         self.layer_z: dict[int, int] = {}   # layer_index -> z level
+        self.elev_layer: int | None = None   # the `elevation` layer, if any
+        self._elev_cache: dict = {}
         for i, lyr in enumerate(self.tmx.layers):
+            if isinstance(lyr, TiledTileLayer) and lyr.name == ELEV_LAYER:
+                self.elev_layer = i          # rules only: never drawn, no flags
+                continue
             if isinstance(lyr, TiledTileLayer):
                 self.tile_layers.append(i)
                 lp = dict(getattr(lyr, "properties", {}) or {})
@@ -151,6 +157,17 @@ class TileMap:
     # ── queries ──────────────────────────────────────────────────────
     def in_bounds(self, x: int, y: int) -> bool:
         return 0 <= x < self.width and 0 <= y < self.height
+
+    def elevation(self, x: int, y: int) -> Cell | None:
+        """The elevation cell at a tile (pkmn/game/elevation.py), or None
+        when the map has no elevation layer or the cell is unpainted."""
+        if self.elev_layer is None or not self.in_bounds(x, y):
+            return None
+        key = (x, y)
+        if key not in self._elev_cache:
+            self._elev_cache[key] = cell_from_props(
+                self.tmx.get_tile_properties(x, y, self.elev_layer))
+        return self._elev_cache[key]
 
     def _merged(self, x: int, y: int, player_z: int = 0) -> dict:
         """Behaviour flags OR'd across tile layers at the player's Z level.

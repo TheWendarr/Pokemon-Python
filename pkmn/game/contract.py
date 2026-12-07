@@ -70,8 +70,13 @@ TILE_META: set[str] = {"id", "width", "height", "frames", "type", "name"}
 #         tree canopies, roofs, bridges, second-floor overpasses).
 RENDER_FLAGS: set[str] = {"over"}
 
+# Properties of the elevation tileset, painted on a map's `elevation`
+# layer (see pkmn/game/elevation.py): heights, stairs and `any` cells.
+ELEVATION_LAYER: str = "elevation"
+ELEVATION_PROPS: set[str] = {"elev", "stairs", "stairs_style", "elev_any"}
+
 # Every property the linter accepts on a tileset tile.
-TILE_PROPS: set[str] = TILE_FLAGS | RENDER_FLAGS
+TILE_PROPS: set[str] = TILE_FLAGS | RENDER_FLAGS | ELEVATION_PROPS
 
 # Maps are multi-layer (engine_version >= 2). All tile layers are drawn
 # bottom-to-top; tiles flagged `over` draw in a second pass above the
@@ -171,6 +176,7 @@ SETTINGS: set[str] = {
     "audio_volume", "music_volume", "sfx_volume", "midi",   # pkmn/game/audio.py
     "font",          # TTF/OTF path in the game folder; default: built-in pixel font
     "text_speed",    # "slow" | "mid" | "fast" | "instant" (dialog reveal)
+    "stairs_speed",  # walk speed on stairs and ladders, x normal (default 0.75)
 }
 
 # ── helpers ──────────────────────────────────────────────────────────

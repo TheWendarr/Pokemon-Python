@@ -84,6 +84,8 @@ Two lifecycle hooks: `on_resume()` runs logic when a scene above is popped (the 
 
 `World` stitches seamlessly connected maps via a single recursive primitive: `World.resolve(x, y)` returns the tile at any absolute coordinate by recursing through map edges. Rendering, collision, and boundary crossing all call through `resolve` — the stitch is defined in exactly one place. Maps without connections use a simple single-map path; both topologies coexist freely.
 
+Elevation (`pkmn/game/elevation.py`): an optional `elevation` tile layer, never drawn, gives each cell a height, a staircase direction or an `any` landing. `TileMap.elevation(x, y)` returns its `Cell`; `elevation.step_ok` is the rule (same height, or along a staircase) and `Nav.level_ok` applies it within one map (heights are per map, so seamless steps aren't checked). The module is pygame-free so the linter validates staircases with it.
+
 Multi-Z layers: tile layers carry an integer `z` property. `_merged(x, y, player_z)` filters collision flags by elevation, enabling bridges and underpasses where the player's Z determines which layer they interact with.
 
 ### Movement rules (`pkmn/game/nav.py`)

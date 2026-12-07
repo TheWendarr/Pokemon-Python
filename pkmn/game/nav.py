@@ -24,6 +24,8 @@ from dataclasses import dataclass
 from typing import Callable, Container, Iterator
 
 from ..core.ids import Capability
+from . import elevation
+from .elevation import Cell
 
 DIRS: dict[str, tuple[int, int]] = {"up": (0, -1), "down": (0, 1),
                                     "left": (-1, 0), "right": (1, 0)}
@@ -56,13 +58,18 @@ class Step:
       walk    a normal step onto land
       surf    a step onto water (the walker must be able to surf)
       ledge   a one-way hop over a ledge, landing two tiles away
-      bump    the way is solid (the overworld plays the bump sound)
+      bump    the way is solid, or a cliff or the side of a staircase
+              (the overworld plays the bump sound)
       stop    a ledge with a blocked landing: nothing happens, silently
+
+    stairs is the style ("stairs", "ramp" or "ladder") of the staircase
+    the step is on, onto or off, for the presentation; None otherwise.
     """
     ok: bool
     kind: str
     dest: Pos | None = None
     tiles: int = 1
+    stairs: str | None = None
 
 
 class Nav:
@@ -129,6 +136,31 @@ class Nav:
         r = self.resolve(pos)
         return bool(r) and r[0].passable(r[1], r[2], direction, pos.z)
 
+    def cell(self, pos: Pos) -> Cell | None:
+        """The elevation cell under a position (None: no elevation rule)."""
+        r = self.resolve(pos)
+        return r[0].elevation(r[1], r[2]) if r else None
+
+    def level_ok(self, src: Pos, d: str, dst: Pos) -> bool:
+        """The elevation rule: same height, or along a staircase. Heights
+        are per map, so a step across a seamless edge isn't checked."""
+        a, b = self.resolve(src), self.resolve(dst)
+        if not a or not b or a[0] is not b[0]:
+            return True
+        return elevation.step_ok(a[0].elevation(a[1], a[2]),
+                                 b[0].elevation(b[1], b[2]), d)
+
+    def same_level(self, a: Pos, b: Pos) -> bool:
+        """Can someone at `a` talk to or see someone at `b`?"""
+        return elevation.same_level(self.cell(a), self.cell(b))
+
+    def stairs_style(self, src: Pos, dst: Pos) -> str | None:
+        """Style of the staircase a step between two cells is on."""
+        for c in (self.cell(dst), self.cell(src)):
+            if c is not None and c.is_stairs:
+                return c.style
+        return None
+
     def is_occupied(self, pos: Pos) -> bool:
         return bool(self.occupied(pos.map_id, pos.x, pos.y))
 
@@ -165,8 +197,11 @@ class Nav:
                     and not self.is_occupied(land)):
                 return Step(True, "ledge", land, 2)
             return Step(False, "stop")
-        if self.can_enter(nxt, facing, surfing) and self.can_cross(at, facing, nxt):
-            return Step(True, "surf" if self.is_surf(nxt) else "walk", nxt)
+        if (self.can_enter(nxt, facing, surfing)
+                and self.can_cross(at, facing, nxt)
+                and self.level_ok(at, facing, nxt)):
+            return Step(True, "surf" if self.is_surf(nxt) else "walk", nxt,
+                        stairs=self.stairs_style(at, nxt))
         return Step(False, "bump")
 
     def neighbours(self, at: Pos, surfing: bool | None = None) -> Iterator[tuple[str, Step, Pos]]:

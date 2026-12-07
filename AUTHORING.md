@@ -163,6 +163,51 @@ A tile with no flags is plain walkable ground.
 
 ---
 
+## Elevation and stairs
+
+Terraced maps can say how high the ground is, so cliffs block on their own
+and stairs are the only way between levels. Add a tile layer named
+`elevation` painted with the engine's elevation tileset. Write the tileset
+into your game folder once:
+
+```bash
+python -m pkmn.game.elevation my-game
+```
+
+This writes `elevation.tsx` and `elevation.png`. Add the tileset to a map
+in Tiled, create a layer named `elevation` (hide it while you paint the
+art; the game never draws it), and paint:
+
+| Tile | Properties | Meaning |
+|---|---|---|
+| `0` … `19` | `elev: n` | Ground at height n |
+| arrows | `stairs: up/down/left/right` | A staircase climbed by walking that way |
+| green arrows | `stairs`, `stairs_style: ramp` | A slope or waterfall: same rules, no slowdown or step sound |
+| purple arrows | `stairs`, `stairs_style: ladder` | A ladder: climbed facing away from the camera |
+| `*` | `elev_any: true` | Joins every height from every side (a landing, a doorway) |
+
+Rules:
+- You can step between two ground cells only at the same height: a
+  cliff needs no `blocked` flags (you may still add them).
+- You can step onto, along and off a staircase only along its direction.
+  A north–south staircase can't be entered from the side, but a wide one
+  can be crossed sideways between its own cells.
+- One-way ledges still hop down across heights.
+- Heights are numbered per map. Steps across a seamless edge between two
+  maps aren't height-checked, so line the edges up in the art.
+- People on another level can't be talked to, and trainers can't see over
+  a cliff (sight follows stairs). There are no wild encounters on stairs.
+- Unpainted cells, and maps without the layer, have no height rules.
+
+Walking a staircase or ladder is slower (`settings.stairs_speed`, default
+`0.75` of normal), each tread bobs one art pixel and plays the `stairs`
+sound. `pkmn-lint` checks that every staircase climbs the way it says
+between two heights. Generators that know their heights can call
+`pkmn.game.elevation.infer_stairs` to point each stair cell uphill
+(`tools/velmire_maps.py` does).
+
+---
+
 ## Field move capabilities
 
 Grant via script (`{"set_flag": "can_surf"}`) or in the manifest's `flags` array.

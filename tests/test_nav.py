@@ -2,7 +2,8 @@
 
 The parity test walks every tile of every example map in every direction
 and checks Nav makes the same decision as the overworld's rules before
-they moved into nav.py (kept below as `_legacy_step`)."""
+they moved into nav.py (kept below as `_legacy_step`). The elevation rule
+came later and is switched off for it; tests/test_elevation.py covers it."""
 import os
 
 import pytest
@@ -72,6 +73,15 @@ def _pygame():
     pygame.quit()
 
 
+class _NoHeights(Nav):
+    """Nav without the elevation rule (added after the legacy rules)."""
+    def level_ok(self, src, d, dst):
+        return True
+
+    def stairs_style(self, src, dst):
+        return None
+
+
 @pytest.mark.parametrize("game", GAMES)
 def test_nav_matches_the_legacy_rules(game):
     gdir = os.path.join(EXAMPLES, game)
@@ -80,7 +90,7 @@ def test_nav_matches_the_legacy_rules(game):
                   if f.endswith(".tmx"))
     checked = 0
     for flags in (set(), {"can_surf", "can_waterfall"}):
-        nav = Nav(world, flags)
+        nav = _NoHeights(world, flags)
         for mid in maps:
             tm = world.get(mid)
             for y in range(tm.height):

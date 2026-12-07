@@ -37,6 +37,8 @@ ROD_METHOD = {"old-rod": "old_rod", "good-rod": "good_rod",
               "super-rod": "super_rod"}
 ROD_ORDER = ("super-rod", "good-rod", "old-rod")
 JUMP_H = int(TILE * 0.6)        # ledge-jump arc height in px
+STAIRS_SPEED = 0.75             # walk speed on stairs and ladders (x walk/run)
+STAIRS_BOB = S                  # tread bob mid-step on stairs: one art pixel
 FADE_OUT = 12                   # frames the screen darkens before a warp
 FADE_IN = 14                    # frames it takes to clear after a map load
 
@@ -111,6 +113,7 @@ class OverworldScene(Scene):
         game.assets.use_player(game.state.player_sprite)
         self.surfing = False                # riding water (Surf)
         self.jump = False                   # mid ledge-hop
+        self._stairs = None                 # style of the stairs mid-step on
         self._move_dist = TILE              # px for the current step (2x on a jump)
         self.fade_out = None                # {'t', 'warp'}: fading before a warp
         self.fade_in = 0                    # frames of fade-in left after a load
@@ -361,8 +364,13 @@ class OverworldScene(Scene):
             x, y = n.tile
             dx, dy = DIRS[n.facing]
             for _ in range(n.sight):
+                prev = self._pos(x, y)
                 x, y = x + dx, y + dy
                 if self.map.blocked(x, y):
+                    break
+                # a cliff hides you: sight follows the ground, up and down
+                # staircases but not over a drop
+                if not self.nav.level_ok(prev, n.facing, self._pos(x, y)):
                     break
                 if (x, y) == ptile:
                     self._trainer_spotted(n)
@@ -406,6 +414,9 @@ class OverworldScene(Scene):
             self.moving, self.move_px = True, 0
             self._dest = step.dest.tile
             self._move_dist, self.jump = step.tiles * TILE, step.kind == "ledge"
+            self._stairs = step.stairs
+            if step.stairs in ("stairs", "ladder"):
+                self.game.audio.play_sfx("stairs")
         elif step.kind == "bump" and self.bump_cool == 0:   # walked into something solid
             self.game.audio.play_sfx("bump")
             self.bump_cool = 12
@@ -421,6 +432,8 @@ class OverworldScene(Scene):
         for npc in self.npcs:
             if npc.tile != front or npc.hidden:
                 continue
+            if not self.nav.same_level(self._pos(*st.tile), self._pos(*npc.tile)):
+                continue                            # up or down a cliff
             npc.facing = OPPOSITE[st.facing]
             self.game.audio.play_sfx("confirm")   # begin speaking
             if isinstance(npc, Trainer):
@@ -494,6 +507,8 @@ class OverworldScene(Scene):
         speed = WALK_SPEED
         if self._running and self.game.feature("running"):
             speed *= 2
+        if self._stairs in ("stairs", "ladder"):     # careful on the treads
+            speed *= float(self.game.setting("stairs_speed", STAIRS_SPEED))
         self.move_px += speed
         self.walk_t += speed
         if self.move_px >= self._move_dist:
@@ -503,6 +518,7 @@ class OverworldScene(Scene):
             if self.jump:
                 self.game.audio.play_sfx("ledge_jump")
             self.jump = False
+            self._stairs = None
             self._on_arrive()
             self.surfing = self._is_surf(*self.game.state.tile)
 
@@ -544,8 +560,12 @@ class OverworldScene(Scene):
             npc.facing = ("left" if nxt[0] < npc.tile[0] else
                           "right" if nxt[0] > npc.tile[0] else
                           "up" if nxt[1] < npc.tile[1] else "down")
-            npc.move_px += WALK_SPEED
-            npc.walk_t += WALK_SPEED
+            speed = WALK_SPEED
+            if self.nav.stairs_style(self._pos(*npc.tile), self._pos(*nxt)) \
+                    in ("stairs", "ladder"):
+                speed *= float(self.game.setting("stairs_speed", STAIRS_SPEED))
+            npc.move_px += speed
+            npc.walk_t += speed
             if npc.move_px >= TILE:
                 npc.tile = npc.path.pop(0)
                 npc.move_px = 0
@@ -587,7 +607,10 @@ class OverworldScene(Scene):
         if repel:
             st.repel_steps -= 1
         if self.game.feature("encounters") and st.first_able() and not repel:
-            method = ("land" if self.map.is_grass(*st.tile)
+            here = self.nav.cell(self._pos(*st.tile))
+            on_stairs = here is not None and here.is_stairs
+            method = (None if on_stairs           # no encounters on stairs
+                      else "land" if self.map.is_grass(*st.tile, st.z)
                       else "surf" if self.surfing and self._is_surf(*st.tile)
                       else "cave" if self.map.props.get("cave_encounters")
                       else None)
@@ -678,7 +701,32 @@ class OverworldScene(Scene):
             if self.jump:                        # parabolic hop
                 prog = self.move_px / self._move_dist
                 y -= int(4 * prog * (1 - prog) * JUMP_H)
-        return x, y
+            elif self._stairs in ("stairs", "ladder"):
+                y -= self._tread_bob(self.move_px / self._move_dist)
+        return self._snap(x), self._snap(y)
+
+    def _sprite_facing(self) -> str:
+        """Ladders are climbed facing away from the camera, either way."""
+        st = self.game.state
+        if self._stairs == "ladder":
+            return "up"
+        here = self.nav.cell(self._pos(*st.tile))
+        if not self.moving and here is not None and here.style == "ladder" \
+                and here.is_stairs:
+            return "up"
+        return st.facing
+
+    @staticmethod
+    def _snap(v) -> int:
+        """Round a screen position down onto the art-pixel grid (stairs
+        move a fractional number of pixels a frame)."""
+        v = int(v)
+        return v - v % S
+
+    @staticmethod
+    def _tread_bob(prog: float) -> int:
+        """Lift for one stair tread: up through the middle of the step."""
+        return STAIRS_BOB if 0.25 <= prog < 0.75 else 0
 
     def _npc_px(self, npc) -> tuple:
         x, y = npc.tile[0] * TILE, npc.tile[1] * TILE
@@ -686,7 +734,10 @@ class OverworldScene(Scene):
             nxt = npc.path[0]
             x += (nxt[0] - npc.tile[0]) * npc.move_px
             y += (nxt[1] - npc.tile[1]) * npc.move_px
-        return x, y
+            if self.nav.stairs_style(self._pos(*npc.tile), self._pos(*nxt)) \
+                    in ("stairs", "ladder"):
+                y -= self._tread_bob(npc.move_px / TILE)
+        return self._snap(x), self._snap(y)
 
     def draw(self, surf) -> None:
         px, py = self._player_px()
@@ -717,7 +768,7 @@ class OverworldScene(Scene):
                 self._draw_alert(surf, nx - cam_x + TILE // 2,
                                  ny - cam_y - yoff - 2 * S,
                                  30 - self.cutscene["pause"])
-        pframes = self.game.assets.player[self.game.state.facing]
+        pframes = self.game.assets.player[self._sprite_facing()]
         pimg = pframes[self._frame_idx(self.walk_t, self.moving, len(pframes))]
         pyoff = self.game.assets.player_h - TILE
         st = self.game.state

@@ -16,9 +16,10 @@ import os
 import pytmx
 
 from ..data.repository import GameData
+from ..game import elevation
 from ..game.assets import Assets
-from ..game.contract import (BASE_LAYER, DIRECTIONS, ENGINE_VERSION,
-                             FEATURES, MAP_PROPS, OBJECT_TYPES, OPPOSITE,
+from ..game.contract import (BASE_LAYER, DIRECTIONS, ELEVATION_LAYER,
+                             ELEVATION_PROPS, ENGINE_VERSION, FEATURES, MAP_PROPS, OBJECT_TYPES, OPPOSITE,
                              RENDER_FLAGS, SCRIPT_COMMANDS, SETTINGS,
                              TILE_FLAGS, TILE_META, TRIGGER_WHEN, WEATHERS,
                              compatible)
@@ -122,13 +123,32 @@ class Lint:
                 if key not in MAP_PROPS:
                     self.warn(f"maps/{mid}", f"unknown map property {key!r}")
             # tile flags: typos here silently disable collision/grass
-            allowed = TILE_FLAGS | RENDER_FLAGS | TILE_META
+            allowed = TILE_FLAGS | RENDER_FLAGS | ELEVATION_PROPS | TILE_META
             for tp in getattr(tm, "tile_properties", {}).values():
                 for key in tp:
                     if key not in allowed:
                         self.err(f"maps/{mid}",
                                  f"unknown tile flag {key!r} "
                                  f"(known: {sorted(TILE_FLAGS | RENDER_FLAGS)})")
+
+    def check_elevation(self):
+        """Staircases on `elevation` layers must join two heights along
+        their axis, climbing the way they say (pkmn/game/elevation.py)."""
+        for mid, tm in self.maps.items():
+            li = next((i for i, l in enumerate(tm.layers)
+                       if isinstance(l, pytmx.TiledTileLayer)
+                       and l.name == ELEVATION_LAYER), None)
+            if li is None:
+                continue
+            cache = {}
+
+            def cell(x, y, tm=tm, li=li, cache=cache):
+                if (x, y) not in cache:
+                    cache[(x, y)] = elevation.cell_from_props(
+                        tm.get_tile_properties(x, y, li))
+                return cache[(x, y)]
+            for x, y, msg in elevation.validate(cell, tm.width, tm.height):
+                self.err(f"maps/{mid}", f"elevation at ({x}, {y}): {msg}")
 
     def _blocked(self, tm, x, y) -> bool:
         if not (0 <= x < tm.width and 0 <= y < tm.height):
@@ -352,6 +372,7 @@ class Lint:
         self.check_manifest(manifest)
         self.check_map_objects()
         self.check_connections()
+        self.check_elevation()
         self.check_scripts()
         self.check_encounters(self._json("encounters.json"))
         for w in self.warnings:
