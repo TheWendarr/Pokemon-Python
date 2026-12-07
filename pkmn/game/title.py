@@ -35,6 +35,8 @@ from .state import GameState
 
 
 class TitleScene(Scene):
+    counts_playtime = False
+
     def __init__(self, game):
         super().__init__(game)
         ti = game.manifest.get("title") or {}
@@ -85,7 +87,7 @@ class TitleScene(Scene):
             self.game.audio.play_sfx("menu_move")
         if B in inp.pressed:
             self._phase = "start"
-            self.game.audio.play_sfx("cancel")
+            self.game.audio.play_sfx("menu_back")
             return
         if A in inp.pressed or START in inp.pressed:
             self._select()
@@ -93,6 +95,13 @@ class TitleScene(Scene):
     def _select(self) -> None:
         choice = self._options[self._cursor]
         self.game.audio.play_sfx("confirm")
+        if self.game.saves_dir:            # slots: pick one first
+            from .menus.slots import SlotsScene
+            if choice == "CONTINUE":
+                self.game.push(SlotsScene(self.game, "load", self._continue))
+            else:
+                self.game.push(SlotsScene(self.game, "new", self._new_game))
+            return
         if choice == "CONTINUE":
             self._launch()
         else:  # NEW GAME
@@ -101,6 +110,14 @@ class TitleScene(Scene):
                 manifest=self.game.manifest,
                 seed=self.game._seed)
             self._launch()
+
+    def _continue(self, n: int) -> None:
+        self.game.load_slot(n)
+        self._launch()
+
+    def _new_game(self, n: int) -> None:
+        self.game.new_game_in(n)
+        self._launch()
 
     def _launch(self) -> None:
         from .overworld import OverworldScene
@@ -159,6 +176,14 @@ class TitleScene(Scene):
                                 TEXT, self._blink)
                 surf.blit(font.render(label, True, TEXT),
                           (bx + 16 * S, iy))
+        note = getattr(self.game, "save_note", "")
+        if note and self._phase == "menu":     # e.g. another game's save
+            nt = font.render(note, True, (240, 200, 120))
+            nx = LOGICAL_W // 2 - nt.get_width() // 2
+            ny = LOGICAL_H - nt.get_height() - 6 * S
+            sh = font.render(note, True, (10, 12, 24))
+            surf.blit(sh, (nx + S, ny + S))
+            surf.blit(nt, (nx, ny))
 
 
 class TitleArt:

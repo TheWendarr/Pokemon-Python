@@ -34,6 +34,7 @@ class GameState:
     visited_maps: set = field(default_factory=set)  # map ids seen (for Fly)
     player_name: str = ""     # chosen with set_player; fills {player} in text
     player_sprite: str = ""   # character sheet; "" -> the game's player.png
+    playtime: float = 0.0     # seconds played (counted while not on the title)
 
     @classmethod
     def new_game(cls, data: GameData, *, manifest: dict | None = None,
@@ -134,7 +135,8 @@ class GameState:
                 "badges": sorted(self.badges),
                 "visited_maps": sorted(self.visited_maps),
                 "player_name": self.player_name,
-                "player_sprite": self.player_sprite}
+                "player_sprite": self.player_sprite,
+                "playtime": round(self.playtime, 1)}
 
     @classmethod
     def from_dict(cls, data: GameData, d: dict,
@@ -159,4 +161,5 @@ class GameState:
         st.visited_maps = set(d.get("visited_maps", []))
         st.player_name = d.get("player_name", "")
         st.player_sprite = d.get("player_sprite", "")
+        st.playtime = float(d.get("playtime", 0) or 0)
         return st

@@ -55,6 +55,7 @@ yourgame/
 | Key | Notes |
 |-----|-------|
 | `engine_version` | The engine major version your game targets (e.g. `"1.0"`). See [versioning](#versioning-and-compatibility). |
+| `game_id` | Names the game's saves (`saves/<game_id>/slot1.json` …) and marks every save, so another game's save is never loaded. Lowercase letters, digits, `-` and `_`. Defaults to the folder name; set it before release so renaming the folder doesn't orphan players' saves. |
 | `start.tile` | Omit to use the map's `spawn` object. |
 | `whiteout` | Respawn after loss. Omit to reuse `start`. |
 | `starter` | Omit `moves` for last-four level-up moves. `null` → empty party (walking-sim mode). |
@@ -160,6 +161,27 @@ A tile with no flags is plain walkable ground.
 | `headbutt_tree` | Rolls the map's `headbutt` encounter table when A is pressed with `can_headbutt` |
 | `ledge_down / _up / _left / _right` | One-way ledge: hop two tiles in that direction; blocked from any other side |
 | `block_down / _up / _left / _right` | Directional partial passability: blocks only the edge on that side |
+
+---
+
+## Saves
+
+`pkmn-play` keeps three save slots per game in `saves/<game_id>/`
+(`--saves-dir` moves them). NEW GAME asks which slot to save in (a used
+slot asks before overwriting); CONTINUE shows each slot's hero, party,
+place and time played. The pause menu's SAVE writes to the slot being
+played, and keeps the previous save beside it as `slotN.json.bak`.
+
+Each file is an envelope: `format`, `game_id`, `engine_version`,
+`slot`, `saved_at`, `playtime`, a `summary` for the picker, and the
+`state`. Older files are upgraded when read (the bare state that 1.0
+wrote is format 1). A save from another game, a damaged file or one
+from a newer engine is refused with a message, never loaded. The first
+time a game runs with slots, its old `save.json` / `save-<folder>.json`
+is copied into slot 1 and left in place.
+
+`--save FILE` plays from one file instead of slots (tools and tests use
+this too).
 
 ---
 

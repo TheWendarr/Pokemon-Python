@@ -170,6 +170,7 @@ def test_each_game_has_its_own_save(tmp_path):
     g = Game(headless=True, seed=1, mute=True, game_dir="examples/velmire",
              save_path=str(path))
     assert not g.has_save and g.save_path == str(tmp_path / "save-velmire.json")
-    assert json.loads(path.read_text())["map_id"] == "route_canopy"
+    assert "another game" in g.save_note            # refused, with a reason
+    assert json.loads(path.read_text())["state"]["map_id"] == "route_canopy"
     from pkmn.game.title import TitleScene
     assert not TitleScene(g)._has_save

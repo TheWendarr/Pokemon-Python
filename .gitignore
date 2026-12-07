@@ -36,6 +36,8 @@ Thumbs.db
 
 # Engine runtime files (generated per-user)
 save.json
+save-*.json
+saves/
 controls.json
 .sprite_cache/
 

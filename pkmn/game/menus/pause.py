@@ -7,7 +7,6 @@ import pygame
 from .. import keybinds
 from ..config import A, B, LOGICAL_H, LOGICAL_W, SCALE as S
 from ..dialog import BOX_BORDER, draw_box, draw_panel, PANEL_DARK, TEXT
-from ..save import save_game
 from ..scene import Scene
 from ..ui import draw_cursor
 from .bag import BagScene
@@ -68,10 +67,13 @@ class PauseScene(Scene):
             elif pick == "BAG":
                 self.game.push(BagScene(self.game))
             elif pick == "SAVE":
-                save_game(self.game.state,
-                          self.game.save_path or "save.json")
-                self.game.audio.play_sfx("save")
-                self.note = "Game saved!"
+                try:
+                    self.game.save()
+                    self.game.audio.play_sfx("save")
+                    self.note = "Game saved!"
+                except OSError:
+                    self.game.audio.play_sfx("bump")
+                    self.note = "Couldn't save the game."
             else:
                 self.game.pop()
 

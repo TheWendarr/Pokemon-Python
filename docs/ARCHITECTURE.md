@@ -125,7 +125,7 @@ It is a state machine (msg / menu / moves / bag / party) over the pure engine. T
 
 The `menus` package has one module per screen group — `pause` (pause menu, controls, badges, fly), `party` (party grid, held-item picker), `summary`, `dex`, `bag` (bag and the TM / PP move picker), `shop` (mart and PC), `choice` — and re-exports every scene, so `from pkmn.game.menus import PartyScene` works as before.
 
-Pause menu (party summary, order swap, held items, bag, Pokédex, Badges, Controls) runs as stacked scenes on top of the overworld. PC refuses to deposit your last able Pokémon. Save is atomic via `os.replace`. `GameState.to_dict()` / `from_dict()` round-trips party, PC box, bag, money, flags, vars, self-switches, badges, visited maps, and location.
+Pause menu (party summary, order swap, held items, bag, Pokédex, Badges, Controls) runs as stacked scenes on top of the overworld. PC refuses to deposit your last able Pokémon. Saves (`pkmn/game/save.py`) are envelopes (`format`, `game_id`, `engine_version`, `slot`, `saved_at`, `playtime`, `summary`, `state`) written atomically via `os.replace`, keeping the previous file as `.bak`. `MIGRATIONS` upgrades older formats on read; `SaveError` carries a message for the player when a file is damaged, newer, or another game's. `Game` runs in slot mode (`saves_dir`: `<dir>/<game_id>/slotN.json`, picked in `menus/slots.py`) or one-file mode (`save_path`). `GameState.to_dict()` / `from_dict()` round-trips party, PC box, bag, money, flags, vars, self-switches, badges, visited maps, and location.
 
 ### Event VM (`pkmn/game/script.py`, `pkmn/game/events.py`)
 

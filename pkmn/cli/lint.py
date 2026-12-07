@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 
 import pytmx
 
@@ -330,6 +331,11 @@ class Lint:
         if not compatible(ev):
             self.err("game.json", f"engine_version {ev!r} unsupported "
                                   f"(engine is v{ENGINE_VERSION})")
+        gid = m.get("game_id")
+        if gid is not None and not (isinstance(gid, str)
+                                    and re.fullmatch(r"[a-z0-9_-]+", gid)):
+            self.err("game.json", f"game_id {gid!r} must be lowercase letters, "
+                                  "digits, '-' or '_' (it names the save folder)")
         self.dex = set(m["dex"]) if m.get("dex") else None
         st = m.get("starter") or {}          # absent/null -> empty party, OK
         if st.get("species"):

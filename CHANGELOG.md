@@ -4,6 +4,22 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Save slots
+- **Three save slots per game** in `saves/<game_id>/` (`--saves-dir` to
+  move them). NEW GAME picks a slot (and asks before overwriting one);
+  CONTINUE shows each slot's hero, party, place, time played and badges.
+  `--save FILE` still plays from a single file.
+- **Saves know their game.** Each file carries `game_id` (new optional
+  `game.json` key, default: the folder name), the engine version and a
+  `format`; another game's save, a damaged file or one from a newer
+  engine is refused with a message on the title screen instead of being
+  loaded.
+- **Old saves carry over.** Files are upgraded when read, and the first
+  run with slots copies the old `save.json` / `save-<folder>.json` into
+  slot 1, leaving the original in place.
+- Saving keeps the previous file as `.bak`; a failed write says so.
+- **Play time** is counted (not on the title screen) and saved.
+
 ### Elevation and stairs
 - **Maps can carry an `elevation` layer** (heights 0–19, stairs, ramps,
   ladders and `any` landings, painted from a tileset that

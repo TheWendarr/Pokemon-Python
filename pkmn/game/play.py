@@ -8,8 +8,9 @@ from .title import TitleScene
 
 
 def default_save_path(game_dir: str, default_dir: str) -> str:
-    """Each game folder gets its own save so games never load each
-    other's progress; the bundled game keeps the historic save.json."""
+    """The single save file versions before slots used: the bundled game
+    wrote save.json, every other game save-<folder>.json. Read once to
+    import into slot 1."""
     import os
     if os.path.realpath(game_dir) == os.path.realpath(default_dir):
         return "save.json"
@@ -22,9 +23,11 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--headless", action="store_true", help="dummy video (CI)")
     ap.add_argument("--save", default=None,
-                    help="save file (loaded on start if it exists); default "
-                         "save.json for the bundled game, save-<game>.json "
-                         "for any other game folder")
+                    help="play from one save file instead of slots (loaded "
+                         "on start if it exists)")
+    ap.add_argument("--saves-dir", default="saves",
+                    help="folder for save slots: <dir>/<game_id>/slotN.json "
+                         "(default: saves)")
     from .config import DEFAULT_GAME_DIR
     ap.add_argument("--game", default=DEFAULT_GAME_DIR,
                     help="game folder (manifest, maps, scripts, sprites)")
@@ -43,13 +46,16 @@ def main() -> None:
     ap.add_argument("--cheat", default="F",
                     help="enable cheat console (T to enable; opens with ~)")
     args = ap.parse_args()
-    if args.save is None:
-        args.save = default_save_path(args.game, DEFAULT_GAME_DIR)
+    # slots by default; the single-file save older versions wrote is
+    # imported into slot 1 the first time
+    saves_dir = None if args.save else args.saves_dir
+    legacy = (default_save_path(args.game, DEFAULT_GAME_DIR),)
     from . import sprites
     sprites.FETCH_ENABLED = not args.no_sprite_fetch
     cheat = args.cheat.strip().upper() in ("T", "TRUE", "1", "YES", "ON")
     game = Game(headless=args.headless, seed=args.seed,
-                save_path=args.save, game_dir=args.game,
+                save_path=args.save, saves_dir=saves_dir,
+                legacy_saves=legacy, game_dir=args.game,
                 fullscreen=args.fullscreen, fill=args.fill, mute=args.mute,
                 controls_path=args.controls, daynight=args.time,
                 cheat=cheat)

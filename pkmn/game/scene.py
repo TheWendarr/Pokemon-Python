@@ -22,7 +22,7 @@ import math
 
 from .config import (A, B, DATA_DIR, DOWN, FPS, LEFT, LOGICAL_H, LOGICAL_W,
                      RIGHT, START, UP, WINDOW_H, WINDOW_W)
-from .save import load_game
+from . import save
 from .state import GameState
 
 # Physical key bindings are configurable per Game (see pkmn.game.keybinds);
@@ -56,6 +56,7 @@ class Input:
 
 class Scene:
     translucent = False   # if True, the scene below is drawn beneath
+    counts_playtime = True  # the title screen and its menus don't
 
     def __init__(self, game: "Game"):
         self.game = game
@@ -81,7 +82,8 @@ class Game:
                  game_dir: str = "game/assets", fullscreen: bool = False,
                  fill: bool = False, mute: bool = False,
                  controls_path: str | None = None, daynight=None,
-                 cheat: bool = False):
+                 cheat: bool = False, saves_dir: str | None = None,
+                 legacy_saves: tuple = ()):
         self.headless = headless
         if headless:
             os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -110,19 +112,30 @@ class Game:
         ui.set_skin(ui.Skin(game_dir))
         self.assets = Assets(game_dir,
                              font=(self.manifest.get("settings") or {}).get("font"))
-        self.save_path = save_path
         self._seed = seed
-        loaded = load_game(self.data, save_path) if save_path else None
-        if loaded is not None and not self._has_map(loaded.map_id):
-            # A save from a different game folder: leave it alone and use
-            # this game's own file beside it, so neither overwrites the other.
-            name = os.path.basename(os.path.normpath(game_dir)) or "game"
-            own = os.path.join(os.path.dirname(save_path), f"save-{name}.json")
-            self.save_path = own
-            loaded = load_game(self.data, own)
-            if loaded is not None and not self._has_map(loaded.map_id):
-                loaded = None
-        self.has_save = loaded is not None     # title screen offers CONTINUE
+        # saves (pkmn/game/save.py): `saves_dir` gives slots under
+        # <saves_dir>/<game_id>/; `save_path` alone is one file (--save,
+        # tools and tests). Either way a save from another game is
+        # refused with a note for the title screen, never loaded.
+        self.game_id = str(self.manifest.get("game_id")
+                           or os.path.basename(os.path.normpath(game_dir))
+                           or "game")
+        self.saves_dir = saves_dir
+        self.save_path = save_path
+        self.slot: int | None = None       # slot being played (slot mode)
+        self.save_note = ""                # why a save was refused
+        self.slots = []
+        loaded = None
+        if saves_dir:
+            imported = save.import_legacy(saves_dir, self.game_id,
+                                          legacy_saves, self._has_map)
+            if imported:
+                self.save_note = f"Moved your save from {imported} to slot 1."
+            self.refresh_slots()
+            self.has_save = any(not sl.empty for sl in self.slots)
+        else:
+            loaded = self._load_single(save_path) if save_path else None
+            self.has_save = loaded is not None     # title offers CONTINUE
         self.state = loaded or GameState.new_game(
             self.data, manifest=self.manifest, seed=seed)
         self.scenes: list[Scene] = []
@@ -163,6 +176,66 @@ class Game:
         if dn in daytime.PHASES:                 # pinned to one phase
             return dn
         return daytime.current_phase(self.clock_hour)
+
+    # ── saves ────────────────────────────────────────────────────────
+    def _load_single(self, path):
+        """One-file mode: load `path`, or this game's own file beside it
+        when `path` holds another game's save (that file is left alone)."""
+        for p in (path, os.path.join(os.path.dirname(path),
+                                     f"save-{self.game_id}.json")):
+            try:
+                env = save.read_save(p)
+                if env is None:
+                    return None
+                save.check_game(env, self.game_id, self._has_map)
+            except save.SaveError as e:
+                self.save_note = self.save_note or str(e)
+                if p == path:
+                    self.save_path = os.path.join(os.path.dirname(path),
+                                                  f"save-{self.game_id}.json")
+                    continue
+                return None
+            self.save_path = p
+            return save.state_from(self.data, env)
+        return None
+
+    def refresh_slots(self) -> None:
+        if self.saves_dir:
+            self.slots = save.list_slots(self.saves_dir, self.game_id,
+                                         self._has_map)
+
+    def load_slot(self, n: int) -> None:
+        """Continue from slot n."""
+        info = self.slots[n - 1]
+        self.state = save.state_from(self.data, info.env)
+        self.slot, self.save_path = n, info.path
+
+    def new_game_in(self, n: int | None) -> None:
+        """A fresh game that will save to slot n (None: the single file)."""
+        self.state = GameState.new_game(self.data, manifest=self.manifest,
+                                        seed=self._seed)
+        if n is not None:
+            self.slot = n
+            self.save_path = save.slot_path(self.saves_dir, self.game_id, n)
+
+    def save(self) -> None:
+        """Save to the current slot or file."""
+        path = self.save_path or save.DEFAULT_PATH
+        save.write_save(path, self.state, game_id=self.game_id,
+                        slot=self.slot, place=self.place_name())
+        self.refresh_slots()
+
+    def place_name(self) -> str:
+        """Where the player is, for the slot picker: the current map's
+        fly_name, else its id made readable."""
+        for sc in reversed(self.scenes):
+            tm = getattr(sc, "map", None)
+            if tm is not None and getattr(tm, "props", None) is not None:
+                name = tm.props.get("fly_name") or tm.props.get("name")
+                if name:
+                    return str(name)
+                break
+        return ""
 
     def _has_map(self, map_id) -> bool:
         return os.path.exists(os.path.join(self.game_dir, "maps",
@@ -226,6 +299,8 @@ class Game:
         if not self.scenes:
             self.running = False
             return
+        if getattr(self.top, "counts_playtime", True):
+            self.state.playtime += 1 / 60
         self.top.handle(self.input)
         if self.scenes:
             self.top.update()

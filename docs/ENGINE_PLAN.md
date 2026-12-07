@@ -466,6 +466,14 @@ whether its map existed.
 
 ---
 
+**Built (2026-12-06).** Slots, envelope, migrations, `.bak`, legacy
+import, the picker and play time are in, as designed, with three
+differences:
+- One-file mode stays (`--save`), for tools and tests.
+- The `z` → `elev` migration wasn't needed: B gave the walker no
+  elevation state.
+- The picker shows the hero's standing sprite, not an animated one.
+
 ## E. Authoring kit and `pkmn-new-game` (L)
 
 **Problem.** The best tools are named after Velmire and live in
@@ -674,8 +682,8 @@ zip in `test_examples_boot.py`.
 | H | Hot reload | M | 5 | E |
 | J | Zipped game folders | M | 5 | E, H |
 
-**Progress (2026-12-06):** A, A2, B1 and B (elevation and stairs, see
-B.7) are done; see the CHANGELOG's
+**Progress (2026-12-06):** A, A2, B1, B (elevation and stairs, see
+B.7) and D (saves) are done; see the CHANGELOG's
 "Engine foundations" entry. Two pieces deliberately stayed out:
 - The battle engine still assigns status strings itself. A test checks
   every one is a `Status`, which gives the safety without touching ~40
