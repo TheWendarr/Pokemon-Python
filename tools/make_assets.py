@@ -18,7 +18,7 @@ import sys
 import pygame  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import art  # noqa: E402
+from pkmn.kit import art  # noqa: E402
 
 OUT = "game/assets"
 T = 16

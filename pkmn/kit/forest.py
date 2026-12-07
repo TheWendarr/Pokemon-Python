@@ -1,4 +1,4 @@
-"""Big trees for Velmire's forests, painted with codixel.
+"""Big trees for forests, painted with codixel (pkmn/kit/pixel.py).
 
 A forest ('T' cells) is planted on a staggered lattice of 2x2-tile
 boxes: boxes in alternate rows shift by one tile, and each tree's crown
@@ -11,7 +11,8 @@ are forest; leftover forest cells get the one-tile tree instead.
 
 Styles: pine (tiered, round-shouldered conifers), oak (puffy broadleaf
 crowns), darkpine (the deep wood's near-black pines), glowpine (pines
-with bioluminescent tips for Glowcap Wood).
+with bioluminescent tips, from Velmire's Glowcap Wood). A game can
+register more styles in RAMPS.
 """
 from __future__ import annotations
 
@@ -20,7 +21,7 @@ from functools import lru_cache
 
 import pygame
 
-import codixel as C
+from . import pixel as C
 
 T = 16
 OUT = (18, 28, 30)

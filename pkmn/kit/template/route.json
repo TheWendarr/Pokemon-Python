@@ -1,0 +1,7 @@
+{
+  "_doc": "The playtest bot's route (engine plan F2): beats in order, e.g. {\"goto\": \"town:12,14\"}, {\"talk\": \"elder\"}, {\"expect_flag\": \"met_elder\"}, {\"battle\": \"any\"}.",
+  "beats": [
+    {"talk": "elder"},
+    {"expect_flag": "met_elder"}
+  ]
+}

@@ -1,6 +1,6 @@
 """The Velmire score: every song in the game, composed for it.
 
-Read by tools/velmire_music.py (see its docstring for the MML dialect).
+Built by tools/velmire_music.py (the MML dialect is in pkmn/kit/music.py).
 Velmire is a drowned, bell-haunted marsh country under a long night, so
 the palette leans on bells, glassy echoes and minor modes, and lifts into
 major keys where people have made a home: the harbour, the lighthouse,

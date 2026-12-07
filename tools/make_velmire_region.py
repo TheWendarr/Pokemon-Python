@@ -8,9 +8,9 @@ who doesn't want to wake up. See examples/velmire/STORY.md.
 Writes tiles.png/.tsx, maps/*.tmx, every character sheet, game.json,
 scripts.json and encounters.json. Outdoor layouts are drawn in
 tools/velmire_layouts.py; interiors live here as ASCII (see
-tools/velmire_maps.py for the legend). Characters come from
-tools/velmire_chars.py, forests from tools/velmire_forest.py; dialogue
-and events live in tools/velmire_story.py.
+tools/velmire_maps.py for the legend). The machinery is the engine's
+authoring kit (pkmn/kit: region, canvas, terrain, forest, chars, music,
+story); dialogue and events live in tools/velmire_story.py.
 """
 from __future__ import annotations
 
@@ -23,8 +23,10 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 import pygame  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import velmire_art as V  # noqa: E402
-import velmire_chars as VC  # noqa: E402
+from pkmn.kit import chars as VC  # noqa: E402
+from pkmn.kit import props as V  # noqa: E402
+from pkmn.kit.region import both, door, npc, sign  # noqa: E402
+from pkmn.kit.region import trigger as trig  # noqa: E402
 import velmire_layouts as L  # noqa: E402
 import velmire_story as story  # noqa: E402
 from velmire_maps import Map, Region  # noqa: E402
@@ -32,17 +34,7 @@ from velmire_maps import Map, Region  # noqa: E402
 OUT = "examples/velmire"
 
 
-# ── object helpers ───────────────────────────────────────────────────
-
-def npc(display, sprite, script=None, dialog=None, facing="down", **kw):
-    p = {"display": display, "facing": facing, "sprite": sprite}
-    if script:
-        p["script"] = script
-    else:
-        p["dialog"] = dialog or "..."
-    p.update(kw)
-    return {"npc": p}
-
+# ── object helpers (npc, sign, trig, door, both: pkmn/kit/region.py) ─
 
 def sleeper(display="Sleeper", sprite="npc-sleeper1", line=None, **kw):
     line = line or "Zzz... ...can you hear the bell?"
@@ -79,29 +71,6 @@ def trainer(display, sprite, party, flag, before, after, facing="down",
          "before": before, "after": after}
     p.update(kw)
     return {"trainer": p}
-
-
-def sign(text):
-    return {"sign": {"dialog": text}, "tile": "sign"}
-
-
-def trig(script, when="step", unless=None, **kw):
-    p = {"script": script, "when": when}
-    if unless:
-        p["unless_flag"] = unless
-    p.update(kw)
-    return {"trigger": p}
-
-
-def door(style, room, mk="m"):
-    return {"bldg": style, "to": (room, mk)}
-
-
-def both(*specs):
-    out = {}
-    for s in specs:
-        out.update(s)
-    return out
 
 
 HEAL = {
@@ -419,7 +388,8 @@ def mossgrave(R):
     }))
     m = R.maps["mossgrave"]
     cx, cy = m.at("c")
-    m.markers["_steeples"] = {(cx, cy - 5): "top", (cx, cy - 4): "body"}
+    m.pieces.update({(cx, cy - 5): ("steeple", "top"),
+                     (cx, cy - 4): ("steeple", "body")})
 
 
 def mossgrave_rooms(R):
@@ -1016,7 +986,7 @@ def bellwater(R):
     }))
     m = R.maps["bellwater_sound"]
     cx, cy = m.at("c")
-    m.markers["_steeples"] = {(cx, cy - 2): "top"}
+    m.pieces[(cx, cy - 2)] = ("steeple", "top")
     R.add(Map("drowned_chapel", [
         "##################",
         "#SS.....uu.....SS#",
@@ -1313,12 +1283,17 @@ def build_region() -> Region:
     for m in R.maps.values():
         if m.props.get("heal_point", {}).get("map") == "bellwater_sound":
             m.props["heal_point"] = HEAL["bellwater"]
-    story.POS.update({(name, mk): list(m.at(mk)) for name, m in R.maps.items()
-                      for mk in m.pos})
+    story.POS.update(R.positions())
     return R
 
 
-def main():
+def main(out=None):
+    """Build Velmire into `out` (default examples/velmire); the build is
+    deterministic, so tests/test_kit.py rebuilds it into a temp folder
+    and compares it with the committed files."""
+    global OUT
+    if out:
+        OUT = out
     pygame.init()
     os.makedirs(f"{OUT}/maps", exist_ok=True)
     R = build_region()
@@ -1345,9 +1320,9 @@ def main():
     print(f"wrote {OUT}: {len(R.maps)} maps, {len(R.ts.keys)} tiles")
     import velmire_music
     import velmire_title
-    velmire_title.main()                 # title/*.png
-    velmire_music.main(["--quiet"])      # audio/songs.json
+    velmire_title.main(os.path.join(OUT, "title"))       # title/*.png
+    velmire_music.main(["--quiet"], os.path.join(OUT, "audio", "songs.json"))
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1] if len(sys.argv) > 1 else None)

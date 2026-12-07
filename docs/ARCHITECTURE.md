@@ -149,9 +149,11 @@ Art is authored at 16 px on disk (no regeneration when `SCALE` changes). `TileMa
 
 ---
 
-## Default art and tooling (`tools/`)
+## Authoring kit (`pkmn/kit`) and tooling (`tools/`)
 
-`tools/art.py` is the shared art library all bundled regions draw from. It provides shaded tile painters (grass, path, water, sand, tree, rock, flower, sign, fence, roof, floor, cave wall, and more) parameterized by palette, and `character_sheet(...)` which renders a 4-direction × 4-frame walk cycle (outline, 3-tone shading, swinging arms, striding legs, head-bob, ground shadow). Character sheets are 4 rows (down, up, left, right) × N columns, cells 16×24; the engine auto-detects this format against the legacy 64×16 single-frame strip.
+`pkmn/kit` generates game folders: `region.py` (layouts → tilesets and TMX maps, with doors, terraces, stairs and the `elevation` layer), `looks.py` (the tile catalogue and default legends), `canvas.py` (layout drawing), `terrain.py` / `forest.py` / `props.py` / `chars.py` / `pixel.py` (codixel-style painters), `story.py` (the script DSL), `music.py` (MML → songs.json) and `newgame.py` (`pkmn-new-game` and its template). It depends on the engine (for `elevation`); the engine never imports it. See [KIT.md](KIT.md).
+
+`pkmn/kit/art.py` is the older shared art library the smaller bundled regions draw from. It provides shaded tile painters (grass, path, water, sand, tree, rock, flower, sign, fence, roof, floor, cave wall, and more) parameterized by palette, and `character_sheet(...)` which renders a 4-direction × 4-frame walk cycle (outline, 3-tone shading, swinging arms, striding legs, head-bob, ground shadow). Character sheets are 4 rows (down, up, left, right) × N columns, cells 16×24; the engine auto-detects this format against the legacy 64×16 single-frame strip.
 
 `tools/make_assets.py`, `tools/make_example_region.py` — procedurally generate tilesets and maps; the repo ships no third-party art.
 

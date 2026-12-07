@@ -1,10 +1,12 @@
-"""Procedural pixel art for the Velmire region (examples/velmire).
+"""Procedural pixel art for props, interiors and buildings.
 
-Builds on tools/art.py: the same 16x16 tile grid, shading helpers and
-walk-cycle characters, plus Velmire's own terrain (peat bog, glowcap
-wood, salt flats, sea cliffs, the drowned village, the salt mine),
-interiors, building styles, and character accessories (coats, caps,
+Builds on pkmn/kit/art.py: the same 16x16 tile grid, shading helpers and
+walk-cycle characters, plus terrain details (peat bog, glowcaps, salt
+flats, sea cliffs, sunken roofs, a mine), interiors, building styles
+(STYLES; a game can add its own), character accessories (coats, caps,
 hoods, braids, glasses, lanterns, miner's helmets) and sleeping figures.
+These were first drawn for Velmire; pkmn/kit/looks.py names them as
+tiles.
 
 Every painter takes a 16x16 surface `s` and fills it completely.
 """
@@ -15,8 +17,8 @@ import random
 
 import pygame
 
-import art
-from art import FH, FW, OUTLINE, T, shade
+from . import art
+from .art import FH, FW, OUTLINE, T, shade
 
 # ── palette ──────────────────────────────────────────────────────────
 PEAT = (98, 80, 62)

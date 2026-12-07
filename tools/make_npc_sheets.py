@@ -15,7 +15,7 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(__file__))
-import art  # noqa: E402
+from pkmn.kit import art  # noqa: E402
 
 # name -> palette (skin, hair, shirt, pants)
 SHEETS = {

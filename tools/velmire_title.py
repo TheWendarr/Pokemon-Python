@@ -19,7 +19,7 @@ import numpy as np
 import pygame
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import codixel as C  # noqa: E402
+from pkmn.kit import pixel as C  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "examples", "velmire", "title")
@@ -438,15 +438,16 @@ def logo():
     return s
 
 
-def main():
+def main(out=OUT):
     os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
     pygame.init()
-    pygame.display.set_mode((1, 1))
-    os.makedirs(OUT, exist_ok=True)
+    if pygame.display.get_surface() is None:
+        pygame.display.set_mode((1, 1))
+    os.makedirs(out, exist_ok=True)
     for name, fn in (("sky", sky), ("clouds", clouds), ("land", land),
                      ("lights", lights), ("beam", beam), ("sea", sea),
                      ("boats", boats), ("logo", logo)):
-        pygame.image.save(fn(), os.path.join(OUT, f"{name}.png"))
+        pygame.image.save(fn(), os.path.join(out, f"{name}.png"))
         print("wrote", f"title/{name}.png")
 
 

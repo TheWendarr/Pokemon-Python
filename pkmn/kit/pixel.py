@@ -1,12 +1,12 @@
 """A Python port of the core of codixel (tools/vendor/codixel/pixel.js).
 
-codixel is mankidev's pixel-art helper library (MIT; see
-tools/vendor/codixel/LICENSE). Its approach: paint with tiny palette
+codixel is mankidev's pixel-art helper library (MIT; the licence is
+shipped beside this file as CODIXEL_LICENSE). Its approach: paint with tiny palette
 ramps, shade every surface from a scalar field (value noise / fbm, or a
 height profile), and quantize that field onto the ramp through a 4x4
 Bayer matrix, so gradients come out as clean ordered dither instead of
 smooth blends. The battle effects use the JavaScript original; the tile
-painters (tools/velmire_terrain.py) and the title-screen renderer use
+painters (pkmn/kit/terrain.py) and the title-screen renderer use
 this port, so the toolchain stays Python-only.
 
 Ported 1:1 (same constants, same hash, same dither thresholds): clamp,

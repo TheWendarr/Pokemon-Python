@@ -1,4 +1,4 @@
-"""Velmire's overworld characters: chibi walk-cycle sheets built from
+"""Overworld characters: chibi walk-cycle sheets built from
 hand-drawn pixel templates.
 
 Every character shares one body, drawn per facing as ASCII templates
@@ -11,13 +11,13 @@ same light/shadow balance.
     sheet = character(skin, hair, shirt, pants, shoe, **acc)
 
 returns the engine's 4x4 sheet (rows down/up/left/right, 4 walk frames)
-of 16x24 cells, the same API as velmire_art.character.
+of 16x24 cells, the same layout as art.character_sheet.
 """
 from __future__ import annotations
 
 import pygame
 
-import codixel as C
+from . import pixel as C
 
 FW, FH = 16, 24
 OUTLINE = (34, 28, 40)
@@ -590,8 +590,8 @@ def draw_cell(c, facing, frame, pal, base, acc):
 
 
 def character(skin, hair, shirt, pants, shoe=(64, 58, 60), **acc):
-    """A 64x96 walk sheet (see module doc). Accessory keys as in
-    velmire_art.character, plus long_hair=True."""
+    """A 64x96 walk sheet (see module doc). Accessory keys are the ones
+    accessorize() reads (cap, hood, coat, ...), plus long_hair=True."""
     pal = palette(skin, hair, shirt, pants, shoe)
     base = {"skin": skin, "hair": hair, "shirt": shirt}
     sheet = pygame.Surface((4 * FW, 4 * FH), pygame.SRCALPHA)

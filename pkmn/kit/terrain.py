@@ -1,11 +1,14 @@
-"""Velmire's outdoor terrain, painted with codixel (tools/codixel.py).
+"""Outdoor terrain painted with codixel (pkmn/kit/pixel.py).
+
+Velmire was the first game drawn with these; the ramps below are the
+kit's defaults, and a game can add its own to RAMPS / ROCK.
 
 Every surface is a small palette ramp shaded from a scalar field and
 quantized through the Bayer matrix: grounds from tileable fbm, rock
 faces from a height profile plus stretched strata noise, foliage from
 stacked dithered blobs lit from the upper left.
 
-Elevation pieces (see velmire_maps.Map.resolve for the autotiling):
+Elevation pieces (see pkmn/kit/region.py, Map.resolve, for the autotiling):
     face        the drop on a plateau's south side (1 or 2 rows tall)
     rim         the plateau's back (north) and side edges
     notch       a small inner corner where two edges meet diagonally
@@ -22,7 +25,7 @@ import math
 
 import pygame
 
-import codixel as C
+from . import pixel as C
 
 T = 16
 P = 4                      # noise lattice cells per tile (tileable fbm)

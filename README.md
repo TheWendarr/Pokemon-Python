@@ -106,6 +106,7 @@ Run tests: `pytest`
 | Command | Description |
 |---------|-------------|
 | `pkmn-play --game DIR` | Launch a game folder |
+| `pkmn-new-game DIR --name NAME` | Start a game folder from the authoring kit (see [docs/KIT.md](docs/KIT.md)) |
 | `pkmn-demo` | Interactive CLI battle demo |
 | `pkmn-demo --auto --seed N` | Seeded AI-vs-AI battle |
 | `pkmn-lint --game DIR` | Validate a game folder (exits nonzero on errors) |
@@ -161,11 +162,12 @@ pkmn/
   battle/     Battle engine, move handlers, ability hooks, AI
   game/       Overworld, event runtime, scene stack, UI
   cli/        Battle demo, lint, audit, coverage, sprite tools
+  kit/        Authoring kit: region builder, painters, story DSL, music, pkmn-new-game
   datagen/    PokeAPI pipeline (REST + CSV)
 game/data/    Pre-generated catalog (species, moves, abilities, items)
 examples/     Six bundled game folders (hand-authored, no Nintendo assets)
 tests/        pytest suite
-tools/        Procedural art and example-region generators
+tools/        The example folders' generators (their data; the machinery is pkmn/kit)
 docs/         Architecture reference
 ```
 

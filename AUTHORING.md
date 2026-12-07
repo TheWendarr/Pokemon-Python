@@ -8,9 +8,16 @@ python -m pkmn.game.play --game path/to/yourgame
 python -m pkmn.cli.lint --game path/to/yourgame   # exits nonzero on errors
 ```
 
-The fastest start is copying `examples/isleton/` and editing from there.
-`tools/make_assets.py` and `tools/make_example_region.py` show how to
-generate content programmatically; Tiled works just as well for maps.
+The fastest start is the authoring kit:
+
+```bash
+pkmn-new-game games/mine --name "My Game"   # a small game that already runs
+```
+
+It writes `src/` scripts that generate the whole folder (maps, tiles,
+sprites, scripts, music) with `pkmn.kit`; see [docs/KIT.md](docs/KIT.md).
+You can also copy `examples/isleton/` and edit it by hand; Tiled works
+just as well for maps.
 
 ---
 
@@ -226,7 +233,7 @@ Walking a staircase or ladder is slower (`settings.stairs_speed`, default
 sound. `pkmn-lint` checks that every staircase climbs the way it says
 between two heights. Generators that know their heights can call
 `pkmn.game.elevation.infer_stairs` to point each stair cell uphill
-(`tools/velmire_maps.py` does).
+(`pkmn/kit/region.py` does).
 
 ---
 
@@ -464,8 +471,9 @@ Offline or with `--no-sprite-fetch`, the engine falls back to procedural placeho
 
 Overworld sprites (`player.png`, `npc-*.png`) are your own art. Format: a grid of
 4 rows (down, up, left, right) × N walk-frames, cells 16 wide × 24 tall. The legacy
-single-row 64×16 strip still works. `tools/art.py` generates both sheets from palette
-parameters — copy a `tools/make_*` script as a starting point, or run
+single-row 64×16 strip still works. `pkmn.kit.chars.character(...)` (chibi templates with
+accessories) and `pkmn.kit.art.character_sheet(...)` generate sheets from palette
+parameters — a `pkmn-new-game` folder's `src/palette.py` shows the first, or run
 `tools/make_npc_sheets.py` for a set of role sheets (nurse, clerk, elder, hiker, ace,
 ranger, fisher, bug, lass, backpacker).
 
@@ -538,8 +546,9 @@ per track: `env` [attack, decay, sustain, release] (seconds / level),
 `vib` [depth in semitones, rate Hz, delay s], `echo` [delay beats,
 feedback, mix], `gate` (fraction of each note that sounds), `detune`
 (cents). Looped songs wrap their echo and release tails round to the
-start, so the loop point is seamless. `tools/velmire_music.py` is a
-worked example that writes a songbook from MML melodies and chord symbols.
+start, so the loop point is seamless. `pkmn.kit.music` writes a
+songbook from MML melodies and chord symbols; Velmire's score
+(`tools/velmire_score.py`) is the worked example.
 
 ```bash
 pkmn-audio --export-midi          # export MIDI versions to edit

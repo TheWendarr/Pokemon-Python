@@ -17,90 +17,17 @@ from __future__ import annotations
 
 import json
 
-# ── tiny script DSL ──────────────────────────────────────────────────
-
-
-def say(*pages):
-    return {"say": "|".join(pages)}
-
-
-def flag(f):
-    return {"set_flag": f}
-
-
-def if_flag(f, then, else_=None):
-    return {"if_flag": f, "then": list(then), "else": list(else_ or [])}
-
-
-def when(cond, *steps):
-    return {"when": cond, "do": list(steps)}
-
-
-def pages(*ps):
-    return {"pages": list(ps)}
-
-
-def F(f):
-    return {"flag": f}
-
-
-def NOT(c):
-    return {"not": c}
-
-
-def ALL(*c):
-    return {"all": list(c)}
-
-
-# (map, marker) -> [x, y], filled in by make_velmire_region.build_region
-# so scripts can name places on the maps instead of hard-coding tiles.
-POS: dict = {}
-
-
-def warp_to(map_id, marker, facing):
-    x, y = POS[(map_id, marker)]
-    return {"warp": {"map": map_id, "x": x, "y": y, "facing": facing}}
+# the script DSL (say, flag, if_flag, battle, mon, ...) is the kit's;
+# POS is filled in by make_velmire_region.build_region
+from pkmn.kit.story import (ALL, F, NOT, POS, battle, flag, give,  # noqa: E402,F401
+                            if_flag, item_once, mon, pages, say, species_in,
+                            warp_to, when)
 
 
 def by_hero(wren, tamsin, ansel):
     """Run a different step list for each traveller."""
     return if_flag("hero_wren", wren,
                    [if_flag("hero_tamsin", tamsin, ansel)])
-
-
-def battle(name, party, flag_=None, prize=0, fmt="single", music=None,
-           victory="victory_boss"):
-    """A scripted battle. Story battles are boss fights: they take a boss
-    `music` (see tools/velmire_score.py) and the boss victory fanfare."""
-    b = {"trainer": name, "party": party, "prize": prize}
-    if flag_:
-        b["flag"] = flag_
-    if fmt != "single":
-        b["format"] = fmt
-    if music:
-        b["music"] = music
-    if victory:
-        b["victory"] = victory
-    return {"battle": b}
-
-
-def mon(species, level, moves, item=None, ability=None, nature=None,
-        nickname=None, **kw):
-    m = {"species": species, "level": level, "moves": list(moves)}
-    if item:
-        m["item"] = item
-    if ability:
-        m["ability"] = ability
-    if nature:
-        m["nature"] = nature
-    if nickname:
-        m["nickname"] = nickname
-    m.update(kw)
-    return m
-
-
-def give(m):
-    return {"give_pokemon": dict(m)}
 
 
 # ── the three travellers ─────────────────────────────────────────────
@@ -288,12 +215,6 @@ def heal(name, nurse, line):
     return [say(f"{nurse}: {line}"), {"heal": True},
             say(f"{nurse}: There. They're rested. Sleep is a strange gift"
                 " to give, here, but it's the only one I have.")]
-
-
-def item_once(fl, item, qty, found):
-    return [if_flag(fl, [say("Nothing else here.")],
-                    [say(found), {"give_item": {"item": item, "qty": qty}},
-                     flag(fl)])]
 
 
 def scripts() -> dict:
@@ -1343,17 +1264,6 @@ def manifest(dex):
     }
 
 
-def _species_in(obj, out):
-    if isinstance(obj, dict):
-        if "species" in obj:
-            out.add(obj["species"])
-        for v in obj.values():
-            _species_in(v, out)
-    elif isinstance(obj, list):
-        for v in obj:
-            _species_in(v, out)
-
-
 def write(out, region):
     S = scripts()
     with open(f"{out}/scripts.json", "w") as f:
@@ -1361,15 +1271,15 @@ def write(out, region):
     with open(f"{out}/encounters.json", "w") as f:
         json.dump(ENCOUNTERS, f, indent=1)
     species: set = set()
-    _species_in(S, species)
-    _species_in(ENCOUNTERS, species)
+    species_in(S, species)
+    species_in(ENCOUNTERS, species)
     for k in HEROES:
-        _species_in(HEROES[k]["team"](41), species)
+        species_in(HEROES[k]["team"](41), species)
     for m in region.maps.values():
         for _, _, _, p in region.objects_for(m):
             party = p.get("party")
             if isinstance(party, str) and party.startswith("["):
-                _species_in(json.loads(party), species)
+                species_in(json.loads(party), species)
             elif isinstance(party, str):
                 species |= {x.split(":")[0] for x in party.split("|")}
     with open(f"{out}/game.json", "w") as f:

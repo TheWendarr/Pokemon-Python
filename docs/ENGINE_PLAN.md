@@ -528,6 +528,30 @@ that boots, so the scaffold is tested from the first day.
   story, score);
 - Triad's generator can use the kit too (optional stretch goal).
 
+**Built (2026-12-06).** `pkmn/kit` and `pkmn-new-game` are in;
+`docs/KIT.md` describes them. Velmire's generator runs on the kit, and
+`tests/test_kit.py` rebuilds it into a temp folder and checks it is
+byte-identical to `examples/velmire`. Differences from the design:
+- **One `Look` instead of per-module parameters.** The region builder
+  takes a `Look`: grounds, waters, the tile catalogue, legends,
+  building painter and custom roles. `kit/looks.py` holds the catalogue
+  and the default legends. They were Velmire's, so `velmire_maps.py` is
+  now a few lines.
+- **`velmire_art.py` moved too**, as `kit/props.py`. The tile catalogue
+  needs its props and interiors, and a new game should have them.
+  `tools/art.py` moved to `kit/art.py`, because the other generators
+  share it.
+- **Painters keep their ramps as module registries** (`terrain.RAMPS`,
+  `forest.RAMPS`, `props.STYLES`), which a game's `palette.apply()` can
+  extend. There is no `Palette` object and no `kit/palette.py`.
+- **Not moved:** `velmire_title.py` (its layers are Velmire's art; a
+  generic `kit/title.py` waits for a second animated title) and
+  Triad's generator (the stretch goal).
+- The marker helpers (`npc`, `sign`, `trigger`, `door`, `both`) moved
+  into `kit/region.py`, and the story DSL gained `give_item`.
+- `gates.json` / `route.json` are scaffolded with the shapes F1 and F2
+  describe, but nothing reads them until F lands.
+
 ---
 
 ## F. Verification commands (L)
@@ -683,7 +707,7 @@ zip in `test_examples_boot.py`.
 | J | Zipped game folders | M | 5 | E, H |
 
 **Progress (2026-12-06):** A, A2, B1, B (elevation and stairs, see
-B.7) and D (saves) are done; see the CHANGELOG's
+B.7), D (saves) and E (authoring kit, see its "Built" note) are done; see the CHANGELOG's
 "Engine foundations" entry. Two pieces deliberately stayed out:
 - The battle engine still assigns status strings itself. A test checks
   every one is a `Status`, which gives the safety without touching ~40

@@ -4,6 +4,23 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Authoring kit
+- **`pkmn-new-game DIR --name NAME`** starts a game folder: a story
+  bible, an art sheet and `src/` scripts that build a small playable game
+  (a house and a town, a starter, an NPC script, wild grass, a song). It
+  lints clean and boots straight away. See `docs/KIT.md`.
+- **`pkmn.kit`** is the machinery that built Velmire, moved out of
+  `tools/` and made general:
+  - `region` (layouts → tilesets and TMX maps, doors, terraces, stairs
+    and the `elevation` layer), with each game passing its own `Look`;
+  - `looks` (the tile catalogue and default legends) and `canvas`
+    (layout drawing);
+  - the painters: `terrain`, `forest`, `props`, `chars`, `art` and
+    `pixel`;
+  - `story` (the script DSL) and `music` (MML → `songs.json`).
+- Velmire's generator now runs on the kit, and its output is unchanged
+  byte for byte. A test rebuilds it and compares.
+
 ### Save slots
 - **Three save slots per game** in `saves/<game_id>/` (`--saves-dir` to
   move them). NEW GAME picks a slot (and asks before overwriting one);

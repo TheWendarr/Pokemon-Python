@@ -31,6 +31,7 @@ pkmn-coverage = "pkmn.cli.coverage:main"
 pkmn-sprites  = "pkmn.cli.sprites:main"
 pkmn-fetch-data = "pkmn.datagen.fetch:main"
 pkmn-audio    = "pkmn.cli.audio:main"
+pkmn-new-game = "pkmn.kit.newgame:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
@@ -38,6 +39,7 @@ include = ["pkmn*"]
 
 [tool.setuptools.package-data]
 "pkmn.game" = ["fx/*.png", "fx/*.json"]
+"pkmn.kit" = ["CODIXEL_LICENSE", "template/*", "template/src/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
