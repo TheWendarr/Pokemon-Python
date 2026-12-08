@@ -1,0 +1,89 @@
+"""Trainer battle art: found by sprite name, shown on the foe's platform
+for the intro, slid off before the foe sends out its Pokemon."""
+import os
+
+os.environ["SDL_VIDEODRIVER"] = "dummy"
+os.environ["SDL_AUDIODRIVER"] = "dummy"
+
+import pytest
+
+pygame = pytest.importorskip("pygame")
+pytest.importorskip("pytmx")
+
+from pkmn.game.config import A, SCALE  # noqa: E402
+
+RED = (220, 30, 30)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _display():
+    pygame.init()
+    pygame.display.set_mode((1, 1))
+    yield
+
+
+def _game(tmp_path):
+    from pkmn.game.scene import Game
+    g = Game(headless=True, seed=5, mute=True, saves_dir=str(tmp_path / "saves"))
+    os.makedirs(tmp_path / "trainers", exist_ok=True)
+    art = pygame.Surface((20, 30), pygame.SRCALPHA)
+    art.fill((*RED, 255))
+    pygame.image.save(art, str(tmp_path / "trainers" / "ace.png"))
+    g.assets.root = str(tmp_path)
+    return g
+
+
+def test_portrait_lookup_by_sprite_name_or_path(tmp_path):
+    g = _game(tmp_path)
+    a = g.assets
+    for name in ("npc-ace", "ace", "trainers/ace.png", "trainers/ace"):
+        img = a.trainer_portrait(name)
+        assert img is not None and img.get_size() == (20 * SCALE, 30 * SCALE), name
+    assert a.trainer_portrait("npc-nobody") is None
+    assert a.trainer_portrait("") is None and a.trainer_portrait(None) is None
+
+
+def test_trainer_art_shows_then_slides_off_before_the_send_out(tmp_path):
+    from pkmn.battle.state import P2
+    from pkmn.core.pokemon import PokemonState
+    from pkmn.game.battle_scene import INTRO_DUR, BattleScene
+    from pkmn.game.overworld import OverworldScene
+    g = _game(tmp_path)
+    g.push(OverworldScene(g))
+    g.draw()
+    foe = PokemonState.generate(g.data, "patrat", 3, rng=g.state.rng)
+    g.push(BattleScene(g, [foe], wild=False, trainer_name="Ace",
+                       portrait="npc-ace"))
+    bs = g.top
+    assert bs.portrait is not None and bs.portrait_off == 0.0
+    kinds = [s["kind"] for s in bs.steps]
+    assert kinds.index("trainer_slide") < kinds.index("throw" if "throw" in kinds
+                                                       else "send")
+    for _ in range(INTRO_DUR + 40):
+        g.tick()
+    g.draw()
+    ax, ay = bs._anchor(P2)
+    assert tuple(g.canvas.get_at((ax, ay - 5 * SCALE)))[:3] == RED
+    for _ in range(3000):
+        if bs.mode == "menu":
+            break
+        g.input.press(A); g.tick(); g.input.release(A)
+    assert bs.mode == "menu" and bs.portrait_off == 1.0
+    g.draw()
+    assert tuple(g.canvas.get_at((ax, ay - 5 * SCALE)))[:3] != RED
+
+
+def test_wild_battles_and_missing_art_show_no_portrait(tmp_path):
+    from pkmn.core.pokemon import PokemonState
+    from pkmn.game.battle_scene import BattleScene
+    from pkmn.game.overworld import OverworldScene
+    g = _game(tmp_path)
+    g.push(OverworldScene(g))
+    foe = PokemonState.generate(g.data, "patrat", 3, rng=g.state.rng)
+    wild = BattleScene(g, [foe], wild=True, portrait="npc-ace")
+    assert wild.portrait is None
+    plain = BattleScene(g, [foe], wild=False, trainer_name="Bo",
+                        portrait="npc-nobody")
+    assert plain.portrait is None
+    assert all(s["kind"] != "trainer_slide" for s in plain.steps)
+

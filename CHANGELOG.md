@@ -21,6 +21,11 @@ All user-visible changes are documented here.
 - Weather particles over battles (rain, hail, sandstorm, sun shafts),
   with gusts, and rain and sandstorm over the overworld.
 - Overworld: dust when running and landing from a ledge, a nudge when
+- Trainer art: a trainer battle shows the opponent's art on the foe's
+  platform for "wants to battle!", slides it off before the first
+  send-out and back on when they lose. Art is looked up from the
+  trainer's `sprite` (`npc-john` -> `trainers/john.png`) or named with
+  the `battle` command's `portrait`; trainers with none battle as before.
   you walk into a wall, a squash on landing, grass that rustles and
   hides your feet.
 - The evolution scene follows one timeline: motes, a flicker that speeds

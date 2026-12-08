@@ -18,6 +18,8 @@ from .battle_timing import (CATCH_BREAK_DUR, CATCH_CLICK_DUR,
                             HP_SNAP, INTRO_DUR, LEVELUP_DUR, LUNGE_DUR,
                             LUNGE_HIT, THROW_DUR)
 from .config import LOGICAL_W, SCALE as S
+
+TRAINER_SLIDE_DUR = 16   # frames for trainer art to leave / come back
 from .dialog import wrap_chunks
 
 # Sheet animation played on a battler for each status condition.
@@ -257,6 +259,8 @@ class TimelineMixin:
                   if e.type not in (E.BATTLE_START, E.SEND_IN)]
         if trainer_name:
             self._say(f"{trainer_name} wants to battle!")
+        if getattr(self, "portrait", None) is not None:
+            self.steps.append({"kind": "trainer_slide", "to": 1.0})
         self._enqueue(p2_sendins)   # foe comes out first (trainer throws / wild appears)
         self._enqueue(p1_sendins)   # player sends out second
         self._enqueue(others)       # entry ability/weather effects after both are on field
@@ -394,6 +398,8 @@ class TimelineMixin:
         if self.eng.winner == P1:
             self.game.audio.play_music(
                 getattr(self, "victory_music", "victory"), loop=False)
+            if getattr(self, "portrait", None) is not None:
+                self.steps.append({"kind": "trainer_slide", "to": 0.0})
         if self.eng.winner == "caught" and self.eng.caught_pokemon is not None:
             mon = self.eng.caught_pokemon
             st.register_caught(mon.species_id)
@@ -473,6 +479,8 @@ class TimelineMixin:
                     self.revealed[self.anim["side"]] = False
                 elif kind == "appear":
                     self.appear.pop(self.anim["side"], None)
+                elif kind == "trainer_slide":
+                    self.portrait_off = self.anim["to"]
                 self.anim = None
         if self.mode != "anim":
             return
@@ -497,7 +505,7 @@ class TimelineMixin:
                     and self.flash[s] == 0)
         if k in ("faint", "fx", "throw", "exp", "levelup", "catch_throw",
                  "catch_shake", "catch_click", "catch_break", "recall",
-                 "appear"):
+                 "appear", "trainer_slide"):
             return self.anim is None
         return True
 
@@ -577,6 +585,10 @@ class TimelineMixin:
                     continue
                 self.anim = {"type": "recall", "side": s, "t": 0,
                              "dur": anim.RECALL_DUR}
+            elif kind == "trainer_slide":
+                self.anim = {"type": "trainer_slide", "t": 0,
+                             "dur": TRAINER_SLIDE_DUR,
+                             "from": self.portrait_off, "to": step["to"]}
             elif kind == "banner":
                 self._add_banner(step)
                 self.cur = None

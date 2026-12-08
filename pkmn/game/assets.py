@@ -24,6 +24,7 @@ class Assets:
         self.player_sprite = ""
         self.npc, self.npc_h = self._char_sheet(os.path.join(root, "npc.png"))
         self._sheets: dict[str, tuple] = {}
+        self._portraits: dict[str, pygame.Surface | None] = {}
         self.font, self.font_big = self._load_fonts(root, font)
         self._battlers: dict[tuple, pygame.Surface] = {}
         self._icons: dict[tuple, pygame.Surface] = {}
@@ -83,6 +84,34 @@ class Assets:
             except (pygame.error, FileNotFoundError):
                 self._sheets[sprite] = (self.npc, self.npc_h)
         return self._sheets[sprite]
+
+    def trainer_portrait(self, name: str | None) -> pygame.Surface | None:
+        """Battle art for a trainer, or None if the game has none.
+
+        `name` is a path in the game folder ("trainers/john.png") or a
+        sprite name: "npc-john" looks for trainers/npc-john.png, then
+        trainers/john.png. Art is drawn on the 1x grid and scaled up
+        to the canvas (SCALE), like the walk sheets."""
+        if not name:
+            return None
+        if name in self._portraits:
+            return self._portraits[name]
+        base = name[4:] if name.startswith("npc-") else name
+        tries = ([name] if "/" in name or os.path.splitext(name)[1]
+                 else [f"trainers/{name}", f"trainers/{base}"])
+        surf = None
+        for t in tries:
+            path = self.sheet_path(self.root, t)
+            if os.path.isfile(path):
+                try:
+                    img = pygame.image.load(path).convert_alpha()
+                except pygame.error:
+                    continue
+                w, h = img.get_size()
+                surf = pygame.transform.scale(img, (w * SCALE, h * SCALE))
+                break
+        self._portraits[name] = surf
+        return surf
 
     @staticmethod
     def _char_sheet(path):

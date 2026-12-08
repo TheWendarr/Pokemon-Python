@@ -147,6 +147,7 @@ class DrawMixin:
 
     def _draw_battle(self, surf) -> None:
         self._draw_backdrop(surf)
+        self._draw_portrait(surf)
         for key in self._draw_order():                # far battlers first
             self._draw_battler(surf, key, self._pos(key))
         self._draw_move_fx(surf)
@@ -177,6 +178,29 @@ class DrawMixin:
             labels = ["Forget " + self.game.data.move(s.move_id).name
                       for s in mon.moves] + ["Give up"]
             self._draw_grid(surf, rect, labels, columns=1)
+
+    def _draw_portrait(self, surf) -> None:
+        """The opposing trainer's art standing on the foe's platform; it
+        slides off to the right (portrait_off 0 -> 1) and back."""
+        img = getattr(self, "portrait", None)
+        if img is None:
+            return
+        off = self.portrait_off
+        a = self.anim
+        if a and a.get("type") == "trainer_slide":
+            u = min(1.0, a["t"] / max(1, a["dur"]))
+            k = anim.ease_out(u) if a["to"] < a["from"] else u * u
+            off = a["from"] + (a["to"] - a["from"]) * k
+        if off >= 1.0:
+            return
+        if self.doubles:
+            (x0, y0), (x1, y1) = self._anchor((P2, 0)), self._anchor((P2, 1))
+            ax, ay = (x0 + x1) // 2, max(y0, y1)
+        else:
+            ax, ay = self._anchor(P2)
+        w, h = img.get_size()
+        x = ax - w // 2 + int(off * (LOGICAL_W - ax + w // 2))
+        surf.blit(img, (x, ay - h))
 
     def _draw_msg(self, surf, rect) -> None:
         font = self.game.assets.font

@@ -31,6 +31,7 @@ yourgame/
   player.png         4-row × N-frame walk sheet (down, up, left, right; 16×24 cells)
   npc.png            same format; default sheet for NPCs and trainers
   npc-*.png          optional extra sheets, picked per object with `sprite`
+  trainers/*.png     optional trainer battle art (see "Trainer art" below)
   scripts.json       event scripts (optional)
   encounters.json    wild tables per map (optional)
   audio/music/       .ogg/.mp3/.wav files override the procedural synth tracks
@@ -317,9 +318,21 @@ Scripts are command lists run by a compiled VM. All state persists in saves.
 **World / NPC**
 `warp {map, x, y, facing}`, `move_npc {name, to}`, `face_npc {name, facing}`, `hide_npc`,
 `move_route`, `screen {kind, color, frames, alpha}`,
-`battle {trainer, party, prize, flag, format?, music?, victory?}` — `music`
+`battle {trainer, party, prize, flag, format?, music?, victory?, portrait?}` — `music`
 and `victory` name the battle song and win fanfare (defaults:
-`battle_trainer` and `victory_trainer`, falling back to `victory`)
+`battle_trainer` and `victory_trainer`, falling back to `victory`);
+`portrait` names the trainer art (see "Trainer art")
+
+**Trainer art**
+A trainer battle shows the opponent's art standing on the foe's
+platform while "<trainer> wants to battle!" is up, slides it off before
+the first Pokémon is sent out, and brings it back when the trainer
+loses. Art is a PNG drawn at the DS's 1x scale (80×80 fits the foe's
+platform), feet at the bottom edge, in `trainers/`. A `trainer` object
+finds its art from its `sprite`: `npc-john` looks for
+`trainers/npc-john.png`, then `trainers/john.png`. A scripted `battle`
+can name it with `portrait` (`"john"` or `"trainers/john.png"`), or
+pass `sprite`. No art, no portrait: the battle runs as before.
 
 **Audio**
 `music "name"` (or `{name, loop}`) — switch the music now, e.g. for a

@@ -81,8 +81,15 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
     def __init__(self, game, foe_party, *, wild: bool = True,
                  trainer_name: str | None = None, weather: str | None = None,
                  backdrop: str | None = None, format: str = "single",
-                 music: str | None = None, victory: str | None = None):
+                 music: str | None = None, victory: str | None = None,
+                 portrait: str | None = None):
         super().__init__(game)
+        # the opposing trainer's battle art (assets.trainer_portrait):
+        # on the foe's platform for the intro, off-screen while their
+        # Pokemon fight, back on when they lose. 0 = on its spot, 1 = gone
+        self.portrait = (None if wild else
+                         game.assets.trainer_portrait(portrait))
+        self.portrait_off = 0.0
         st = game.state
         self.wild = wild
         self.format = format
