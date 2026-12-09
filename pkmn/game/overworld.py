@@ -867,7 +867,8 @@ class OverworldScene(Scene):
             img = frames[self._frame_idx(npc.walk_t, bool(npc.path),
                                          len(frames))]
             yoff = sheet_h - TILE
-            surf.blit(img, (nx - cam_x, ny - cam_y - yoff))
+            xoff = (img.get_width() - TILE) // 2       # wide frames: centred
+            surf.blit(img, (nx - cam_x - xoff, ny - cam_y - yoff))
             if self.cutscene and self.cutscene["npc"] is npc \
                     and self.cutscene["pause"] > 0:
                 self._draw_alert(surf, nx - cam_x + TILE // 2,
@@ -892,7 +893,7 @@ class OverworldScene(Scene):
             pygame.draw.ellipse(mt, (150, 212, 246),
                                 (6, TILE // 2 + 3, TILE - 12, TILE // 4))
             surf.blit(mt, (px - cam_x, py - cam_y))
-        sx, sy = px - cam_x, py - cam_y - pyoff
+        sx, sy = px - cam_x - (pimg.get_width() - TILE) // 2, py - cam_y - pyoff
         if self.bump_t is not None and not self.moving:   # 4.4 nudge
             dx, dy = DIRS[st.facing]
             sx += dx * anim.bump(self.bump_t) * S
