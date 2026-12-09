@@ -93,6 +93,10 @@ class Look:
     wall_cap: str = "wall_cap"
     uncapped_walls: set = field(default_factory=set)
     tint: Callable = VT.tint
+    # a one-cell prop (lamp, sign, barrel) with road on three sides, or
+    # two opposite ones, stands on the road surface and the road
+    # autotiles straight past it
+    props_on_path: bool = False
 
     def __post_init__(self):
         for legend in (self.outdoor, self.room):
@@ -370,7 +374,35 @@ class Map:
             if ev and ev[0] in ("face", "rim"):
                 return "other"
             return "path"
+        if self.on_path(x, y):
+            return "path"
         return "other"
+
+    def on_path(self, x, y) -> bool:
+        """A one-cell prop (a lamp, a sign, a barrel) standing in a road:
+        road on three sides, or on two opposite sides. With
+        Look.props_on_path it stands on the road surface and the road
+        autotiles straight past it, instead of the ground bulging into
+        the road round it."""
+        if (not self.look.props_on_path or self.room
+                or not (0 <= x < self.w and 0 <= y < self.h)):
+            return False
+        look = self.look
+        c = self.cell(x, y)
+        if (c not in look.tiles or c in look.watery or c in look.path_like
+                or c in look.upper or (x, y) in self.buildings):
+            return False
+        ev = self.elev(x, y)
+        if ev and ev[0] in ("face", "rim"):
+            return False
+
+        def road(dx, dy):
+            xx, yy = x + dx, y + dy
+            return (0 <= xx < self.w and 0 <= yy < self.h
+                    and (xx, yy) not in self.buildings
+                    and self.cell(xx, yy) == "@path")
+        n, s, e, w = road(0, -1), road(0, 1), road(1, 0), road(-1, 0)
+        return n + s + e + w >= 3 or (n and s) or (e and w)
 
     # ── elevation ────────────────────────────────────────────────────
     def level(self, x, y):
@@ -596,6 +628,8 @@ class Map:
             g = ("notch", g, style, ev[1])
         elif ev and ev[0] == "shadow" and c in ("@ground", "@tall"):
             g = ("shadow", g, style)
+        if self.on_path(x, y):                  # a lamp standing in a road
+            g = pathg
         if c == "@ground":
             return ts.get(("ground", g), edge_flags or None), None
         if c == "@path":
