@@ -9,6 +9,12 @@ Layout of a game data directory:
       natures.json                           {nature: {"up": stat|None, "down": stat|None}}
       items.json                             {item_id: {...}}
 
+Opt-in layers (GameData.for_game reads them from game.json):
+  * types: type packs (pkmn/data/typepack.py), e.g. ["fairy"]. They add
+    a type to the chart and retype species/moves. Left out: Gen 5 as is.
+  * species: {species id: {field: value}} per-game patches, e.g. an
+    "evolves_to" that swaps a trade evolution for a level.
+
 Design points (deliberate fixes over the previous codebase):
   * The species index is built once from *filenames* -- no opening every
     JSON per lookup (the old Species.__init__ was O(n) file reads each).
@@ -24,6 +30,7 @@ import re
 from functools import lru_cache
 from typing import Optional
 
+from . import typepack
 from .models import ItemData, MoveData, SpeciesData, norm_stat
 
 _SPECIES_FN = re.compile(r"^(\d+)-(.+)\.json$")
@@ -34,7 +41,12 @@ class GameDataError(Exception):
 
 
 class GameData:
-    def __init__(self, data_dir: str):
+    def __init__(self, data_dir: str, *, types=(), species=None,
+                 game_dir: str | None = None):
+        """`types`: type packs to layer on (names or game-folder paths,
+        see pkmn/data/typepack.py). `species`: per-game species patches
+        {id: {field: value}}, applied last. Both default to nothing, so
+        GameData(dir) is the plain dataset."""
         self.data_dir = os.path.abspath(data_dir)
         if not os.path.isdir(self.data_dir):
             raise GameDataError(f"Game data directory not found: {self.data_dir}")
@@ -43,6 +55,33 @@ class GameData:
         self._species_cache: dict[str, SpeciesData] = {}
         self._move_cache: dict[str, MoveData] = {}
         self._index = self._build_species_index()
+        try:
+            self.packs = [typepack.load(t, game_dir) for t in (types or ())]
+        except typepack.TypePackError as e:
+            raise GameDataError(str(e)) from None
+        self._layer = typepack.merged(self.packs)
+        self._species_patch = {str(k).lower(): dict(v)
+                               for k, v in (species or {}).items()}
+        self._chart = None
+
+    @classmethod
+    def for_game(cls, data_dir: str, manifest: dict | None,
+                 game_dir: str | None = None) -> "GameData":
+        """The dataset as a game sees it: game.json "types" and
+        "species" layered over `data_dir`."""
+        m = manifest or {}
+        return cls(data_dir, types=m.get("types") or (),
+                   species=m.get("species") or None, game_dir=game_dir)
+
+    @property
+    def extra_types(self) -> list[str]:
+        """Types added by packs, in load order."""
+        return [p["type"] for p in self.packs]
+
+    @property
+    def type_colors(self) -> dict:
+        """{type: ((r, g, b) badge, (r, g, b) text)} from the packs."""
+        return dict(self._layer["colors"])
 
     # ── species ──────────────────────────────────────────────────────
     def _build_species_index(self) -> dict[str, str]:
@@ -77,11 +116,39 @@ class GameData:
         if path is None:
             raise GameDataError(f"Species not found: {identifier!r}")
         with open(path, encoding="utf-8") as f:
-            sp = SpeciesData.from_dict(json.load(f))
+            sp = SpeciesData.from_dict(self._patch_species(json.load(f)))
         self._species_cache[key] = sp
         self._species_cache[sp.id] = sp
         self._species_cache[str(sp.dex)] = sp
         return sp
+
+    def _patch_species(self, d: dict) -> dict:
+        sid = d.get("id", "")
+        layer = self._layer
+        if sid in layer["species"]:
+            d["types"] = list(layer["species"][sid])
+        if sid in layer["learnsets"]:
+            ls = d.setdefault("learnset", {})
+            lu = list(ls.get("level_up", []))
+            have = {(e["move"], int(e.get("level", 0))) for e in lu}
+            for e in layer["learnsets"][sid]:
+                if (e["move"], int(e.get("level", 0))) not in have:
+                    lu.append({"move": e["move"],
+                               "level": int(e.get("level", 0))})
+            ls["level_up"] = sorted(lu, key=lambda e: int(e.get("level", 0)))
+        patch = self._species_patch.get(sid)
+        if patch:
+            patch = dict(patch)
+            add = patch.pop("learnset_add", None)
+            d.update(patch)
+            if add:
+                ls = d.setdefault("learnset", {})
+                ls["level_up"] = sorted(
+                    list(ls.get("level_up", [])) + [
+                        {"move": e["move"], "level": int(e.get("level", 0))}
+                        for e in add],
+                    key=lambda e: int(e.get("level", 0)))
+        return d
 
     def all_species_ids(self) -> list[str]:
         return sorted({k for k in self._index if not k.isdigit()})
@@ -91,18 +158,25 @@ class GameData:
         key = move_id.strip().lower().replace(" ", "-").replace("'", "")
         if key in self._move_cache:
             return self._move_cache[key]
-        path = os.path.join(self._moves_dir, f"{key}.json")
-        if not os.path.isfile(path):
-            raise GameDataError(f"Move not found: {move_id!r}")
-        with open(path, encoding="utf-8") as f:
-            mv = MoveData.from_dict(json.load(f))
+        new = self._layer["new_moves"].get(key)
+        if new is not None:
+            raw = json.loads(json.dumps(new))
+        else:
+            path = os.path.join(self._moves_dir, f"{key}.json")
+            if not os.path.isfile(path):
+                raise GameDataError(f"Move not found: {move_id!r}")
+            with open(path, encoding="utf-8") as f:
+                raw = json.load(f)
+        if key in self._layer["moves"]:
+            raw["type"] = self._layer["moves"][key]
+        mv = MoveData.from_dict(raw)
         self._move_cache[key] = mv
         return mv
 
     def has_move(self, move_id: str) -> bool:
         key = move_id.strip().lower().replace(" ", "-").replace("'", "")
-        return key in self._move_cache or os.path.isfile(
-            os.path.join(self._moves_dir, f"{key}.json"))
+        return key in self._move_cache or key in self._layer["new_moves"] \
+            or os.path.isfile(os.path.join(self._moves_dir, f"{key}.json"))
 
     # ── flat tables ──────────────────────────────────────────────────
     @lru_cache(maxsize=None)
@@ -115,7 +189,12 @@ class GameData:
 
     @property
     def type_chart(self) -> dict:
-        return self._table("types.json")
+        if self._chart is None:
+            chart = self._table("types.json")
+            for p in self.packs:
+                chart = typepack.apply_chart(chart, p)
+            self._chart = chart
+        return self._chart
 
     def effectiveness(self, move_type: str, defender_types) -> float:
         chart = self.type_chart
@@ -164,6 +243,22 @@ class GameData:
         problems = []
         chart = set(self.type_chart)
         abilities = self._abilities_table()
+        layer = self._layer
+        for sid in list(layer["species"]) + list(layer["learnsets"]) \
+                + list(self._species_patch):
+            if sid not in self._index:
+                problems.append(f"type pack/species patch: unknown species"
+                                f" {sid!r}")
+        for mid, t in layer["moves"].items():
+            if not self.has_move(mid):
+                problems.append(f"type pack: unknown move {mid!r}")
+            if t not in chart:
+                problems.append(f"type pack: move {mid!r} retyped to unknown"
+                                f" type {t!r}")
+        for mid, mv in layer["new_moves"].items():
+            if mv.get("type") not in chart:
+                problems.append(f"type pack: new move {mid!r} has unknown"
+                                f" type {mv.get('type')!r}")
         for sid in self.all_species_ids():
             sp = self.species(sid)
             for t in sp.types:

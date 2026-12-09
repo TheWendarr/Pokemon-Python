@@ -43,6 +43,7 @@ include = ["pkmn*"]
 
 [tool.setuptools.package-data]
 "pkmn.game" = ["fx/*.png", "fx/*.json"]
+"pkmn.data" = ["typepacks/*.json"]
 "pkmn.kit" = ["CODIXEL_LICENSE", "template/*", "template/src/*"]
 
 [tool.pytest.ini_options]

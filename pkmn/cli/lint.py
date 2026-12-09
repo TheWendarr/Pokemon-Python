@@ -390,6 +390,49 @@ class Lint:
                 self.err(spr, "missing sprite sheet")
 
 
+    def check_types(self, m):
+        """game.json "types" (type packs) and "species" (patches): load
+        them over the dataset so every later check sees the game's own
+        types, species and moves."""
+        types, species = m.get("types"), m.get("species")
+        if not types and not species:
+            return
+        if types is not None and not (isinstance(types, list) and all(
+                isinstance(t, str) for t in types)):
+            self.err("game.json types", "must be a list of pack names or"
+                                        " paths, e.g. [\"fairy\"]")
+            return
+        if species is not None and not (isinstance(species, dict) and all(
+                isinstance(v, dict) for v in species.values())):
+            self.err("game.json species", "must be {species id: {field:"
+                                          " value}}")
+            return
+        try:
+            self.data = GameData.for_game(self.data.data_dir, m, self.dir)
+        except Exception as e:
+            self.err("game.json types", str(e))
+            return
+        for msg in self.data.validate():
+            if msg.startswith(("type pack", "type pack/species")):
+                self.err("game.json types", msg)
+        for sid, patch in (species or {}).items():
+            for evo in patch.get("evolves_to", []) or []:
+                tgt = evo.get("species") if isinstance(evo, dict) else None
+                try:
+                    self.data.species(tgt or "")
+                except Exception:
+                    self.err(f"game.json species.{sid}",
+                             f"evolves_to names unknown species {tgt!r}")
+                if isinstance(evo, dict) and evo.get("item") \
+                        and self.data.item(evo["item"]) is None:
+                    self.err(f"game.json species.{sid}",
+                             f"evolution item {evo['item']!r} not in"
+                             " items.json")
+            for e in patch.get("learnset_add", []) or []:
+                if not self.data.has_move(e.get("move", "")):
+                    self.err(f"game.json species.{sid}",
+                             f"learnset_add move {e.get('move')!r} unknown")
+
     # ── story flags ──────────────────────────────────────────────────
     def collect_flags(self):
         """(set, read) flag names with where each is first seen. Set by
@@ -568,6 +611,7 @@ class Lint:
     # ── run ──────────────────────────────────────────────────────────
     def run(self) -> int:
         manifest = self.manifest = self._json("game.json", required=True)
+        self.check_types(manifest or {})
         self.scripts = self._json("scripts.json")
         self.load_maps()
         self.check_manifest(manifest)

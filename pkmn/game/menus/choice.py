@@ -1,4 +1,6 @@
-"""A yes/no (or any short list) choice box."""
+"""A yes/no (or any list) choice box. Lists too long for the screen
+scroll: the box shows as many rows as fit above the prompt, with arrows
+at the edge that has more."""
 from __future__ import annotations
 
 import pygame
@@ -20,6 +22,7 @@ class ChoiceScene(Scene):
         self.prompt = prompt
         self.labels = labels or ["OK"]
         self.cursor = 0
+        self.top = 0                     # first visible row (long lists)
         self.t = 0                       # frame counter (cursor nudge)
         self.unfold = Unfold()           # the options unfold (5.3)
 
@@ -29,11 +32,27 @@ class ChoiceScene(Scene):
 
     def handle(self, inp) -> None:
         nav_list(self, inp, len(self.labels))
+        self._scroll()
         if B in inp.pressed:
             self.cursor = len(self.labels) - 1   # B = last option (decline)
         if A in inp.pressed or B in inp.pressed:
             self.game.last_choice = self.cursor
             self.game.pop()
+
+    ROW = 14 * S
+
+    def visible_rows(self) -> int:
+        """Rows that fit between the screen top and the prompt box."""
+        room = (LOGICAL_H - 52 * S) - 14 * S - 10 * S - 4 * S
+        return max(1, min(len(self.labels), room // self.ROW))
+
+    def _scroll(self) -> None:
+        n = self.visible_rows()
+        if self.cursor < self.top:
+            self.top = self.cursor
+        elif self.cursor >= self.top + n:
+            self.top = self.cursor - n + 1
+        self.top = max(0, min(self.top, len(self.labels) - n))
 
     def draw(self, surf) -> None:
         font = self.game.assets.font
@@ -43,15 +62,29 @@ class ChoiceScene(Scene):
                                            rect.width - 16 * S)[:2]):
             surf.blit(font.render(line, True, TEXT),
                       (rect.x + 8 * S, rect.y + 6 * S + i * 12 * S))
+        self._scroll()
+        n = self.visible_rows()
         orect = pygame.Rect(LOGICAL_W - 86 * S,
-                            rect.y - 14 * S * len(self.labels) - 14 * S,
-                            80 * S, 14 * S * len(self.labels) + 10 * S)
+                            rect.y - self.ROW * n - 14 * S,
+                            80 * S, self.ROW * n + 10 * S)
         draw_box(surf, self.unfold.rect(orect))
         if not self.unfold.shown:
             return
-        for i, label in enumerate(self.labels):
-            y = orect.y + 5 * S + i * 14 * S
+        rows = self.labels[self.top:self.top + n]
+        for j, label in enumerate(rows):
+            i = self.top + j
+            y = orect.y + 5 * S + j * self.ROW
             if i == self.cursor:
                 draw_cursor(surf, orect.x + 10 * S, y + font.get_height() // 2,
                             TEXT, self.t)
             surf.blit(font.render(label, True, TEXT), (orect.x + 13 * S, y))
+        cx = orect.right - 9 * S                  # more-rows arrows
+        if self.top > 0:
+            pygame.draw.polygon(surf, TEXT, [(cx - 3 * S, orect.y + 6 * S),
+                                             (cx + 3 * S, orect.y + 6 * S),
+                                             (cx, orect.y + 3 * S)])
+        if self.top + n < len(self.labels):
+            b = orect.bottom
+            pygame.draw.polygon(surf, TEXT, [(cx - 3 * S, b - 6 * S),
+                                             (cx + 3 * S, b - 6 * S),
+                                             (cx, b - 3 * S)])

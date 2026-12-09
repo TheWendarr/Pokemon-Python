@@ -111,8 +111,12 @@ class Game:
                 f"or lower 'engine_version' in game.json.")
         pygame.display.set_caption(self.manifest.get("name", "pkmn"))
         self.canvas = pygame.Surface((LOGICAL_W, LOGICAL_H))
-        self.data = GameData(data_dir or self.manifest.get("data_dir")
-                             or DATA_DIR)
+        # game.json "types" / "species" layer onto the dataset
+        # (pkmn/data/typepack.py); a game without them gets plain Gen 5
+        self.data = GameData.for_game(data_dir or self.manifest.get("data_dir")
+                                      or DATA_DIR, self.manifest, game_dir)
+        from .dialog import register_type_colors
+        register_type_colors(self.data.type_colors)
         from . import theme, ui
         ui.set_skin(ui.Skin(game_dir))
         theme.apply(self.manifest.get("theme"))

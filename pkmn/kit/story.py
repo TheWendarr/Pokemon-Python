@@ -117,7 +117,7 @@ def species_in(obj, out: set) -> set:
     """Add every "species" named anywhere inside `obj` to `out` (for the
     manifest's `dex`)."""
     if isinstance(obj, dict):
-        if "species" in obj:
+        if isinstance(obj.get("species"), str):   # not game.json "species"
             out.add(obj["species"])
         for v in obj.values():
             species_in(v, out)
