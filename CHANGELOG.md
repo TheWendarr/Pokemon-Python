@@ -330,6 +330,15 @@ All user-visible changes are documented here.
 - README lists the `--controls` and `--no-sprite-fetch` launch flags.
 - Removed references to `tools/rmxp2kanto.py`, which is not in the repository; the importer remains planned.
 
+### Opt-in types
+- `game.json` `"types"`: type packs layered over the Gen 5 data. The
+  built-in `fairy` pack adds Gen 6 Fairy (chart, retypes, Fairy moves
+  and learnsets); a game can ship its own pack to add a custom type.
+  Games without `"types"` keep the Gen 5 chart unchanged.
+- `game.json` `"species"`: per-game species patches, e.g. a level or
+  item evolution in place of a trade.
+- Long `choice` lists scroll instead of running off the screen.
+
 ## [1.0.0] — 2026-06-28
 
 ### Engine

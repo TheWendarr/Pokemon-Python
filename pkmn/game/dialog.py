@@ -44,6 +44,15 @@ TYPE_PALETTE: dict[str, tuple] = {
     "typeless": ((104, 104, 104), (255, 255, 255)),
 }
 
+
+
+def register_type_colors(colors: dict) -> None:
+    """Add badge colours for types a game's type packs bring in
+    ({type: (bg, text)}). Built-in entries are never replaced."""
+    for t, pair in (colors or {}).items():
+        TYPE_PALETTE.setdefault(t, (tuple(pair[0]), tuple(pair[1])))
+
+
 # Status tags, keyed by the shared ids (pkmn.core.ids). "fainted" is a
 # UI-only pseudo-status for the party and summary screens.
 FAINTED = "fainted"

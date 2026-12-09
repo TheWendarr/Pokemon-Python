@@ -1,0 +1,549 @@
+{
+ "type": "fairy",
+ "name": "Fairy",
+ "notes": "Gen 6 Fairy for the Gen 5 dataset: the type's chart row and column, the Gen 6 retypes of dex 1-649, Charm/Sweet Kiss/Moonlight retyped, six Gen 6 Fairy attacks plus Baby-Doll Eyes, and level-up additions so the retyped lines can learn them. Steel keeps its Gen 5 resistance to Ghost and Dark. Learnset levels follow Gen 6 where known and are otherwise picked to fit.",
+ "attack": {
+  "fighting": 2,
+  "dragon": 2,
+  "dark": 2,
+  "fire": 0.5,
+  "poison": 0.5,
+  "steel": 0.5
+ },
+ "defend": {
+  "fighting": 0.5,
+  "bug": 0.5,
+  "dark": 0.5,
+  "dragon": 0,
+  "poison": 2,
+  "steel": 2
+ },
+ "color": [
+  238,
+  153,
+  172
+ ],
+ "text": [
+  40,
+  40,
+  40
+ ],
+ "species": {
+  "clefairy": [
+   "fairy"
+  ],
+  "clefable": [
+   "fairy"
+  ],
+  "cleffa": [
+   "fairy"
+  ],
+  "jigglypuff": [
+   "normal",
+   "fairy"
+  ],
+  "wigglytuff": [
+   "normal",
+   "fairy"
+  ],
+  "igglybuff": [
+   "normal",
+   "fairy"
+  ],
+  "mr-mime": [
+   "psychic",
+   "fairy"
+  ],
+  "mime-jr": [
+   "psychic",
+   "fairy"
+  ],
+  "togepi": [
+   "fairy"
+  ],
+  "togetic": [
+   "fairy",
+   "flying"
+  ],
+  "togekiss": [
+   "fairy",
+   "flying"
+  ],
+  "marill": [
+   "water",
+   "fairy"
+  ],
+  "azumarill": [
+   "water",
+   "fairy"
+  ],
+  "azurill": [
+   "normal",
+   "fairy"
+  ],
+  "snubbull": [
+   "fairy"
+  ],
+  "granbull": [
+   "fairy"
+  ],
+  "ralts": [
+   "psychic",
+   "fairy"
+  ],
+  "kirlia": [
+   "psychic",
+   "fairy"
+  ],
+  "gardevoir": [
+   "psychic",
+   "fairy"
+  ],
+  "mawile": [
+   "steel",
+   "fairy"
+  ],
+  "cottonee": [
+   "grass",
+   "fairy"
+  ],
+  "whimsicott": [
+   "grass",
+   "fairy"
+  ]
+ },
+ "moves": {
+  "charm": "fairy",
+  "sweet-kiss": "fairy",
+  "moonlight": "fairy"
+ },
+ "new_moves": {
+  "fairy-wind": {
+   "name": "Fairy Wind",
+   "type": "fairy",
+   "category": "special",
+   "power": 40,
+   "accuracy": 100,
+   "pp": 30,
+   "priority": 0,
+   "target": "selected-pokemon",
+   "crit_stage": 0,
+   "short_effect": "Inflicts regular damage with no additional effect.",
+   "flags": [
+    "mirror",
+    "protect"
+   ],
+   "effect": {
+    "kind": "damage",
+    "ailment": null,
+    "ailment_chance": 0,
+    "stat_changes": [],
+    "stat_chance": 0,
+    "flinch_chance": 0,
+    "drain": 0,
+    "healing": 0,
+    "min_hits": null,
+    "max_hits": null
+   }
+  },
+  "disarming-voice": {
+   "name": "Disarming Voice",
+   "type": "fairy",
+   "category": "special",
+   "power": 40,
+   "accuracy": null,
+   "pp": 15,
+   "priority": 0,
+   "target": "all-opponents",
+   "crit_stage": 0,
+   "short_effect": "Never misses. Hits all adjacent foes.",
+   "flags": [
+    "authentic",
+    "mirror",
+    "protect",
+    "sound"
+   ],
+   "effect": {
+    "kind": "damage",
+    "ailment": null,
+    "ailment_chance": 0,
+    "stat_changes": [],
+    "stat_chance": 0,
+    "flinch_chance": 0,
+    "drain": 0,
+    "healing": 0,
+    "min_hits": null,
+    "max_hits": null
+   }
+  },
+  "draining-kiss": {
+   "name": "Draining Kiss",
+   "type": "fairy",
+   "category": "special",
+   "power": 50,
+   "accuracy": 100,
+   "pp": 10,
+   "priority": 0,
+   "target": "selected-pokemon",
+   "crit_stage": 0,
+   "short_effect": "Drains 75% of the damage inflicted to heal the user.",
+   "flags": [
+    "contact",
+    "heal",
+    "mirror",
+    "protect"
+   ],
+   "effect": {
+    "kind": "damage-heal",
+    "ailment": null,
+    "ailment_chance": 0,
+    "stat_changes": [],
+    "stat_chance": 0,
+    "flinch_chance": 0,
+    "drain": 75,
+    "healing": 0,
+    "min_hits": null,
+    "max_hits": null
+   }
+  },
+  "dazzling-gleam": {
+   "name": "Dazzling Gleam",
+   "type": "fairy",
+   "category": "special",
+   "power": 80,
+   "accuracy": 100,
+   "pp": 10,
+   "priority": 0,
+   "target": "all-opponents",
+   "crit_stage": 0,
+   "short_effect": "Hits all adjacent foes.",
+   "flags": [
+    "mirror",
+    "protect"
+   ],
+   "effect": {
+    "kind": "damage",
+    "ailment": null,
+    "ailment_chance": 0,
+    "stat_changes": [],
+    "stat_chance": 0,
+    "flinch_chance": 0,
+    "drain": 0,
+    "healing": 0,
+    "min_hits": null,
+    "max_hits": null
+   }
+  },
+  "moonblast": {
+   "name": "Moonblast",
+   "type": "fairy",
+   "category": "special",
+   "power": 95,
+   "accuracy": 100,
+   "pp": 15,
+   "priority": 0,
+   "target": "selected-pokemon",
+   "crit_stage": 0,
+   "short_effect": "Has a 30% chance to lower the target's Special Attack by one stage.",
+   "flags": [
+    "mirror",
+    "protect"
+   ],
+   "effect": {
+    "kind": "damage-lower",
+    "ailment": null,
+    "ailment_chance": 0,
+    "stat_changes": [
+     {
+      "stat": "special_attack",
+      "change": -1
+     }
+    ],
+    "stat_chance": 30,
+    "flinch_chance": 0,
+    "drain": 0,
+    "healing": 0,
+    "min_hits": null,
+    "max_hits": null
+   }
+  },
+  "play-rough": {
+   "name": "Play Rough",
+   "type": "fairy",
+   "category": "physical",
+   "power": 90,
+   "accuracy": 90,
+   "pp": 10,
+   "priority": 0,
+   "target": "selected-pokemon",
+   "crit_stage": 0,
+   "short_effect": "Has a 10% chance to lower the target's Attack by one stage.",
+   "flags": [
+    "contact",
+    "mirror",
+    "protect"
+   ],
+   "effect": {
+    "kind": "damage-lower",
+    "ailment": null,
+    "ailment_chance": 0,
+    "stat_changes": [
+     {
+      "stat": "attack",
+      "change": -1
+     }
+    ],
+    "stat_chance": 10,
+    "flinch_chance": 0,
+    "drain": 0,
+    "healing": 0,
+    "min_hits": null,
+    "max_hits": null
+   }
+  },
+  "baby-doll-eyes": {
+   "name": "Baby-Doll Eyes",
+   "type": "fairy",
+   "category": "status",
+   "power": null,
+   "accuracy": 100,
+   "pp": 30,
+   "priority": 1,
+   "target": "selected-pokemon",
+   "crit_stage": 0,
+   "short_effect": "Lowers the target's Attack by one stage. Goes first.",
+   "flags": [
+    "mirror",
+    "protect",
+    "reflectable"
+   ],
+   "effect": {
+    "kind": "net-good-stats",
+    "ailment": null,
+    "ailment_chance": 0,
+    "stat_changes": [
+     {
+      "stat": "attack",
+      "change": -1
+     }
+    ],
+    "stat_chance": 0,
+    "flinch_chance": 0,
+    "drain": 0,
+    "healing": 0,
+    "min_hits": null,
+    "max_hits": null
+   }
+  }
+ },
+ "learnsets": {
+  "clefairy": [
+   {
+    "move": "disarming-voice",
+    "level": 1
+   },
+   {
+    "move": "moonblast",
+    "level": 46
+   }
+  ],
+  "clefable": [
+   {
+    "move": "disarming-voice",
+    "level": 1
+   },
+   {
+    "move": "moonblast",
+    "level": 1
+   }
+  ],
+  "cleffa": [
+   {
+    "move": "baby-doll-eyes",
+    "level": 1
+   }
+  ],
+  "jigglypuff": [
+   {
+    "move": "disarming-voice",
+    "level": 11
+   },
+   {
+    "move": "play-rough",
+    "level": 45
+   }
+  ],
+  "wigglytuff": [
+   {
+    "move": "disarming-voice",
+    "level": 1
+   },
+   {
+    "move": "play-rough",
+    "level": 1
+   }
+  ],
+  "igglybuff": [
+   {
+    "move": "baby-doll-eyes",
+    "level": 9
+   },
+   {
+    "move": "disarming-voice",
+    "level": 11
+   }
+  ],
+  "mr-mime": [
+   {
+    "move": "dazzling-gleam",
+    "level": 1
+   }
+  ],
+  "mime-jr": [
+   {
+    "move": "baby-doll-eyes",
+    "level": 1
+   }
+  ],
+  "togepi": [
+   {
+    "move": "fairy-wind",
+    "level": 1
+   },
+   {
+    "move": "draining-kiss",
+    "level": 21
+   }
+  ],
+  "togetic": [
+   {
+    "move": "fairy-wind",
+    "level": 1
+   },
+   {
+    "move": "draining-kiss",
+    "level": 21
+   },
+   {
+    "move": "dazzling-gleam",
+    "level": 45
+   }
+  ],
+  "togekiss": [
+   {
+    "move": "fairy-wind",
+    "level": 1
+   },
+   {
+    "move": "dazzling-gleam",
+    "level": 1
+   },
+   {
+    "move": "moonblast",
+    "level": 1
+   }
+  ],
+  "marill": [
+   {
+    "move": "play-rough",
+    "level": 37
+   }
+  ],
+  "azumarill": [
+   {
+    "move": "play-rough",
+    "level": 42
+   }
+  ],
+  "azurill": [
+   {
+    "move": "baby-doll-eyes",
+    "level": 1
+   }
+  ],
+  "snubbull": [
+   {
+    "move": "fairy-wind",
+    "level": 1
+   },
+   {
+    "move": "play-rough",
+    "level": 37
+   }
+  ],
+  "granbull": [
+   {
+    "move": "fairy-wind",
+    "level": 1
+   },
+   {
+    "move": "play-rough",
+    "level": 43
+   }
+  ],
+  "ralts": [
+   {
+    "move": "disarming-voice",
+    "level": 1
+   },
+   {
+    "move": "draining-kiss",
+    "level": 9
+   }
+  ],
+  "kirlia": [
+   {
+    "move": "disarming-voice",
+    "level": 1
+   },
+   {
+    "move": "draining-kiss",
+    "level": 9
+   }
+  ],
+  "gardevoir": [
+   {
+    "move": "disarming-voice",
+    "level": 1
+   },
+   {
+    "move": "draining-kiss",
+    "level": 9
+   },
+   {
+    "move": "moonblast",
+    "level": 1
+   },
+   {
+    "move": "dazzling-gleam",
+    "level": 1
+   }
+  ],
+  "mawile": [
+   {
+    "move": "fairy-wind",
+    "level": 1
+   },
+   {
+    "move": "play-rough",
+    "level": 53
+   }
+  ],
+  "cottonee": [
+   {
+    "move": "fairy-wind",
+    "level": 1
+   }
+  ],
+  "whimsicott": [
+   {
+    "move": "fairy-wind",
+    "level": 1
+   },
+   {
+    "move": "moonblast",
+    "level": 50
+   }
+  ]
+ }
+}

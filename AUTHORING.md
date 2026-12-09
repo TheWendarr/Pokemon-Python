@@ -68,6 +68,8 @@ yourgame/
 | `whiteout` | Respawn after loss. Omit to reuse `start`. |
 | `starter` | Omit `moves` for last-four level-up moves. `null` → empty party (walking-sim mode). |
 | `dex` | Restricts which species your content may reference. Omit to allow the full 649-species catalog. |
+| `types` | Opt-in extra types, e.g. `["fairy"]`. Omit for the Gen 5 chart. See [types and species patches](#types-and-species-patches). |
+| `species` | Per-game species patches, e.g. a new `evolves_to`. See [types and species patches](#types-and-species-patches). |
 | `title` | Optional title screen: `text`, `music` (default `title`), `art` (one still image), `hide_text`, and an animated `scene` (below). |
 
 The title `scene` is drawn at its own pixel `size` (default 256×192) and
@@ -133,6 +135,69 @@ Override `daynight` at launch: `--time auto|off|morning|day|evening|night|<hour 
 the first press shows the whole page, the next advances.
 `font`: path (inside the game folder) to a `.ttf`/`.otf` to use instead of the
 built-in pixel font. A missing or unreadable file falls back to the pixel font.
+
+---
+
+## Types and species patches
+
+The dataset is Gen 5: 17 types and pre-Fairy typings. A game opts in to
+more types with **type packs**, and changes single species with
+**species patches**. Games that use neither play the Gen 5 data exactly.
+
+```json
+"types": ["fairy"],
+"species": {
+  "kadabra": {"evolves_to": [{"species": "alakazam", "trigger": "level-up", "level": 36}]},
+  "togepi":  {"learnset_add": [{"move": "fairy-wind", "level": 1}]}
+}
+```
+
+**`types`** lists packs, applied in order. A bare name is a pack shipped
+with the engine (`pkmn/data/typepacks/<name>.json`); a path with a `/`
+or ending in `.json` is a file in your game folder, so a custom type is
+one JSON file:
+
+```json
+{
+  "type": "sound",
+  "attack":  {"normal": 2, "steel": 0.5},
+  "defend":  {"ghost": 0},
+  "self": 1,
+  "color": [10, 200, 180], "text": [40, 40, 40],
+  "species": {"exploud": ["sound"]},
+  "moves":   {"hyper-voice": "sound"},
+  "new_moves": {"echo-wave": {"name": "Echo Wave", "type": "sound",
+                "category": "special", "power": 60, "accuracy": 100, "pp": 20,
+                "target": "selected-pokemon", "flags": ["sound", "protect"],
+                "effect": {"kind": "damage"}}},
+  "learnsets": {"whismur": [{"move": "echo-wave", "level": 11}]}
+}
+```
+
+`attack` is the new type's row (types not named take 1x), `defend` its
+column, `self` the type against itself; `chart` ({atk: {def: x}}) edits
+cells between other types. `species` retypes, `moves` retypes existing
+moves, `new_moves` adds moves in the `data/moves/*.json` shape, and
+`learnsets` adds level-up moves. `color` paints the type's badge.
+
+The built-in **`fairy`** pack is Gen 6 Fairy: its chart row and column,
+the Gen 6 retypes within dex 1-649 (Clefairy, Jigglypuff, Togepi line,
+Marill line, Snubbull line, Ralts line, Mr. Mime, Mawile, Cottonee
+line and their babies), Charm, Sweet Kiss and Moonlight as Fairy, and
+Fairy Wind, Disarming Voice, Draining Kiss, Dazzling Gleam, Moonblast,
+Play Rough and Baby-Doll Eyes, learned by those lines. Steel keeps its
+Gen 5 resistance to Ghost and Dark.
+
+**`species`** patches replace fields of a species as the game sees it
+(`types`, `evolves_to`, `abilities`, `base_stats`, ...);
+`learnset_add` adds level-up moves. Use it to swap trade or friendship
+evolutions, which a single-player game can't trigger, for a level
+(`"trigger": "level-up", "level": 36`) or an item used from the bag
+(`"trigger": "use-item", "item": "reaper-cloth"`).
+
+`pkmn-lint` loads both, so trainer parties, encounters and moves are
+checked against the game's own types; an unknown pack, species, move or
+evolution item is an error.
 
 ---
 
