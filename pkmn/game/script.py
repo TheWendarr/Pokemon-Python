@@ -347,7 +347,9 @@ class ScriptRunner:
                                        weather=weather,
                                        format=b.get("format", "single"),
                                        music=b.get("music") or None,
-                                       victory=b.get("victory") or None))
+                                       victory=b.get("victory") or None,
+                                       portrait=(b.get("portrait")
+                                                 or b.get("sprite") or None)))
             return WAIT
         if key == "music":
             m = step["music"]

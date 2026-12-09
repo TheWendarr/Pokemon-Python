@@ -392,7 +392,8 @@ class OverworldScene(Scene):
                 {"say": "|".join(trainer.before)},
                 {"battle": {"trainer": trainer.name, "party": trainer.party,
                             "prize": trainer.prize, "flag": trainer.flag,
-                            "music": trainer.music}},
+                            "music": trainer.music,
+                            "sprite": trainer.sprite}},
             ])
         self.cutscene["then"] = begin_battle
 
@@ -545,7 +546,8 @@ class OverworldScene(Scene):
                         {"say": "|".join(npc.before)},
                         {"battle": {"trainer": npc.name, "party": npc.party,
                                     "prize": npc.prize, "flag": npc.flag,
-                                    "music": npc.music}}])
+                                    "music": npc.music,
+                                    "sprite": npc.sprite}}])
                 return
             if npc.script and npc.script in self.scripts:
                 self.start_script(self.scripts[npc.script], npc)
