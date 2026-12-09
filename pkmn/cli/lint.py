@@ -115,14 +115,21 @@ class Lint:
         if not os.path.isdir(mdir):
             self.err("maps/", "missing directory")
             return
-        for fn in sorted(os.listdir(mdir)):
-            if not fn.endswith(".tmx"):
-                continue
-            mid = fn[:-4]
-            try:
-                self.maps[mid] = pytmx.TiledMap(os.path.join(mdir, fn))
-            except Exception as e:
-                self.err(f"maps/{fn}", f"failed to parse ({e})")
+        seen = {}
+        for dirpath, _dirs, files in os.walk(mdir):
+            for fn in sorted(files):
+                if not fn.endswith(".tmx"):
+                    continue
+                mid = fn[:-4]
+                rel = os.path.relpath(os.path.join(dirpath, fn), self.dir)
+                if mid in seen:
+                    self.err(rel, f"duplicate map id {mid!r} (also {seen[mid]})")
+                    continue
+                seen[mid] = rel
+                try:
+                    self.maps[mid] = pytmx.TiledMap(os.path.join(dirpath, fn))
+                except Exception as e:
+                    self.err(rel, f"failed to parse ({e})")
         for mid, tm in self.maps.items():
             try:
                 tm.get_layer_by_name(BASE_LAYER)
