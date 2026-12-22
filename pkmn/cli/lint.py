@@ -27,6 +27,7 @@ from ..data.repository import GameData
 from ..game import elevation, partners, rematch, theme
 from ..game.assets import Assets
 from ..game.daytime import PHASES
+from ..game.follower import FOLDER
 from ..game.phone import CONTACT_KEYS
 from ..game.raising import EGG_FLAG
 from ..game.wild import ANYWHERE, SLOT_KEYS
@@ -147,6 +148,21 @@ class Lint:
             self.err(where, f"partner: unknown {sorted(set(p) - partners.KEYS)}")
         self.check_party_spec(where, p["party"])
         self.check_carried(where, p.get("items"), p.get("ai", ""))
+        spr = p.get("sprite", "")
+        if spr and not os.path.exists(Assets.sheet_path(self.dir, spr)):
+            self.err(where, f"partner: sprite sheet {spr!r} not found")
+
+    def check_followers(self) -> None:
+        """followers/: a walk sheet for each species, named by its id."""
+        folder = os.path.join(self.dir, FOLDER)
+        for f in sorted(os.listdir(folder)) if os.path.isdir(folder) else ():
+            sid, ext = os.path.splitext(f)
+            if ext != ".png":
+                continue
+            try:
+                self.data.species(sid.removesuffix("-shiny"))
+            except Exception:
+                self.warn(f"{FOLDER}/{f}", "no such species: never used")
 
     def tiers_of(self, where, spec) -> list:
         try:
@@ -629,6 +645,7 @@ class Lint:
         for iid in m.get("bag", {}):
             self.check_item("game.json bag", iid)
         self.check_region_map()
+        self.check_followers()
         for spr in ("player.png", "npc.png"):
             if not os.path.exists(os.path.join(self.dir, spr)):
                 self.err(spr, "missing sprite sheet")

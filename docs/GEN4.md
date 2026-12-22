@@ -64,7 +64,7 @@ is not started.
 | Moves | Done | none skipped in 200 coverage battles |
 | Abilities | Part | 143 of 164 (Gen 1-5) |
 | Trainer AI | Part | status moves, items, switching; no switching in double battles, no per-class behaviour |
-| Tag battles with a partner on your side | Part | the partner isn't seen walking along |
+| Tag battles with a partner on your side | Done | |
 | Vs. Seeker, phone rematches | Done | |
 | Battle Frontier | None | |
 
@@ -75,7 +75,7 @@ is not started.
 | Party, bag, Pokédex, summary, saves, badges, shops | Done | |
 | Trainer card | None | |
 | Pokétch, Pokégear | None | |
-| Following Pokémon | None | |
+| Following Pokémon | Part | every map and size alike; no items found, few moods; needs your own walk sheets to look right |
 | Contests, Super Contests, Poffins | None | |
 | Underground, Secret Bases | None | |
 | Pokéathlon, Apricorns, Voltorb Flip / Game Corner | None | |

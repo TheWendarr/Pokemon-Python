@@ -4,6 +4,12 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Walking companions
+- The first Pokémon of the party can walk behind the player (feature
+  `follower`), and says how it feels when spoken to. Walk sheets go in
+  `followers/`.
+- A `partner` walks along too, with their own `sprite` and `talk`.
+
 ### Raising
 - Day Care (script command `daycare`): two Pokémon grow as you walk and
   may have an egg, with Gen 4's rules for species, moves, IVs and nature.
