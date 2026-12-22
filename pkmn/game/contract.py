@@ -121,6 +121,8 @@ MAP_PROPS: set[str] = (
      "step_damage",     # int N: every N steps here wear the party down
      "step_damage_item",  # item id: whoever owns it is spared step_damage
      "bike",            # bool: cycling allowed (default: on seamless maps)
+     "fast_travel",     # bool: fast travel may start here (default: on
+                        # seamless maps and maps with a fly_name)
      "safari",          # bool: wild Pokemon are met the Safari Zone's way
      "follower",        # bool: whoever walks behind may (default: yes)
      "place",           # name on the sign that slides in when you arrive
@@ -232,6 +234,8 @@ FEATURES: set[str] = {
     "follower",  # the first Pokemon walks behind the player (default off)
     "phone",    # PHONE in the pause menu, and calls (default off)
     "fly",      # Town Map / Fly scene accessible when can_fly is set
+    "fast_travel",  # FAST TRAVEL in the pause menu instead of FLY: no flag
+                    # needed, out of doors only (default off)
 }
 
 # Numeric / string knobs: manifest["settings"][name]. The linter flags

@@ -4,6 +4,11 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Fast travel
+- Feature `fast_travel` puts FAST TRAVEL in the pause menu in place of FLY. It
+  needs no flag and goes to any place with a `fly_name` the player has been to.
+  It works out of doors; the map property `fast_travel` overrides that.
+
 ### Map edges
 - Fixed: open edges showed some other tile than the one `border` names. The
   border may also be animated, or a tile the map uses nowhere else.

@@ -21,7 +21,7 @@ is not started.
 | Trainers by sight, double and partner trainers | Done | |
 | Cut, Rock Smash, Surf, Waterfall, Flash, Headbutt | Done | Headbutt is HGSS |
 | Strength | Done | boulders return when the map reloads |
-| Fly | Done | picked on the region map |
+| Fly | Done | picked on the region map; a game can offer Fast Travel from the menu instead |
 | Rock Climb, Defog, Whirlpool | Done | |
 | Dive | None | not in Gen 4 |
 | Bicycle | Done | two gears, slopes, cycling-only tiles; no ramps to jump |

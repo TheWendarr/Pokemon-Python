@@ -120,7 +120,8 @@ All optional. Most features default `true`; most settings have sensible defaults
   "phone":            false,
   "follower":         false,
   "trainer_card":     false,
-  "fly":              false
+  "fly":              false,
+  "fast_travel":      false
 },
 "settings": {
   "encounter_chance": 8,
@@ -136,6 +137,10 @@ All optional. Most features default `true`; most settings have sensible defaults
 
 `badges: true` adds a Badge screen to the pause menu.
 `fly: true` adds FLY (requires the `can_fly` flag and `fly_name` on maps).
+`fast_travel: true` adds FAST TRAVEL in place of FLY: the same screen in other
+words, with no flag, Pokémon or badge needed. Only maps with a `fly_name` that the
+player has been to can be picked. It works out of doors; a map's `fast_travel`
+property allows or forbids it there. `fly` has no effect while it is on.
 `region_map: true` adds MAP; see *Region map*.
 `trainer_card: true` adds CARD: name, ID number, money, Pokédex, time and,
 on the back, the badges. List your badges in order as `"badges": ["coal", ...]`
@@ -271,7 +276,8 @@ evolution item is an error.
 | `evolution_site` | `"moss"`, `"ice"` or `"magnetic"`: gaining a level on this map evolves the species that need such a place (Eevee, Magneton, Nosepass) |
 | `place` | Name of the place this map belongs to. A sign with it slides in when the player arrives from somewhere else; maps without one (houses, side rooms) count as part of the last place |
 | `elev_base` | Whole number added to this map's heights when they are compared with a neighbour's across a seamless edge (see *Elevation and stairs*) |
-| `fly_name` | Display name on the Fly screen. Only maps with this appear as Fly destinations. |
+| `fly_name` | Display name on the Fly / Fast Travel screen. Only maps with this appear as destinations. |
+| `fast_travel` | `true` or `false` — whether the player may fast travel from here (default: yes on seamless maps and maps with a `fly_name`, no elsewhere) |
 
 ---
 
@@ -421,7 +427,7 @@ bicycle is drawn under the walking sprite.
 
 ### Region map
 
-The Town Map item and the pause menu's MAP open it, and FLY uses it when
+The Town Map item and the pause menu's MAP open it, and FLY or FAST TRAVEL uses it when
 every place that can be flown to is on it (a list otherwise). It is drawn
 from the seamless maps: visited ones in miniature, the rest as blank
 shapes, with a dot for each map that has a `place` or `fly_name`. Houses

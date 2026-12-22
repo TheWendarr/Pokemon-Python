@@ -17,7 +17,7 @@ from .common import nav_list
 from .dex import PokedexScene
 from .party import PartyScene
 from .phone import PhoneScene
-from .townmap import TownMapScene, fly_to
+from .townmap import TownMapScene, fly_to, travel_words
 
 
 _PAUSE_ACCENTS = {
@@ -28,6 +28,7 @@ _PAUSE_ACCENTS = {
     "BADGES":   (224, 160,  64),
     "CONTROLS": (136, 136, 160),
     "FLY":      (168, 144, 240),
+    "FAST TRAVEL": (168, 144, 240),
     "MAP":      ( 96, 192, 200),
     "RETIRE":   (134,  96,  60),
     "CARD":     (120, 160, 232),
@@ -58,6 +59,7 @@ class PauseScene(Scene):
             ("POKETCH",) if poketch.has(game.state) else ()) + (
             ("SEALS",) if game.state.seals else ()) + (
             ("PHONE",) if game.feature("phone", False) else ()) + (
+            ("FAST TRAVEL",) if game.feature("fast_travel", False) else
             ("FLY",) if (game.feature("fly", False) and game.state.can_fly) else ()
         ) + (("RETIRE",) if game.state.safari else ()) + ("CLOSE",)
 
@@ -78,6 +80,12 @@ class PauseScene(Scene):
                 self.game.push(BadgesScene(self.game))
             elif pick == "FLY":
                 self.game.push(fly_scene(self.game))
+            elif pick == "FAST TRAVEL":
+                if self.game.overworld().can_fast_travel():
+                    self.game.push(fly_scene(self.game))
+                else:
+                    self.game.audio.play_sfx("bump")
+                    self.note = "Can't fast travel from here."
             elif pick == "CARD":
                 self.game.push(TrainerCardScene(self.game))
             elif pick == "POKETCH":
@@ -280,6 +288,7 @@ class FlyScene(Scene):
         super().__init__(game)
         self.cursor = 0
         self._spots = self._build_spots()
+        self.words = travel_words(game)
 
     def _build_spots(self):
         """Return list of (display_name, map_id, spawn_tile) for all visited
@@ -312,7 +321,7 @@ class FlyScene(Scene):
         font, big = self.game.assets.font, self.game.assets.font_big
         rect = pygame.Rect(8 * S, 8 * S, LOGICAL_W - 16 * S, LOGICAL_H - 16 * S)
         draw_box(surf, rect)
-        surf.blit(big.render("FLY TO WHERE?", True, TEXT),
+        surf.blit(big.render(self.words["title"], True, TEXT),
                   (rect.x + 8 * S, rect.y + 8 * S))
         if not self._spots:
             surf.blit(font.render("No destinations visited yet.", True, TEXT),
@@ -323,5 +332,5 @@ class FlyScene(Scene):
                 if i == self.cursor:
                     draw_cursor(surf, rect.x + 6 * S + 7 * S, y + font.get_height() // 2, TEXT)
                 surf.blit(font.render(name, True, TEXT), (rect.x + 16 * S, y))
-        surf.blit(font.render("A: fly there   B: cancel", True, BOX_BORDER),
+        surf.blit(font.render(self.words["go"], True, BOX_BORDER),
                   (rect.x + 8 * S, rect.bottom - 20 * S))

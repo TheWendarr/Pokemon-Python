@@ -18,7 +18,8 @@ from pkmn.battle.damage import accuracy_check  # noqa: E402
 from pkmn.game import regionmap  # noqa: E402
 from pkmn.game.config import A, B, DOWN, RIGHT, UP  # noqa: E402
 from pkmn.game.keybinds import SELECT  # noqa: E402
-from pkmn.game.menus import BagScene, FlyScene, TownMapScene  # noqa: E402
+from pkmn.game.menus import (BagScene, FlyScene, PauseScene,  # noqa: E402
+                             TownMapScene)
 from pkmn.game.menus.pause import fly_scene  # noqa: E402
 from pkmn.game.overworld import OverworldScene  # noqa: E402
 from pkmn.game.scene import Game  # noqa: E402
@@ -240,6 +241,71 @@ def test_fly_from_the_region_map():
             press(g, UP)
     press(g, A)
     assert g.pending_warp[0] == "mossgrave" and g.top is o
+    pygame.quit()
+
+
+def travel(g, on=True):
+    g.manifest.setdefault("features", {}).update(fast_travel=on, fly=True)
+
+
+def pick(g, label):
+    g.push(PauseScene(g))
+    g.top.cursor = g.top.OPTIONS.index(label)
+    press(g, A)
+
+
+def test_fast_travel_needs_no_flag_and_only_goes_where_you_have_been():
+    g, o = start("examples/velmire")
+    g.state.flags.discard("can_fly")
+    assert "FAST TRAVEL" not in PauseScene(g).OPTIONS     # off by default
+    travel(g)
+    g.state.flags.add("can_fly")
+    assert "FLY" not in PauseScene(g).OPTIONS             # it replaces FLY
+    g.state.flags.discard("can_fly")
+    o.load_map("ferrows_landing", o.world.get("ferrows_landing").spawn)
+    g.state.visited_maps |= {"ferrows_landing", "mossgrave"}
+    pick(g, "FAST TRAVEL")
+    s = g.top
+    assert isinstance(s, TownMapScene) and s.words["title"] == "FAST TRAVEL"
+    s.draw(g.canvas)
+    here = s.spot
+    s.spot = next(p for p in s.region.spots
+                  if p.fly and p.fly not in g.state.visited_maps)
+    press(g, A)
+    assert g.top is s and "discovered" in s.note and not g.pending_warp
+    s.spot = next((p for p in s.region.spots if not p.fly), here)
+    if not s.spot.fly:
+        press(g, A)
+        assert g.top is s and s.note == "You can't travel there."
+    s.spot = next(p for p in s.region.spots if p.fly == "mossgrave")
+    press(g, A)
+    assert g.pending_warp[0] == "mossgrave" and g.top is o
+    assert "fly" not in " ".join(FlyScene(g).words.values()).lower()
+    pygame.quit()
+
+
+def test_fast_travel_starts_out_of_doors():
+    g, o = start("examples/velmire")
+    travel(g)
+    o.load_map("mossgrave_clinic", o.world.get("mossgrave_clinic").spawn)
+    assert not o.can_fast_travel()
+    pick(g, "FAST TRAVEL")
+    assert isinstance(g.top, PauseScene) and "from here" in g.top.note
+    g.top.draw(g.canvas)
+    g.pop()
+    o.map.props["fast_travel"] = True                     # the map decides
+    assert o.can_fast_travel()
+    o.map.props.pop("fast_travel")
+    o.map.props["fly_name"] = "Clinic Isle"               # an island town
+    assert o.can_fast_travel()
+    o.map.props.pop("fly_name")
+    o.load_map("mossgrave", o.world.get("mossgrave").spawn)
+    assert o.can_fast_travel()
+    o.map.props["fast_travel"] = False
+    assert not o.can_fast_travel()
+    o.map.props.pop("fast_travel")
+    g.state.safari = {"map": "mossgrave"}
+    assert not o.can_fast_travel()
     pygame.quit()
 
 
