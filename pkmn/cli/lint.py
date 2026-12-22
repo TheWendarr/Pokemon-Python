@@ -26,7 +26,8 @@ from ..data.repository import GameData
 from ..game import elevation, theme
 from ..game.assets import Assets
 from ..game.contract import (BASE_LAYER, DIRECTIONS, ELEVATION_LAYER,
-                             ELEVATION_PROPS, ENGINE_VERSION, FEATURES, MAP_PROPS, OBJECT_TYPES, OPPOSITE,
+                             ELEVATION_PROPS, ENGINE_VERSION, FEATURES,
+                             MAP_PROPS, NPC_MOVES, OBJECT_TYPES, OPPOSITE,
                              RENDER_FLAGS, RULESETS, SCRIPT_COMMANDS, SETTINGS,
                              TILE_FLAGS, TILE_META, TRIGGER_WHEN, WEATHERS,
                              compatible)
@@ -244,8 +245,32 @@ class Lint:
                                           p.get("party", "patrat:3"))
                     if p.get("facing", "down") not in DIRS:
                         self.err(where, f"trainer at {t}: bad facing")
+                if obj.name in ("npc", "trainer") \
+                        and p.get("move") and p["move"] not in NPC_MOVES:
+                    self.err(where, f"{obj.name} at {t}: bad move "
+                                    f"{p['move']!r} (known: {sorted(NPC_MOVES)})")
+                if obj.name == "trainer":
+                    if p.get("format", "single") not in ("single", "double"):
+                        self.err(where, f"trainer at {t}: bad format")
+                    mate = p.get("partner")
+                    if mate and not any(
+                            o.name == "trainer" and o is not obj
+                            and o.properties.get("display") == mate
+                            for o in tm.objects):
+                        self.err(where, f"trainer at {t}: no trainer called "
+                                        f"{mate!r} on this map")
+                if obj.name in ("item", "hidden_item"):
+                    self.check_item(f"{where} {obj.name} at {t}",
+                                    p.get("item", "?"))
+                if obj.name in ("item", "boulder", "berry_plot") \
+                        and self._blocked(tm, *t):
+                    self.warn(where, f"{obj.name} at {t} is on a blocked tile")
+                if obj.name == "berry_plot" and p.get("berry") \
+                        and self.data.berry(p["berry"]) is None:
+                    self.err(where, f"berry_plot at {t}: unknown berry "
+                                    f"{p['berry']!r}")
                 spr = p.get("sprite", "")
-                if spr and obj.name in ("npc", "trainer"):
+                if spr and obj.name in ("npc", "trainer", "item", "boulder"):
                     if not os.path.exists(Assets.sheet_path(self.dir, spr)):
                         self.err(where, f"{obj.name} at {t}: sprite sheet "
                                         f"{spr!r} not found")
@@ -506,7 +531,8 @@ class Lint:
             for obj in tm.objects:
                 p = obj.properties
                 where = f"maps/{mid} {obj.name}"
-                if obj.name == "trainer" and p.get("flag"):
+                if obj.name in ("trainer", "item", "hidden_item") \
+                        and p.get("flag"):
                     sets.setdefault(p["flag"], where)
                     reads.setdefault(p["flag"], where)
                 for k in ("visible_if", "visible_unless", "unless_flag"):
@@ -643,7 +669,8 @@ class Lint:
                 collect(dict(obj.properties))
         for fn in sorted(os.listdir(self.dir)):
             stem, ext = os.path.splitext(fn)
-            if ext != ".png" or stem in ("player", "npc", "tiles", "elevation"):
+            if ext != ".png" or stem in ("player", "npc", "tiles", "elevation",
+                                           "item", "boulder"):
                 continue
             if stem not in words and fn not in words:
                 self.warn(fn, "not used by any map, script or the manifest")

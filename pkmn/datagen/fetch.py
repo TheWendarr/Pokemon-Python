@@ -151,6 +151,7 @@ def build_from_csv(out: str, cache: str, *, log=print) -> None:
 
     _build_abilities_csv(out, cache, log)
     _build_items_csv(out, cache, log)
+    _build_berries(out, cache, log=log)
 
     # moves
     targets = {int(r["id"]): r["identifier"] for r in _csv_rows("move_targets.csv", cache)}
@@ -450,6 +451,7 @@ def build_from_rest(out: str, cache: str, *, delay: float = 0.0, log=print) -> N
     log(f"  natures.json written ({len(natures)} natures)")
     _build_abilities_rest(out, cache, delay=delay, log=log)
     _build_items_rest(out, cache, delay=delay, log=log)
+    _build_berries(out, cache, log=log)
 
     # moves
     n_moves = 0
@@ -652,6 +654,27 @@ def _build_abilities_rest(out: str, cache: str, *, delay: float, log) -> None:
             time.sleep(delay)
     _write(os.path.join(out, "abilities.json"), abilities)
     log(f"  abilities.json written ({len(abilities)} abilities)")
+
+
+def _build_berries(out: str, cache: str, *, log) -> None:
+    """berries.json: hours per growth stage, harvest, and flavours. The
+    CSV tables are small, so the REST build reads them too."""
+    ident = {r["id"]: r["identifier"] for r in _csv_rows("items.csv", cache)}
+    kinds = {r["id"]: r["identifier"]
+             for r in _csv_rows("contest_types.csv", cache)}
+    flavors: dict[str, dict] = {}
+    for r in _csv_rows("berry_flavors.csv", cache):
+        if int(r["flavor"]):
+            flavors.setdefault(r["berry_id"], {})[
+                kinds[r["contest_type_id"]]] = int(r["flavor"])
+    berries = {ident[r["item_id"]]: {
+        "hours": int(r["growth_time"]), "harvest": int(r["max_harvest"]),
+        "dryness": int(r["soil_dryness"]), "smoothness": int(r["smoothness"]),
+        "flavors": flavors.get(r["id"], {})}
+        for r in _csv_rows("berries.csv", cache)
+        if r["soil_dryness"]}               # a later game's can't be planted
+    _write(os.path.join(out, "berries.json"), berries)
+    log(f"  berries.json written ({len(berries)} berries)")
 
 
 def _build_items_rest(out: str, cache: str, *, delay: float, log) -> None:

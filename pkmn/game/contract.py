@@ -131,15 +131,24 @@ OPPOSITE: dict[str, str] = {"north": "south", "south": "north",
 OBJECT_TYPES: dict[str, set[str]] = {
     "warp":    {"to_map", "to_x", "to_y", "facing"},
     "npc":     {"display", "facing", "dialog", "heal", "script",
-                "visible_unless", "visible_if", "sprite"},
+                "visible_unless", "visible_if", "sprite", "move", "range"},
     "trainer": {"display", "facing", "sight", "party", "prize", "flag",
                 "before", "after", "sprite", "visible_if", "visible_unless",
-                "music"},
+                "music", "move", "range", "format", "partner"},
+    "item":        {"item", "qty", "flag", "sprite", "visible_if",
+                    "visible_unless"},
+    "hidden_item": {"item", "qty", "flag", "visible_if", "visible_unless"},
+    "boulder":     {"display", "sprite", "visible_if", "visible_unless"},
+    "berry_plot":  {"berry", "visible_if", "visible_unless"},
     "trigger": {"script", "unless_flag", "when", "time"},
     "sign":    {"dialog", "script"},
     "spawn":   set(),
 }
-TRIGGER_WHEN: set[str] = {"step", "enter", "autorun", "parallel"}
+TRIGGER_WHEN: set[str] = {"step", "enter", "autorun", "parallel",
+                          "boulder"}      # a boulder is pushed onto it
+# How people move about on their own (`move`): turn on the spot, walk
+# anywhere within `range` tiles of home, or only along one axis.
+NPC_MOVES: set[str] = {"look", "wander", "horizontal", "vertical"}
 
 # ── scripts ──────────────────────────────────────────────────────────
 # Command keys the event runtime (pkmn/game/script.py) implements. A leaf

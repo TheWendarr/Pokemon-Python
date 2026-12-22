@@ -42,11 +42,6 @@ DIRS = ((0, -1), (0, 1), (-1, 0), (1, 0))
 ALL_MOVES = frozenset(c.value for c in Capability)
 
 
-def _visible(o, flags) -> bool:
-    vi, vu = getattr(o, "visible_if", ""), getattr(o, "visible_unless", "")
-    return (not vi or vi in flags) and (not vu or vu not in flags)
-
-
 @dataclass
 class Report:
     stages: list = field(default_factory=list)   # {name, maps, missing, early}
@@ -98,6 +93,8 @@ class Checker:
     def nav(self, flags, npcs=True):
         flags = set(flags)
 
+        from ..game.people import in_the_way
+
         def occupied(mid, x, y):
             if not npcs:
                 return False
@@ -105,8 +102,7 @@ class Checker:
             if not r:
                 return False
             tm, lx, ly = r
-            return any(o.tile == (lx, ly) and _visible(o, flags)
-                       for o in tm.npcs + tm.trainers)
+            return in_the_way(tm, lx, ly, flags)
         # Cut / Rock Smash obstacles count as open once you have the move
         return self.Nav(self.W, flags, occupied, clear_obstacles=True)
 
@@ -167,6 +163,9 @@ class Checker:
             out.append(("npc", o.name, o.tile, True))
         for o in tm.trainers:
             out.append(("trainer", o.name, o.tile, True))
+        for o in tm.things:
+            if o.kind != "boulder":
+                out.append((o.kind, o.props.get("item") or o.kind, o.tile, True))
         for t, s in tm.signs.items():
             out.append(("sign", (s.dialog or [s.script])[0][:24], t, True))
         for t, w in tm.warps.items():
@@ -233,7 +232,8 @@ class Checker:
             for kind, label, tile, adj in self.targets(self.W.get(m)):
                 if f"{m}:{kind}:{label}" in ignore or f"{m}:{kind}" in ignore:
                     continue
-                if not self.near(seen, m, tile, adj, talk=kind in ("npc", "trainer")):
+                if not self.near(seen, m, tile, adj, talk=kind in ("npc", "trainer",
+                                                                 "item", "berry_plot")):
                     rep.unreachable.append(f"{m}: {kind} {label!r} at {tile} unreachable")
         return rep
 

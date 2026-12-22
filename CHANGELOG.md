@@ -4,6 +4,16 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Map objects
+- New objects: `item` balls, `hidden_item` with a working Dowsing
+  Machine, `boulder` to push with Strength, and `berry_plot` with
+  planting, watering, mulch and growth in real time.
+- People and trainers can look around and walk about (`move`, `range`).
+- Double battles against trainers on the map: `format: "double"`, or two
+  trainers who fight together (`partner`).
+- Triggers can fire when a boulder is pushed onto them.
+- Kit helpers `item`, `boulder` and `berry_plot`.
+
 ### Growing up
 - Every evolution works: friendship, time of day, held items, known
   moves, gender, party members, special places (map property

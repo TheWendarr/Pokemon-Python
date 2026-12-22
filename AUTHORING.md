@@ -338,7 +338,7 @@ Grant via script (`{"set_flag": "can_surf"}`) or in the manifest's `flags` array
 | `can_headbutt` | A while facing a `headbutt_tree` rolls the map's `headbutt` encounter table |
 | `can_flash` | Halves encounter rate; illuminates `dark_cave` maps |
 | `can_fly` | Opens the Fly / Town Map scene from the pause menu (`"fly": true` in features required) |
-| `can_strength` | Reserved — push-able `strength_block` boulders (forthcoming) |
+| `can_strength` | A at a `boulder` offers to use Strength; boulders on the map can then be pushed until the player leaves it |
 | `can_dive` | Reserved — underwater dive tiles (forthcoming) |
 
 Ledges need no capability — they are pure tile behavior.
@@ -351,14 +351,45 @@ Ledges need no capability — they are pure tile behavior.
 |--------|---------------------|
 | `spawn` | — (default player start position) |
 | `warp` | `to_map`, `to_x`, `to_y`, `facing` |
-| `npc` | `display`, `facing`; one of `dialog` (`"line\|next page"`) or `script`; optional: `heal`, `visible_if`, `visible_unless`, `sprite` |
+| `npc` | `display`, `facing`; one of `dialog` (`"line\|next page"`) or `script`; optional: `heal`, `visible_if`, `visible_unless`, `sprite`, `move`, `range` |
 | `sign` | `dialog` or `script` |
-| `trigger` | `script`, optional: `unless_flag`, `when` (`"step"` or `"enter"`), `time` (phase list e.g. `"night,evening"`) |
-| `trainer` | `display`, `facing`, `sight`, `party` (`"krabby:7\|wingull:7@oran-berry"`), `prize`, `flag`, optional: `before`, `after`, `sprite`, `visible_if`, `visible_unless`, `music` (battle song) |
+| `trigger` | `script`, optional: `unless_flag`, `when` (`"step"`, `"enter"`, `"autorun"`, `"parallel"` or `"boulder"`), `time` (phase list e.g. `"night,evening"`) |
+| `trainer` | `display`, `facing`, `sight`, `party` (`"krabby:7\|wingull:7@oran-berry"`), `prize`, `flag`, optional: `before`, `after`, `sprite`, `visible_if`, `visible_unless`, `music` (battle song), `move`, `range`, `format`, `partner` |
+| `item` | `item`, optional: `qty`, `flag`, `sprite`, `visible_if`, `visible_unless` |
+| `hidden_item` | `item`, optional: `qty`, `flag`, `visible_if`, `visible_unless` |
+| `boulder` | — optional: `display`, `sprite`, `visible_if`, `visible_unless` |
+| `berry_plot` | — optional: `berry`, `visible_if`, `visible_unless` |
 
 Trainers spot the player along their facing within `sight` tiles, walk over, and battle.
 `flag` is set on defeat to gate rematches. A trainer's `party` may also be
 a JSON list (see *Rich trainer parties*).
+
+`format: "double"` makes it a two-on-two battle. `partner` names another
+trainer on the map (their `display`): seeing or talking to either starts one
+double battle against both, with the prizes added and both flags set.
+Neither starts while the player has only one creature able to fight.
+
+`move` lets an npc or trainer move about: `"look"` turns on the spot,
+`"wander"` walks anywhere within `range` tiles (default 2) of where it was
+placed, `"horizontal"` and `"vertical"` keep to one axis. They stop for
+scripts, never walk onto doorways or off their map, and a trainer who turns
+towards the player starts the battle.
+
+`item` is an item ball. `hidden_item` can't be seen and doesn't block: press
+A facing the tile, or use a Dowsing Machine to find out which way it lies.
+Both are gone for good once taken; `flag` names the flag that records it
+(one is made up from the map and tile if you leave it out, so set it if the
+object may move while people have saves). `item.png` or `boulder.png` in the
+game folder replaces the built-in picture, `sprite` that of one object.
+
+`boulder` rolls one tile when pushed, if Strength is in use, and is back in
+place when the map loads again. A trigger with `when: "boulder"` runs its
+script when one is pushed onto it; `hide_npc` with the boulder's `display`
+name makes it drop out of sight, and `visible_unless` keeps it away.
+
+`berry_plot` is soft soil. The player can plant a berry, water it with a
+watering can, spread mulch and pick what grows; it grows in real hours, also
+while the game is closed. `berry` gives a plot ripe berries to begin with.
 
 `visible_if` / `visible_unless` name a flag: the object only appears while
 that flag is set / unset. Visibility is decided when the map loads, so a

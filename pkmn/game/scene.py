@@ -20,6 +20,7 @@ from . import keybinds
 from . import daytime
 from . import contract
 import math
+import time
 
 from .config import (A, B, DATA_DIR, DOWN, FPS, LEFT, LOGICAL_H, LOGICAL_W,
                      RIGHT, START, UP, WINDOW_H, WINDOW_W)
@@ -206,6 +207,10 @@ class Game:
         self.bindings = keybinds.normalize(bindings)
         self.keymap = keybinds.resolve(self.bindings)
         keybinds.save(self.bindings, self.controls_path)
+
+    def now(self) -> float:
+        """Hours on the console's clock, for things that grow over time."""
+        return time.time() / 3600
 
     def time_phase(self) -> str:
         """Current day/night phase: 'morning' | 'day' | 'evening' | 'night'."""

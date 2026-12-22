@@ -34,6 +34,8 @@ class NpcSpawn:
     visible_unless: str = ""       # hide NPC when this flag is set
     sprite: str = ""               # character sheet file; "" -> npc.png
     visible_if: str = ""           # show NPC only while this flag is set
+    move: str = ""                 # contract.NPC_MOVES; "" stands still
+    range: int = 2                 # tiles from home it may walk
 
 
 @dataclass
@@ -51,6 +53,22 @@ class TrainerSpawn:
     visible_if: str = ""           # stand here only while this flag is set
     visible_unless: str = ""       # ...and not once this flag is set
     music: str = ""                # battle song; "" -> battle_trainer
+    move: str = ""
+    range: int = 2
+    format: str = "single"         # or "double"
+    partner: str = ""              # display name of who fights alongside
+
+
+@dataclass
+class ThingSpawn:
+    """An item, hidden item, boulder or berry plot (pkmn/game/people.py)."""
+    tile: tuple
+    kind: str
+    props: dict
+    name: str = ""
+    flag: str = ""                 # item picked up
+    visible_if: str = ""
+    visible_unless: str = ""
 
 
 @dataclass
@@ -152,6 +170,7 @@ class TileMap:
         self.warps: dict[tuple, Warp] = {}
         self.npcs: list[NpcSpawn] = []
         self.trainers: list[TrainerSpawn] = []
+        self.things: list[ThingSpawn] = []
         self.triggers: list[TriggerSpawn] = []
         self.signs: dict[tuple, SignSpawn] = {}
         self.spawn = (1, 1)
@@ -170,7 +189,8 @@ class TileMap:
                     [s for s in p.get("dialog", "...").split("|")],
                     bool(p.get("heal", False)),
                     p.get("script", ""), p.get("visible_unless", ""),
-                    p.get("sprite", ""), p.get("visible_if", "")))
+                    p.get("sprite", ""), p.get("visible_if", ""),
+                    p.get("move", ""), int(p.get("range", 2))))
             elif obj.name == "trainer":
                 self.trainers.append(TrainerSpawn(
                     t, p.get("display", "Trainer"), p.get("facing", "down"),
@@ -179,7 +199,14 @@ class TileMap:
                     p.get("before", "...").split("|"),
                     p.get("after", "...").split("|"),
                     p.get("sprite", ""), p.get("visible_if", ""),
-                    p.get("visible_unless", ""), p.get("music", "")))
+                    p.get("visible_unless", ""), p.get("music", ""),
+                    p.get("move", ""), int(p.get("range", 2)),
+                    p.get("format", "single"), p.get("partner", "")))
+            elif obj.name in ("item", "hidden_item", "boulder", "berry_plot"):
+                self.things.append(ThingSpawn(
+                    t, obj.name, dict(p), p.get("display", ""),
+                    p.get("flag") or f"item:{self.id}:{t[0]},{t[1]}",
+                    p.get("visible_if", ""), p.get("visible_unless", "")))
             elif obj.name == "trigger":
                 self.triggers.append(TriggerSpawn(
                     t, p.get("script", ""), p.get("unless_flag", ""),

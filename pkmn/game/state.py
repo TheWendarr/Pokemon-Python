@@ -36,6 +36,7 @@ class GameState:
     player_name: str = ""     # chosen with set_player; fills {player} in text
     player_sprite: str = ""   # character sheet; "" -> the game's player.png
     steps: int = 0            # tiles walked, ever
+    plots: dict = field(default_factory=dict)  # berry plots (core/berries.py)
     names: dict = field(default_factory=dict)  # ask_name answers: {rival} in text
     playtime: float = 0.0     # seconds played (counted while not on the title)
 
@@ -142,6 +143,7 @@ class GameState:
                 "player_sprite": self.player_sprite,
                 "names": dict(self.names),
                 "steps": self.steps,
+                "plots": {k: dict(v) for k, v in self.plots.items()},
                 "playtime": round(self.playtime, 1)}
 
     @classmethod
@@ -170,6 +172,7 @@ class GameState:
         st.player_name = d.get("player_name", "")
         st.player_sprite = d.get("player_sprite", "")
         st.steps = int(d.get("steps", 0))
+        st.plots = {k: dict(v) for k, v in d.get("plots", {}).items()}
         st.names = {str(k): str(v) for k, v in d.get("names", {}).items()}
         st.playtime = float(d.get("playtime", 0) or 0)
         return st

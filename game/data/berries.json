@@ -1,0 +1,658 @@
+{
+ "cheri-berry": {
+  "hours": 3,
+  "harvest": 5,
+  "dryness": 15,
+  "smoothness": 25,
+  "flavors": {
+   "cool": 10
+  }
+ },
+ "chesto-berry": {
+  "hours": 3,
+  "harvest": 5,
+  "dryness": 15,
+  "smoothness": 25,
+  "flavors": {
+   "beauty": 10
+  }
+ },
+ "pecha-berry": {
+  "hours": 3,
+  "harvest": 5,
+  "dryness": 15,
+  "smoothness": 25,
+  "flavors": {
+   "cute": 10
+  }
+ },
+ "rawst-berry": {
+  "hours": 3,
+  "harvest": 5,
+  "dryness": 15,
+  "smoothness": 25,
+  "flavors": {
+   "smart": 10
+  }
+ },
+ "aspear-berry": {
+  "hours": 3,
+  "harvest": 5,
+  "dryness": 15,
+  "smoothness": 25,
+  "flavors": {
+   "tough": 10
+  }
+ },
+ "leppa-berry": {
+  "hours": 4,
+  "harvest": 5,
+  "dryness": 15,
+  "smoothness": 20,
+  "flavors": {
+   "cool": 10,
+   "cute": 10,
+   "smart": 10,
+   "tough": 10
+  }
+ },
+ "oran-berry": {
+  "hours": 4,
+  "harvest": 5,
+  "dryness": 15,
+  "smoothness": 20,
+  "flavors": {
+   "cool": 10,
+   "beauty": 10,
+   "smart": 10,
+   "tough": 10
+  }
+ },
+ "persim-berry": {
+  "hours": 4,
+  "harvest": 5,
+  "dryness": 15,
+  "smoothness": 20,
+  "flavors": {
+   "cool": 10,
+   "beauty": 10,
+   "cute": 10,
+   "tough": 10
+  }
+ },
+ "lum-berry": {
+  "hours": 12,
+  "harvest": 5,
+  "dryness": 8,
+  "smoothness": 20,
+  "flavors": {
+   "cool": 10,
+   "beauty": 10,
+   "cute": 10,
+   "smart": 10
+  }
+ },
+ "sitrus-berry": {
+  "hours": 8,
+  "harvest": 5,
+  "dryness": 7,
+  "smoothness": 20,
+  "flavors": {
+   "beauty": 10,
+   "cute": 10,
+   "smart": 10,
+   "tough": 10
+  }
+ },
+ "figy-berry": {
+  "hours": 5,
+  "harvest": 5,
+  "dryness": 10,
+  "smoothness": 25,
+  "flavors": {
+   "cool": 15
+  }
+ },
+ "wiki-berry": {
+  "hours": 5,
+  "harvest": 5,
+  "dryness": 10,
+  "smoothness": 25,
+  "flavors": {
+   "beauty": 15
+  }
+ },
+ "mago-berry": {
+  "hours": 5,
+  "harvest": 5,
+  "dryness": 10,
+  "smoothness": 25,
+  "flavors": {
+   "cute": 15
+  }
+ },
+ "aguav-berry": {
+  "hours": 5,
+  "harvest": 5,
+  "dryness": 10,
+  "smoothness": 25,
+  "flavors": {
+   "smart": 15
+  }
+ },
+ "iapapa-berry": {
+  "hours": 5,
+  "harvest": 5,
+  "dryness": 10,
+  "smoothness": 25,
+  "flavors": {
+   "tough": 15
+  }
+ },
+ "razz-berry": {
+  "hours": 2,
+  "harvest": 10,
+  "dryness": 35,
+  "smoothness": 20,
+  "flavors": {
+   "cool": 10,
+   "beauty": 10
+  }
+ },
+ "bluk-berry": {
+  "hours": 2,
+  "harvest": 10,
+  "dryness": 35,
+  "smoothness": 20,
+  "flavors": {
+   "beauty": 10,
+   "cute": 10
+  }
+ },
+ "nanab-berry": {
+  "hours": 2,
+  "harvest": 10,
+  "dryness": 35,
+  "smoothness": 20,
+  "flavors": {
+   "cute": 10,
+   "smart": 10
+  }
+ },
+ "wepear-berry": {
+  "hours": 2,
+  "harvest": 10,
+  "dryness": 35,
+  "smoothness": 20,
+  "flavors": {
+   "smart": 10,
+   "tough": 10
+  }
+ },
+ "pinap-berry": {
+  "hours": 2,
+  "harvest": 10,
+  "dryness": 35,
+  "smoothness": 20,
+  "flavors": {
+   "cool": 10,
+   "tough": 10
+  }
+ },
+ "pomeg-berry": {
+  "hours": 8,
+  "harvest": 5,
+  "dryness": 8,
+  "smoothness": 20,
+  "flavors": {
+   "cool": 10,
+   "cute": 10,
+   "smart": 10
+  }
+ },
+ "kelpsy-berry": {
+  "hours": 8,
+  "harvest": 5,
+  "dryness": 8,
+  "smoothness": 20,
+  "flavors": {
+   "beauty": 10,
+   "smart": 10,
+   "tough": 10
+  }
+ },
+ "qualot-berry": {
+  "hours": 8,
+  "harvest": 5,
+  "dryness": 8,
+  "smoothness": 20,
+  "flavors": {
+   "cool": 10,
+   "cute": 10,
+   "tough": 10
+  }
+ },
+ "hondew-berry": {
+  "hours": 8,
+  "harvest": 5,
+  "dryness": 8,
+  "smoothness": 20,
+  "flavors": {
+   "cool": 10,
+   "beauty": 10,
+   "smart": 10
+  }
+ },
+ "grepa-berry": {
+  "hours": 8,
+  "harvest": 5,
+  "dryness": 8,
+  "smoothness": 20,
+  "flavors": {
+   "beauty": 10,
+   "cute": 10,
+   "tough": 10
+  }
+ },
+ "tamato-berry": {
+  "hours": 8,
+  "harvest": 5,
+  "dryness": 8,
+  "smoothness": 30,
+  "flavors": {
+   "cool": 20,
+   "beauty": 10
+  }
+ },
+ "cornn-berry": {
+  "hours": 6,
+  "harvest": 10,
+  "dryness": 10,
+  "smoothness": 30,
+  "flavors": {
+   "beauty": 20,
+   "cute": 10
+  }
+ },
+ "magost-berry": {
+  "hours": 6,
+  "harvest": 10,
+  "dryness": 10,
+  "smoothness": 30,
+  "flavors": {
+   "cute": 20,
+   "smart": 10
+  }
+ },
+ "rabuta-berry": {
+  "hours": 6,
+  "harvest": 10,
+  "dryness": 10,
+  "smoothness": 30,
+  "flavors": {
+   "smart": 20,
+   "tough": 10
+  }
+ },
+ "nomel-berry": {
+  "hours": 6,
+  "harvest": 10,
+  "dryness": 10,
+  "smoothness": 30,
+  "flavors": {
+   "cool": 10,
+   "tough": 20
+  }
+ },
+ "spelon-berry": {
+  "hours": 15,
+  "harvest": 15,
+  "dryness": 8,
+  "smoothness": 35,
+  "flavors": {
+   "cool": 30,
+   "beauty": 10
+  }
+ },
+ "pamtre-berry": {
+  "hours": 15,
+  "harvest": 15,
+  "dryness": 8,
+  "smoothness": 35,
+  "flavors": {
+   "beauty": 30,
+   "cute": 10
+  }
+ },
+ "watmel-berry": {
+  "hours": 15,
+  "harvest": 15,
+  "dryness": 8,
+  "smoothness": 35,
+  "flavors": {
+   "cute": 30,
+   "smart": 10
+  }
+ },
+ "durin-berry": {
+  "hours": 15,
+  "harvest": 15,
+  "dryness": 8,
+  "smoothness": 35,
+  "flavors": {
+   "smart": 30,
+   "tough": 10
+  }
+ },
+ "belue-berry": {
+  "hours": 15,
+  "harvest": 15,
+  "dryness": 8,
+  "smoothness": 35,
+  "flavors": {
+   "cool": 10,
+   "tough": 30
+  }
+ },
+ "occa-berry": {
+  "hours": 18,
+  "harvest": 5,
+  "dryness": 6,
+  "smoothness": 30,
+  "flavors": {
+   "cool": 15,
+   "cute": 10
+  }
+ },
+ "passho-berry": {
+  "hours": 18,
+  "harvest": 5,
+  "dryness": 6,
+  "smoothness": 30,
+  "flavors": {
+   "beauty": 15,
+   "smart": 10
+  }
+ },
+ "wacan-berry": {
+  "hours": 18,
+  "harvest": 5,
+  "dryness": 6,
+  "smoothness": 30,
+  "flavors": {
+   "cute": 15,
+   "tough": 10
+  }
+ },
+ "rindo-berry": {
+  "hours": 18,
+  "harvest": 5,
+  "dryness": 6,
+  "smoothness": 30,
+  "flavors": {
+   "cool": 10,
+   "smart": 15
+  }
+ },
+ "yache-berry": {
+  "hours": 18,
+  "harvest": 5,
+  "dryness": 6,
+  "smoothness": 30,
+  "flavors": {
+   "beauty": 10,
+   "tough": 15
+  }
+ },
+ "chople-berry": {
+  "hours": 18,
+  "harvest": 5,
+  "dryness": 6,
+  "smoothness": 30,
+  "flavors": {
+   "cool": 15,
+   "smart": 10
+  }
+ },
+ "kebia-berry": {
+  "hours": 18,
+  "harvest": 5,
+  "dryness": 6,
+  "smoothness": 30,
+  "flavors": {
+   "beauty": 15,
+   "tough": 10
+  }
+ },
+ "shuca-berry": {
+  "hours": 18,
+  "harvest": 5,
+  "dryness": 6,
+  "smoothness": 30,
+  "flavors": {
+   "cool": 10,
+   "cute": 15
+  }
+ },
+ "coba-berry": {
+  "hours": 18,
+  "harvest": 5,
+  "dryness": 6,
+  "smoothness": 30,
+  "flavors": {
+   "beauty": 10,
+   "smart": 15
+  }
+ },
+ "payapa-berry": {
+  "hours": 18,
+  "harvest": 5,
+  "dryness": 6,
+  "smoothness": 30,
+  "flavors": {
+   "cute": 10,
+   "tough": 15
+  }
+ },
+ "tanga-berry": {
+  "hours": 18,
+  "harvest": 5,
+  "dryness": 6,
+  "smoothness": 35,
+  "flavors": {
+   "cool": 20,
+   "tough": 10
+  }
+ },
+ "charti-berry": {
+  "hours": 18,
+  "harvest": 5,
+  "dryness": 6,
+  "smoothness": 35,
+  "flavors": {
+   "cool": 10,
+   "beauty": 20
+  }
+ },
+ "kasib-berry": {
+  "hours": 18,
+  "harvest": 5,
+  "dryness": 6,
+  "smoothness": 35,
+  "flavors": {
+   "beauty": 10,
+   "cute": 20
+  }
+ },
+ "haban-berry": {
+  "hours": 18,
+  "harvest": 5,
+  "dryness": 6,
+  "smoothness": 35,
+  "flavors": {
+   "cute": 10,
+   "smart": 20
+  }
+ },
+ "colbur-berry": {
+  "hours": 18,
+  "harvest": 5,
+  "dryness": 6,
+  "smoothness": 35,
+  "flavors": {
+   "smart": 10,
+   "tough": 20
+  }
+ },
+ "babiri-berry": {
+  "hours": 18,
+  "harvest": 5,
+  "dryness": 6,
+  "smoothness": 35,
+  "flavors": {
+   "cool": 25,
+   "beauty": 10
+  }
+ },
+ "chilan-berry": {
+  "hours": 18,
+  "harvest": 5,
+  "dryness": 6,
+  "smoothness": 35,
+  "flavors": {
+   "beauty": 25,
+   "cute": 10
+  }
+ },
+ "liechi-berry": {
+  "hours": 24,
+  "harvest": 5,
+  "dryness": 4,
+  "smoothness": 40,
+  "flavors": {
+   "cool": 30,
+   "beauty": 10,
+   "cute": 30
+  }
+ },
+ "ganlon-berry": {
+  "hours": 24,
+  "harvest": 5,
+  "dryness": 4,
+  "smoothness": 40,
+  "flavors": {
+   "beauty": 30,
+   "cute": 10,
+   "smart": 30
+  }
+ },
+ "salac-berry": {
+  "hours": 24,
+  "harvest": 5,
+  "dryness": 4,
+  "smoothness": 40,
+  "flavors": {
+   "cute": 30,
+   "smart": 10,
+   "tough": 30
+  }
+ },
+ "petaya-berry": {
+  "hours": 24,
+  "harvest": 5,
+  "dryness": 4,
+  "smoothness": 40,
+  "flavors": {
+   "cool": 30,
+   "smart": 30,
+   "tough": 10
+  }
+ },
+ "apicot-berry": {
+  "hours": 24,
+  "harvest": 5,
+  "dryness": 4,
+  "smoothness": 40,
+  "flavors": {
+   "cool": 10,
+   "beauty": 30,
+   "tough": 30
+  }
+ },
+ "lansat-berry": {
+  "hours": 24,
+  "harvest": 5,
+  "dryness": 4,
+  "smoothness": 50,
+  "flavors": {
+   "cool": 30,
+   "beauty": 10,
+   "cute": 30,
+   "smart": 10,
+   "tough": 30
+  }
+ },
+ "starf-berry": {
+  "hours": 24,
+  "harvest": 5,
+  "dryness": 4,
+  "smoothness": 50,
+  "flavors": {
+   "cool": 30,
+   "beauty": 10,
+   "cute": 30,
+   "smart": 10,
+   "tough": 30
+  }
+ },
+ "enigma-berry": {
+  "hours": 24,
+  "harvest": 5,
+  "dryness": 7,
+  "smoothness": 60,
+  "flavors": {
+   "cool": 40,
+   "beauty": 10
+  }
+ },
+ "micle-berry": {
+  "hours": 24,
+  "harvest": 5,
+  "dryness": 7,
+  "smoothness": 60,
+  "flavors": {
+   "beauty": 40,
+   "cute": 10
+  }
+ },
+ "custap-berry": {
+  "hours": 24,
+  "harvest": 5,
+  "dryness": 7,
+  "smoothness": 60,
+  "flavors": {
+   "cute": 40,
+   "smart": 10
+  }
+ },
+ "jaboca-berry": {
+  "hours": 24,
+  "harvest": 5,
+  "dryness": 7,
+  "smoothness": 60,
+  "flavors": {
+   "smart": 40,
+   "tough": 10
+  }
+ },
+ "rowap-berry": {
+  "hours": 24,
+  "harvest": 5,
+  "dryness": 7,
+  "smoothness": 60,
+  "flavors": {
+   "cool": 10,
+   "tough": 40
+  }
+ }
+}

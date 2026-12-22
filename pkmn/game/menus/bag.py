@@ -345,6 +345,10 @@ class BagScene(Scene):
             st.bag[item_id] = st.bag.get(item_id, 0) - 1
             self.note = f"Used {name}! Wild Pokemon will stay away ({steps})."
             return True
+        if item_id in ("dowsing-machine", "itemfinder"):
+            ow = next((s for s in self.game.scenes if hasattr(s, "dowse")), None)
+            self.note = ow.dowse() if ow else "There's no response."
+            return True
         if item_id == "escape-rope":
             mid, tile, facing = self.game.whiteout_location()
             if mid:

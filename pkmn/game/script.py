@@ -227,6 +227,21 @@ def parse_party(spec, data, rng) -> list:
     return out
 
 
+def party_entries(spec) -> list[dict]:
+    """A party in either form (see parse_party) as a list of dicts."""
+    if isinstance(spec, str) and spec.lstrip().startswith("["):
+        spec = json.loads(spec)
+    if isinstance(spec, list):
+        return list(spec)
+    out = []
+    for part in str(spec).split("|"):
+        species, _, rest = part.strip().partition(":")
+        level, _, item = rest.partition("@")
+        out.append({"species": species, "level": int(level or 5),
+                    **({"item": item} if item else {})})
+    return out
+
+
 class ScriptRunner:
     """Compiles a script and runs it. `event_key` identifies the running
     event so self-switches are scoped to it; `parallel` runners never push
