@@ -9,9 +9,7 @@ import random
 import pygame
 
 from ..core import friendship
-from ..core.pokemon import PokemonState
 from . import anim, battle_fx, daytime
-from .battle_scene import BattleScene
 from .config import (A, DIRS, DOWN, ENCOUNTER_CHANCE, LEFT,
                      LOGICAL_H, LOGICAL_W, RIGHT, START, TILE, TURN_FRAMES,
                      UP, WALK_SPEED, SCALE as S)
@@ -22,6 +20,7 @@ from .people import THINGS, Boulder, HiddenItem, Npc, Thing, Trainer, visible
 from .scene import Scene
 from .script import DONE, ScriptRunner, party_entries, resolve_script
 from .tilemap import TileMap, World
+from .wild import ROCK_CHANCE, WildLife
 
 OPPOSITE = {"up": "down", "down": "up", "left": "right", "right": "left"}
 
@@ -62,6 +61,7 @@ class OverworldScene(Scene):
         self.strength = False               # boulders give way on this map
         self.place = ""                     # the place name last arrived at
         self.place_sign = None              # {'text', 't'} while it shows
+        self.wild = WildLife(self)          # what lives here (wild.py)
         self.moving = False
         self.move_px = 0
         self.walk_t = 0.0
@@ -97,6 +97,7 @@ class OverworldScene(Scene):
     # ── world management ─────────────────────────────────────────────
     def load_map(self, map_id: str, tile=None) -> None:
         flags = self.game.state.flags
+        elsewhere = self.map is not None and self.map.id != map_id
         self.map = self.world.get(map_id)
         self.game.state.map_id = map_id
         self.game.state.tile = tuple(tile if tile is not None else self.map.spawn)
@@ -118,6 +119,9 @@ class OverworldScene(Scene):
         self.fade_out = None
         self.fade_in = FADE_IN
         self.game.state.visited_maps.add(map_id)
+        self.wild.end_chain()
+        if elsewhere:
+            self.wild.move_roamers()
         if not self.can_bike():
             self.game.state.bike = ""
         self.field_music = self._map_music()
@@ -394,6 +398,8 @@ class OverworldScene(Scene):
         for p in self.dust:
             p[0], p[1] = p[0] + sx * TILE, p[1] + sy * TILE
         st.visited_maps.add(tm.id)
+        self.wild.end_chain()
+        self.wild.move_roamers()
         self.game.battle_bg = tm.props.get("battle_bg", "field")
         # maps that share a track keep whatever is playing, so a song a
         # script chose isn't cut off by a map edge
@@ -463,6 +469,7 @@ class OverworldScene(Scene):
 
     def on_resume(self) -> None:
         st = self.game.state
+        self.wild.after_battle()
         if self.map is not None and self.map.id != st.map_id:
             self.load_map(st.map_id, st.tile)   # whiteout teleported us
             return
@@ -878,6 +885,10 @@ class OverworldScene(Scene):
         if self._try_cut(*front):
             return
         if self._try_rock_smash(*front):
+            if self._enc_table("rock_smash") and st.first_able() \
+                    and self.game.feature("encounters") \
+                    and st.rng.random() < ROCK_CHANCE:
+                self._roll_encounter("rock_smash")
             return
         if self._try_crossing():
             return
@@ -1085,6 +1096,8 @@ class OverworldScene(Scene):
                 return
         if self.game.feature("trainers") and self._check_trainer_los():
             return
+        if self.wild.stepped():
+            return
         repel = st.repel_steps > 0                  # counts down every step
         if repel:
             st.repel_steps -= 1
@@ -1106,30 +1119,14 @@ class OverworldScene(Scene):
                     self._roll_encounter(method)
 
     def _enc_table(self, method: str):
-        """Encounter slots for the current map and method. Back-compat: a
-        bare list (legacy format) is treated as the `land` table."""
-        t = self._encounters.get(self.map.id)
-        if t is None:
-            return None
-        if isinstance(t, list):
-            return t if method == "land" else None
-        return t.get(method)
+        """Encounter slots open right now for the current map and method."""
+        return self.wild.table(method) or None
 
     def _wild_encounter(self) -> None:
         self._roll_encounter("land")             # legacy land-table entry point
 
     def _roll_encounter(self, method: str) -> bool:
-        st = self.game.state
-        table = self._enc_table(method)
-        if not table:
-            return False
-        weights = [e.get("weight", 1) for e in table]
-        entry = st.rng.choices(table, weights=weights, k=1)[0]
-        level = st.rng.randint(entry["min"], entry["max"])
-        wild = PokemonState.generate(st.data, entry["species"], level, rng=st.rng)
-        self.game.push(BattleScene(self.game, [wild], wild=True,
-                                   weather=self.weather()))
-        return True
+        return self.wild.roll(method)
 
     def _try_headbutt(self, x, y) -> bool:
         if not self.game.feature("encounters"):
@@ -1361,6 +1358,7 @@ class OverworldScene(Scene):
             w, h = pimg.get_size()                        # 4.7 in the grass
             pimg = pimg.subsurface((0, 0, w, h - anim.GRASS_HIDE * S))
         self._draw_rustles(surf, cam_x, cam_y)
+        self.wild.draw_patches(surf, cam_x, cam_y)
         self._draw_dust(surf, cam_x, cam_y)
         if drawn_bike:
             sy -= 2 * S

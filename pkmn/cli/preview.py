@@ -27,7 +27,8 @@ T = 16
 MARKS = {"npc": (230, 40, 40), "trainer": (230, 40, 40), "sign": (240, 220, 40),
          "warp": (40, 120, 240), "trigger": (220, 40, 220), "spawn": (40, 230, 40),
          "item": (240, 140, 40), "hidden_item": (150, 90, 30),
-         "boulder": (120, 110, 100), "berry_plot": (120, 200, 60)}
+         "boulder": (120, 110, 100), "berry_plot": (120, 200, 60),
+         "honey_tree": (230, 170, 40)}
 OPPOSITE = {"north": "south", "south": "north", "east": "west", "west": "east"}
 
 

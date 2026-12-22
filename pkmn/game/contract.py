@@ -147,6 +147,7 @@ OBJECT_TYPES: dict[str, set[str]] = {
     "hidden_item": {"item", "qty", "flag", "visible_if", "visible_unless"},
     "boulder":     {"display", "sprite", "visible_if", "visible_unless"},
     "berry_plot":  {"berry", "visible_if", "visible_unless"},
+    "honey_tree":  {"sprite", "visible_if", "visible_unless"},
     "trigger": {"script", "unless_flag", "when", "time"},
     "sign":    {"dialog", "script"},
     "spawn":   set(),
@@ -164,7 +165,7 @@ NPC_MOVES: set[str] = {"look", "wander", "horizontal", "vertical"}
 # if/while/event-pages: flag, var, self_switch, item, money, not, all, any.
 SCRIPT_COMMANDS: set[str] = {
     # dialogue / flow
-    "say", "wait", "choice", "shop", "pc", "battle", "music", "cutscene",
+    "say", "wait", "choice", "shop", "pc", "battle", "wild", "music", "cutscene",
     # state: flags / money / items / badges
     "heal", "give_item", "give_money", "take_money",
     "set_flag", "clear_flag", "give_pokemon", "give_badge",

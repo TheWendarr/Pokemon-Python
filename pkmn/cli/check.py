@@ -233,7 +233,8 @@ class Checker:
                 if f"{m}:{kind}:{label}" in ignore or f"{m}:{kind}" in ignore:
                     continue
                 if not self.near(seen, m, tile, adj, talk=kind in ("npc", "trainer",
-                                                                 "item", "berry_plot")):
+                                                                 "item", "berry_plot",
+                                                                 "honey_tree")):
                     rep.unreachable.append(f"{m}: {kind} {label!r} at {tile} unreachable")
         return rep
 

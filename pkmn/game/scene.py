@@ -21,6 +21,7 @@ from . import daytime
 from . import contract
 import math
 import time
+from datetime import datetime
 
 from .config import (A, B, DATA_DIR, DOWN, FPS, LEFT, LOGICAL_H, LOGICAL_W,
                      RIGHT, START, UP, WINDOW_H, WINDOW_W)
@@ -215,6 +216,10 @@ class Game:
     def now(self) -> float:
         """Hours on the console's clock, for things that grow over time."""
         return time.time() / 3600
+
+    def today(self) -> int:
+        """The day's number on the console's calendar."""
+        return datetime.fromtimestamp(self.now() * 3600).toordinal()
 
     def time_phase(self) -> str:
         """Current day/night phase: 'morning' | 'day' | 'evening' | 'night'."""

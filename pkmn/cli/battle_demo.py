@@ -106,6 +106,8 @@ def format_event(ev: Event) -> str | None:
     if t == E.RUN_ATTEMPT:
         return "Trying to run away..."
     if t == E.RUN_SUCCESS:
+        if d.get("pokemon"):
+            return f"{s}{d['pokemon']} fled!"
         return "Got away safely!"
     if t == E.RUN_FAIL:
         return "Can't escape!"

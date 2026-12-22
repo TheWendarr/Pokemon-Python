@@ -3,6 +3,7 @@ the world. The battle engine mutates party PokemonState objects
 directly, so HP/PP/status persist after battles like on cartridge."""
 from __future__ import annotations
 
+import copy
 import random
 from dataclasses import dataclass, field
 
@@ -39,6 +40,7 @@ class GameState:
     bike: str = ""            # "" on foot, else the gear: "low" or "high"
     registered: str = ""      # key item SELECT uses
     plots: dict = field(default_factory=dict)  # berry plots (core/berries.py)
+    wild: dict = field(default_factory=dict)   # swarms, trees, roamers (wild.py)
     names: dict = field(default_factory=dict)  # ask_name answers: {rival} in text
     playtime: float = 0.0     # seconds played (counted while not on the title)
 
@@ -159,6 +161,7 @@ class GameState:
                 "steps": self.steps,
                 "bike": self.bike, "registered": self.registered,
                 "plots": {k: dict(v) for k, v in self.plots.items()},
+                "wild": copy.deepcopy(self.wild),
                 "playtime": round(self.playtime, 1)}
 
     @classmethod
@@ -190,6 +193,7 @@ class GameState:
         st.bike = d.get("bike", "")
         st.registered = d.get("registered", "")
         st.plots = {k: dict(v) for k, v in d.get("plots", {}).items()}
+        st.wild = copy.deepcopy(d.get("wild") or {})
         st.names = {str(k): str(v) for k, v in d.get("names", {}).items()}
         st.playtime = float(d.get("playtime", 0) or 0)
         return st

@@ -369,6 +369,13 @@ class BagScene(Scene):
                 while self.game.top is not ow:
                     self.game.pop()
             return True
+        if item_id == "poke-radar":
+            ow = self.game.overworld()
+            self.note = ow.wild.use_radar() if ow else "It can't be used here."
+            if not self.note:
+                while self.game.top is not ow:
+                    self.game.pop()
+            return True
         if item_id == "town-map":
             from .townmap import TownMapScene
             if TownMapScene.can_show(self.game):

@@ -202,7 +202,8 @@ class TileMap:
                     p.get("visible_unless", ""), p.get("music", ""),
                     p.get("move", ""), int(p.get("range", 2)),
                     p.get("format", "single"), p.get("partner", "")))
-            elif obj.name in ("item", "hidden_item", "boulder", "berry_plot"):
+            elif obj.name in ("item", "hidden_item", "boulder", "berry_plot",
+                              "honey_tree"):
                 self.things.append(ThingSpawn(
                     t, obj.name, dict(p), p.get("display", ""),
                     p.get("flag") or f"item:{self.id}:{t[0]},{t[1]}",

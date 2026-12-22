@@ -20,7 +20,7 @@ timeline), battle_draw (rendering) and battle_doubles (double battles);
 constants live in battle_timing."""
 from __future__ import annotations
 
-from ..battle.ai import GreedyAI, RandomAI
+from ..battle.ai import FleeingAI, GreedyAI, RandomAI
 from ..battle.engine import BattleEngine, Phase
 from ..battle.state import (CatchAction, ItemAction, MoveAction, P1, P2,
                             RunAction, SwitchAction)
@@ -82,7 +82,7 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
                  trainer_name: str | None = None, weather: str | None = None,
                  backdrop: str | None = None, format: str = "single",
                  music: str | None = None, victory: str | None = None,
-                 portrait: str | None = None):
+                 portrait: str | None = None, flees: bool = False):
         super().__init__(game)
         # the opposing trainer's battle art (assets.trainer_portrait):
         # on the foe's platform for the intro, off-screen while their
@@ -110,7 +110,9 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
         self.target_choice = 0
         for fp in foe_party:                 # Pokedex: these have been seen
             st.register_seen(fp.species_id)
-        self.ai = (RandomAI(P2, st.rng) if wild else GreedyAI(P2, st.rng))
+        self.ai = (GreedyAI(P2, st.rng) if not wild
+                   else FleeingAI(P2, st.rng) if flees
+                   else RandomAI(P2, st.rng))
         default = "battle_wild" if wild else "battle_trainer"
         game.audio.play_music(music if music and game.audio.has_music(music)
                               else default)

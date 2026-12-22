@@ -4,6 +4,15 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Wild Pokémon
+- Encounter slots can depend on the time of day (`time`) and on flags.
+- Daily swarms (`swarm` slots, `{swarm}` and `{swarm_place}` in text),
+  honey trees (`honey_tree` objects), the Poké Radar with chains and
+  shiny patches, and roaming Pokémon that flee and keep their wounds.
+- Script command `wild` for a Pokémon that waits for the player.
+- Fixed: `rock_smash` encounter tables were accepted but never used.
+- Fixed: `pkmn-sprites` failed on encounter tables split by method.
+
 ### Getting around
 - Region map (feature `region_map`, or the Town Map item), drawn from the
   seamless maps or from your own picture in `region_map.json`. Fly

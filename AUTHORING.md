@@ -401,6 +401,7 @@ Select turns the page.
 | `hidden_item` | `item`, optional: `qty`, `flag`, `visible_if`, `visible_unless` |
 | `boulder` | — optional: `display`, `sprite`, `visible_if`, `visible_unless` |
 | `berry_plot` | — optional: `berry`, `visible_if`, `visible_unless` |
+| `honey_tree` | — optional: `sprite`, `visible_if`, `visible_unless`; see *Wild encounters* |
 
 Trainers spot the player along their facing within `sight` tiles, walk over, and battle.
 `flag` is set on defeat to gate rematches. A trainer's `party` may also be
@@ -667,8 +668,61 @@ See `examples/eventlab` for autorun, multi-page NPCs, parallel move-routes, and 
 
 Methods: `land` (walking on grass), `surf` (each step while surfing),
 `old_rod` / `good_rod` / `super_rod` (press A facing water with the rod item),
-plus `rock_smash`, `headbutt`, and `cave`.
-A flat list (no method keys) is treated as `land`.
+plus `rock_smash` (one smashed rock in three), `headbutt`, `cave` and
+`honey` (see below). A flat list (no method keys) is treated as `land`.
+
+A slot can also say when it is open:
+
+| Key | Effect |
+|-----|--------|
+| `time` | Only in these phases: `"morning"`, `"day"`, `"evening"`, `"night"`, comma-separated |
+| `if_flag` / `unless_flag` | Only while the flag is set / not set |
+| `swarm` | `true` — only on the day this map has the swarm |
+| `radar` | `true` — only in grass shaken by the Poké Radar |
+
+**Swarms.** Every day one of the `swarm` slots in the game is chosen. In
+any text `{swarm}` is its species and `{swarm_place}` the map's `place`,
+so someone can announce it. Give the slots an `if_flag` to start swarms
+later in the story; before that the two words are "nothing" and "nowhere".
+
+**Honey trees.** Put a `honey_tree` object on the map and give the player
+`honey`. Six hours after a tree is slathered something from the `honey`
+table is there (one time in ten nothing comes), and it leaves after a day.
+A `"*"` entry holds the table for trees on maps without their own.
+
+**Poké Radar.** Using the `poke-radar` item in tall grass shakes up to
+four patches. Catching or defeating what is inside shakes new ones, and
+meeting the same species again builds a chain that makes shiny patches
+likelier. Running, another wild battle, cycling or walking off ends it.
+It recharges over 50 steps.
+
+**Roaming Pokémon** are listed under `"*"`:
+
+```json
+{"*": {
+  "honey":   [{"species": "burmy", "min": 5, "max": 15, "weight": 20}],
+  "roaming": [{"species": "mesprit", "level": 50, "if_flag": "lake_done",
+               "maps": ["route_1", "route_2", "route_3"]}]
+}}
+```
+
+One is on a single map at a time. Whenever the player changes maps it
+moves to the map before or after in the list (now and then to any of
+them), so list them in the order they lie. On its map it can turn up in
+place of a normal encounter. It flees on its turn unless held, keeps its
+wounds, and shows on the region map once met. `"flees": false` makes it
+stand and fight; `id` tells two of the same species apart.
+
+**One that waits for you** is started by a script:
+
+```json
+{"wild": {"species": "giratina", "level": 47, "flag": "giratina_done",
+          "caught_flag": "caught_giratina", "music": "battle_legend"}}
+```
+
+It takes everything a rich party entry does (below), plus `victory` and
+`flees`. `flag` is set once it is beaten or caught, `caught_flag` only if
+caught. If the player runs or loses, the rest of the script is skipped.
 
 ---
 

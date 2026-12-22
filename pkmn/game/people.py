@@ -186,6 +186,20 @@ def _paint_plot(s, stage: int, wet: bool, color: tuple) -> None:
                 s.fill(color, (x, y, 1, 1))
 
 
+def _paint_honey_tree(s, coated: bool, lean: int) -> None:
+    pygame.draw.ellipse(s, (0, 0, 0, 70), (2, 12, 12, 4))
+    s.fill((104, 72, 44), (6, 8, 4, 7))
+    s.fill((136, 98, 60), (7, 8, 1, 7))
+    gold, light = (236, 168, 40), (255, 220, 112)
+    pygame.draw.ellipse(s, (60, 104, 40), (1 + lean, 0, 14, 10))
+    pygame.draw.ellipse(s, (152, 168, 56), (2 + lean, 0, 12, 8))
+    pygame.draw.ellipse(s, (196, 200, 88), (4 + lean, 1, 6, 3))
+    if coated:
+        s.fill(gold, (6, 10, 4, 3))
+        s.fill(gold, (7, 13, 1, 2))
+        s.fill(light, (7, 10, 1, 1))
+
+
 class ItemBall(Thing):
     """An item in plain sight. Picking it up sets its flag for good."""
     art = staticmethod(_paint_ball)
@@ -250,8 +264,29 @@ class BerryPlot(Thing):
         return True
 
 
+class HoneyTree(Thing):
+    """A tree wild Pokemon come to when it is slathered with Honey. It
+    sways while one is feeding."""
+
+    def image(self, ow):
+        state, _ = ow.wild.tree(self.key)
+        lean = (0, 1, 0, -1)[ow.fx_t // 6 % 4] if state == "ready" else 0
+        own = own_art(ow, self.sprite or "honey_tree")
+        if own is None:
+            return _drawn(_paint_honey_tree, state != "bare", lean)
+        if lean:
+            img = pygame.Surface(own.get_size(), pygame.SRCALPHA)
+            img.blit(own, (lean * S, 0))
+            return img
+        return own
+
+    def use(self, ow) -> bool:
+        ow.wild.use_tree(self.key)
+        return True
+
+
 THINGS = {"item": ItemBall, "hidden_item": HiddenItem, "boulder": Boulder,
-          "berry_plot": BerryPlot}
+          "berry_plot": BerryPlot, "honey_tree": HoneyTree}
 
 
 def in_the_way(tm, x: int, y: int, flags) -> bool:
@@ -263,6 +298,6 @@ def in_the_way(tm, x: int, y: int, flags) -> bool:
         if o.tile == (x, y) and o.move in ("", "look") and visible(o, flags):
             return True
     return any(o.tile == (x, y) and visible(o, flags) and (
-        o.kind == "berry_plot"
+        o.kind in ("berry_plot", "honey_tree")
         or o.kind == "boulder" and Capability.STRENGTH not in flags)
         for o in tm.things)

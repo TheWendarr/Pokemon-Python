@@ -14,7 +14,7 @@ from typing import Optional
 from . import moves as movex
 from .damage import calc_damage
 from .engine import BattleEngine
-from .state import MoveAction, SwitchAction, other
+from .state import MoveAction, RunAction, SwitchAction, other
 
 
 class _AvgRoll(random.Random):
@@ -57,6 +57,15 @@ class RandomAI:
 
     def choose_replacement(self, eng: BattleEngine, slot: int = 0) -> int:
         return self.rng.choice(eng.bench(self.side))
+
+
+class FleeingAI(RandomAI):
+    """A roaming Pokemon: runs at its first chance, fights if it can't."""
+
+    def choose_action(self, eng: BattleEngine):
+        if eng.can_flee(self.side):
+            return RunAction()
+        return super().choose_action(eng)
 
 
 class GreedyAI:

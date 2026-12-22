@@ -36,9 +36,11 @@ is not started.
 
 | Feature | State | Notes |
 |---|---|---|
-| Grass, cave, water, three rods, Headbutt | Done | |
-| Time-of-day encounter tables | None | |
-| Swarms, honey trees, Poké Radar, roaming | None | |
+| Grass, cave, water, three rods, Headbutt, Rock Smash | Done | |
+| Time-of-day encounter tables | Done | |
+| Swarms, honey trees, Poké Radar, roaming | Done | |
+| Legendaries that wait for you | Done | script command `wild` |
+| Radio and dual-slot encounters | None | dual-slot needs GBA games; not planned |
 | Safari Zone / Great Marsh, Bug-Catching Contest | None | |
 
 ## Raising

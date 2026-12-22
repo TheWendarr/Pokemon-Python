@@ -277,12 +277,14 @@ class ScriptRunner:
             return self.advance()
         if self.pending_battle is not None:
             step, self.pending_battle = self.pending_battle, None
-            if self.game.last_battle != "p1":
+            if self.game.last_battle not in ("p1", "caught"):
                 return DONE                          # lost/fled: abort
             st = self.game.state
             if step.get("flag"):
                 st.flags.add(step["flag"])
             st.money += int(step.get("prize") or 0)
+            if self.game.last_battle == "caught" and step.get("caught_flag"):
+                st.flags.add(step["caught_flag"])
         return self.advance()
 
     # ── the VM ───────────────────────────────────────────────────────
@@ -446,6 +448,19 @@ class ScriptRunner:
                                        victory=b.get("victory") or None,
                                        portrait=(b.get("portrait")
                                                  or b.get("sprite") or None)))
+            return WAIT
+        if key == "wild":                      # one that waits for you
+            if self.parallel or not st.first_able():
+                return None
+            from .battle_scene import BattleScene
+            b = step["wild"]
+            self.pending_battle = b
+            self.game.push(BattleScene(
+                self.game, parse_party([b], st.data, st.rng), wild=True,
+                weather=self.ow.weather() if getattr(self.ow, "map", None)
+                else None, music=b.get("music") or None,
+                victory=b.get("victory") or None,
+                flees=bool(b.get("flees"))))
             return WAIT
         if key == "cutscene":
             if self.parallel:

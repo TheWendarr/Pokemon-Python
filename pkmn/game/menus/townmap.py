@@ -57,6 +57,10 @@ class TownMapScene(Scene):
             if at == self.game.state.map_id and not r.picture:
                 self.here = (x + w * (self.game.state.tile[0] + .5) / tm.width,
                              y + h * (self.game.state.tile[1] + .5) / tm.height)
+        wild = getattr(self.game.overworld(), "wild", None)
+        self.roaming = [r.areas[s["map"]] for _, s in
+                        (wild.roamers() if wild else [])
+                        if s.get("seen") and s["map"] in r.areas]
         self.spot = r.spot_of(at) if at else None
         if self.spot is None and r.spots:
             cx, cy = self.here or (r.size[0] / 2, r.size[1] / 2)
@@ -151,6 +155,10 @@ class TownMapScene(Scene):
                 else WHITE
             surf.fill((24, 28, 40), (x - 3 * S, y - 3 * S, 6 * S, 6 * S))
             surf.fill(c, (x - 2 * S, y - 2 * S, 4 * S, 4 * S))
+        for area in self.roaming:                 # seen on the run
+            x, y = self._px(area[0] + area[2] / 2, area[1] + area[3] / 2)
+            o = (self.t // 10 % 3) * S
+            pygame.draw.circle(surf, (184, 112, 240), (x, y), 4 * S + o, S)
         if self.here and self.t // 20 % 2 == 0:        # you are here
             x, y = self._px(*self.here)
             pygame.draw.circle(surf, (24, 28, 40), (x, y), 5 * S)
