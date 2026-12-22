@@ -104,12 +104,10 @@ First stable release. All bundled examples lint 0/0, test suite is 343 passed / 
 |---------|--------|
 | Autotile edge-blending | Basic animation works; full 47-piece edge blending deferred (cosmetic) |
 | Panorama / fog layers | Not implemented (cosmetic) |
-| Animated battle sprites | Static sprite with hit-flash only; no per-move animations |
-| Breeding / move relearner / reusable TMs | Not implemented |
+| Breeding / move relearner | Not implemented |
 | Bike | Not implemented |
-| Strength boulders (persistent) | Per-session clear works; per-map persistence not yet implemented |
+| Triple and rotation battles | Not implemented |
 | Dive (underwater maps) | Not implemented |
-| Multi-active battles (doubles/triples) | Engine is singles-only |
 | Full RMXP/PBS importer | Converter exists for RMXP maps; full PBS pipeline is post-1.0 |
 
 See [PLANNED.md](PLANNED.md) for the post-1.0 roadmap.

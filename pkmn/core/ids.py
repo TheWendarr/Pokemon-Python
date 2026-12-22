@@ -66,7 +66,7 @@ class Capability(str, Enum):
     Content grants them like any flag: {"set_flag": "can_cut"}."""
     SURF = "can_surf"              # ride water tiles
     CUT = "can_cut"                # clear cuttable obstacles
-    STRENGTH = "can_strength"      # push strength_block boulders
+    STRENGTH = "can_strength"      # push boulder objects
     ROCK_SMASH = "can_rock_smash"  # break rock_smash obstacles
     FLASH = "can_flash"            # light dark caves, fewer encounters
     WATERFALL = "can_waterfall"    # climb waterfall tiles while surfing
