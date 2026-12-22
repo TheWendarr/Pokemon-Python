@@ -36,7 +36,9 @@ needs_data = pytest.mark.skipif(
 
 
 def _digest(folder):
-    """{relative path: sha1} of every generated file (not src/ or docs)."""
+    """{relative path: sha1} of every generated file (not src/ or docs).
+    PNGs are hashed by size and pixels: zlib builds compress the same
+    picture to different bytes."""
     out = {}
     for root, dirs, files in os.walk(folder):
         dirs[:] = [d for d in dirs if d not in ("src", "__pycache__")]
@@ -44,8 +46,13 @@ def _digest(folder):
             if f.endswith((".md",)) or f in ("gates.json", "route.json"):
                 continue
             p = os.path.join(root, f)
-            with open(p, "rb") as fh:
-                out[os.path.relpath(p, folder)] = hashlib.sha1(fh.read()).hexdigest()
+            if f.endswith(".png"):
+                img = pygame.image.load(p)
+                data = repr(img.get_size()).encode() + pygame.image.tobytes(img, "RGBA")
+            else:
+                with open(p, "rb") as fh:
+                    data = fh.read()
+            out[os.path.relpath(p, folder)] = hashlib.sha1(data).hexdigest()
     return out
 
 
@@ -223,7 +230,7 @@ def test_story_helpers_build_vm_steps():
                     reason="needs the repository's tools/")
 def test_velmire_rebuilds_byte_identical(tmp_path):
     """Velmire's generator now runs on pkmn.kit; its output must still
-    be exactly the committed examples/velmire."""
+    be exactly the committed examples/velmire (PNGs pixel for pixel)."""
     out = tmp_path / "velmire"
     rc = subprocess.call([sys.executable, os.path.join(ROOT, "tools", "make_velmire_region.py"),
                           str(out)], cwd=ROOT, stdout=subprocess.DEVNULL)
