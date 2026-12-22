@@ -41,7 +41,12 @@ class BattleError(Exception):
 class BattleEngine:
     def __init__(self, data: GameData, party1: list, party2: list, *,
                  wild: bool = False, rng: Optional[random.Random] = None,
-                 dex_caught: int = 0, format: str = "single"):
+                 dex_caught: int = 0, format: str = "single",
+                 owners: Optional[dict] = None):
+        """`owners`: when two trainers share a side of a double battle,
+        {side: [whose each party member is, 0 or 1]}. Slot 0 then belongs
+        to owner 0 and slot 1 to owner 1, and each sends in only their
+        own. Side p1 loses once owner 0 (the player) has nobody left."""
         if not party1 or not party2:
             raise BattleError("Both sides need at least one Pokemon")
         self.data = data
@@ -51,11 +56,18 @@ class BattleEngine:
         self.parties = {P1: [BattlePokemon(data, s) for s in party1],
                         P2: [BattlePokemon(data, s) for s in party2]}
         n_slots = 2 if format == "double" else 1
+        self.owners = (owners or {}) if n_slots == 2 else {}
         self.active_slots: dict[str, list[int]] = {}
         for side in SIDES:
             able = [i for i, bp in enumerate(self.parties[side]) if not bp.fainted]
             if not able:
                 raise BattleError("Both sides need at least one able Pokemon")
+            who = self.owners.get(side)
+            if who:                        # the first able one of each
+                able = [next((i for i in able if who[i] == o), None)
+                        for o in (0, 1)]
+                if None in able:
+                    raise BattleError("Both partners need an able Pokemon")
             self.active_slots[side] = able[:n_slots]
         self.active_idx = {P1: self.active_slots[P1][0],
                            P2: self.active_slots[P2][0]}
@@ -191,9 +203,13 @@ class BattleEngine:
             bp._faint_announced = True
             events.append(self.event(E.FAINT, bp, {"pokemon": bp.name}))
 
-    def bench(self, side: str) -> list[int]:
+    def bench(self, side: str, slot: Optional[int] = None) -> list[int]:
+        """Who can still come in, into `slot` if given (partners only send
+        in their own)."""
+        who = self.owners.get(side)
         return [i for i, bp in enumerate(self.parties[side])
-                if i not in self.field(side) and not bp.fainted]
+                if i not in self.field(side) and not bp.fainted
+                and (not who or slot is None or who[i] == slot)]
 
     def screened(self, defender_side: str, move) -> bool:
         ss = self.sides[defender_side]
@@ -244,11 +260,11 @@ class BattleEngine:
                          if usable else [MoveAction("struggle")])
         # Check ability-based trapping by the foe
         _trapped_by_foe = False
-        shed_shell = passives.held(self.active(side)) == "shed-shell"
+        shed_shell = passives.held(bp) == "shed-shell"
         if v.trap_turns <= 0 and not v.no_escape and not v.ingrained:
             foe = self.active(other(side))
             fa = passives.abil(foe)
-            user_bp = self.active(side)
+            user_bp = bp
             if not shed_shell:
                 if fa == "shadow-tag":
                     _trapped_by_foe = True
@@ -258,10 +274,10 @@ class BattleEngine:
                     if passives.is_grounded(user_bp, self.gravity_turns):
                         _trapped_by_foe = True
             if not _trapped_by_foe:
-                actions += [SwitchAction(i) for i in self.bench(side)]
+                actions += [SwitchAction(i) for i in self.bench(side, slot)]
         elif v.trap_turns > 0 and shed_shell:
             # Shed Shell escapes partial trapping too
-            actions += [SwitchAction(i) for i in self.bench(side)]
+            actions += [SwitchAction(i) for i in self.bench(side, slot)]
         if self.wild and side == P1 and not _trapped_by_foe:
             actions.append(RunAction())
         return actions
@@ -403,7 +419,7 @@ class BattleEngine:
         if self.phase != Phase.WAITING_REPLACEMENT \
                 or token not in self.pending_replacements:
             raise BattleError(f"No replacement pending for {side}")
-        if party_index not in self.bench(side):
+        if party_index not in self.bench(side, slot):
             raise BattleError("Replacement must be an able, benched Pokemon")
         self._set_active(side, party_index, slot)
         bp = self.parties[side][party_index]
@@ -420,7 +436,7 @@ class BattleEngine:
             # Drop any pending slots whose side has nothing left to send.
             self.pending_replacements = {
                 (s, sl) for (s, sl) in self.pending_replacements
-                if self.bench(s)}
+                if self.bench(s, sl)}
         elif self.phase != Phase.OVER and bp.fainted:
             if self.bench(side):
                 self.pending_replacements.add(token)
@@ -719,7 +735,7 @@ class BattleEngine:
         self._switch_in_effects(side, events)
 
     def _do_switch_slot(self, side: str, slot: int, new_index: int, events) -> None:
-        if new_index not in self.bench(side):
+        if new_index not in self.bench(side, slot):
             raise BattleError(f"Illegal switch to index {new_index}")
         old = self.parties[side][self.active_slots[side][slot]]
         passives.on_switch_out(old, events, side, slot)
@@ -816,7 +832,8 @@ class BattleEngine:
         events.append(self.event(E.ITEM_USED, target, {"item": item.name,
                                                      "pokemon": target.name}, side=side))
         did = False
-        active = self.active(side)
+        # X items act on a battler: the one named, if it is on the field
+        active = target if idx in self.field(side) else self.active(side)
         for stat, change in item.stages:
             applied = active.modify_stage(stat, change)
             if applied:
@@ -893,7 +910,8 @@ class BattleEngine:
     def _do_catch(self, side: str, action: CatchAction, events) -> None:
         item = self.data.item(action.ball_id)
         ball_rate = item.ball_rate if item else 1.0
-        target = self.active(other(side))
+        target = next((bp for bp in self.actives(other(side))
+                       if not bp.fainted), self.active(other(side)))
         events.append(Event(E.CATCH_ATTEMPT, side, {"ball": action.ball_id,
                                                     "target": target.name}))
         if not self.wild:
@@ -1150,7 +1168,9 @@ class BattleEngine:
             events.append(Event(E.REPLACEMENT_NEEDED, s, {}))
 
     def _able_count(self, side: str) -> int:
-        return sum(1 for bp in self.parties[side] if not bp.fainted)
+        who = self.owners.get(side) if side == P1 else None
+        return sum(1 for i, bp in enumerate(self.parties[side])
+                   if not bp.fainted and (not who or who[i] == 0))
 
     def _resolve_faints_doubles(self, events) -> None:
         # A side loses only when it has no able Pokemon at all (active or
@@ -1169,7 +1189,7 @@ class BattleEngine:
         pending = set()
         for s in SIDES:
             for slot, idx in enumerate(self.active_slots[s]):
-                if self.parties[s][idx].fainted and self.bench(s):
+                if self.parties[s][idx].fainted and self.bench(s, slot):
                     pending.add((s, slot))
         if not pending:
             return

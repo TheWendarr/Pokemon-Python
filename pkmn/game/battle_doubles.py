@@ -57,9 +57,11 @@ class DoublesMixin:
             return self.eng.actives(key[0])[key[1]]
         return self.eng.active(key)
 
+    _catch_slot = 0                      # who the last ball was thrown at
+
     def _catch_key(self):
-        """Where a thrown ball lands (the engine catches the first foe)."""
-        return (P2, 0) if self.doubles else P2
+        """Where a thrown ball lands (the first foe still standing)."""
+        return (P2, self._catch_slot) if self.doubles else P2
 
     def _draw_order(self) -> list:
         """Far battlers first so nearer ones overlap them."""
@@ -156,8 +158,13 @@ class DoublesMixin:
         send in) get a placeholder the engine skips."""
         n = len(self.eng.active_slots[P1])
         self.pick_slot += 1
-        while self.pick_slot < n and self._cmd_mon().fainted:
-            self.pending_actions.append(MoveAction("struggle"))
+        while self.pick_slot < n and (self._cmd_mon().fainted
+                                      or self.partner and self.pick_slot):
+            if self._cmd_mon().fainted:
+                self.pending_actions.append(MoveAction("struggle"))
+            else:                            # your partner's own decision
+                self.pending_actions += self.partner_ai.choose_actions(
+                    self.eng, n, slots=[self.pick_slot])
             self.pick_slot += 1
         if self.pick_slot >= n:
             self._submit_doubles()
@@ -238,8 +245,11 @@ class DoublesMixin:
         self.game.state.bag[item_id] -= 1
         if item is not None and item.is_ball:
             self.ball_used = item_id
+            self._catch_slot = (self._live_foe_slots() or [0])[0]
             self._commit_doubles(CatchAction(item_id))
         else:
+            if target < 0:                   # an X item, for this battler
+                target = self.eng.active_slots[P1][self.pick_slot]
             self._commit_doubles(ItemAction(item_id, target))
 
     def _open_doubles_switch(self) -> None:
@@ -289,13 +299,18 @@ class DoublesMixin:
             for t in self.eng.pending_replacements) if s == side)
 
     def _auto_replace_foe_doubles(self) -> None:
+        """Trainers send in who comes next: the foe, and a partner."""
         eng = self.eng
         while eng.phase == Phase.WAITING_REPLACEMENT:
-            slots = self._pending_slots(P2)
-            if not slots or not eng.bench(P2):
+            todo = [(P2, s, self.ai) for s in self._pending_slots(P2)]
+            if self.partner:
+                todo += [(P1, s, self.partner_ai)
+                         for s in self._pending_slots(P1) if s]
+            if not todo:
                 return
-            idx = self.ai.choose_replacement(eng, slots[0])
-            self._enqueue(eng.submit_replacement(P2, idx, slot=slots[0]))
+            side, slot, ai = todo[0]
+            idx = ai.choose_replacement(eng, slot)
+            self._enqueue(eng.submit_replacement(side, idx, slot=slot))
 
     def _open_doubles_replacement(self) -> None:
         from .menus import PartyScene
@@ -316,7 +331,7 @@ class DoublesMixin:
         name = mon.nickname or mon.species_id.replace("-", " ").title()
         if mon.current_hp <= 0:
             return f"{name} has no energy left to battle!"
-        if idx not in eng.bench(P1):
+        if idx not in eng.bench(P1, (self._pending_slots(P1) or [0])[0]):
             return f"{name} is already in battle!"
         self._pick_doubles_replacement(idx)
         return None

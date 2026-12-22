@@ -326,10 +326,10 @@ def force_switch(eng, target_side: str, events, target=None) -> bool:
         events.append(Event(E.RUN_SUCCESS, target_side, {"forced": True}))
         eng._end_battle("escaped", events)
         return True
-    bench = eng.bench(target_side)
+    slot = eng.slot_of(target, target_side) or 0
+    bench = eng.bench(target_side, slot)
     if not bench:
         return False
-    slot = eng.slot_of(target, target_side) or 0
     target.on_switch_out()
     new_index = eng.rng.choice(bench)
     eng._set_active(target_side, new_index, slot)
@@ -1365,7 +1365,7 @@ def _bestow(eng, user, target, move, events):
 @handler("healing-wish")
 def _healing_wish(eng, user, target, move, events):
     side = eng.side_of(user)
-    if not eng.bench(side):
+    if not eng.bench(side, eng.slot_of(user, side)):
         events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     eng.sides[side].healing_wish = True
@@ -1416,7 +1416,7 @@ def _baton_pass(eng, user, target, move, events):
     client will prompt for the recipient in Phase 3). Stages and the
     passable volatiles carry over; hazards still apply."""
     side = eng.side_of(user)
-    bench = eng.bench(side)
+    bench = eng.bench(side, eng.slot_of(user, side))
     if not bench:
         events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
@@ -1953,7 +1953,7 @@ def _nature_power(eng, user, target, move, events):
 @handler("lunar-dance")
 def _lunar_dance(eng, user, target, move, events):
     side = eng.side_of(user)
-    if not eng.bench(side):
+    if not eng.bench(side, eng.slot_of(user, side)):
         events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     eng.sides[side].lunar_dance = True

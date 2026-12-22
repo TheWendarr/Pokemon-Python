@@ -201,7 +201,10 @@ class TimelineMixin:
                 step = {"side": side, "mon": mon, "hp": d.get("hp"),
                         "cry": self._cry_for(mon)}
                 if side_of(side) == P1:              # player throws a ball
-                    self._say(f"Go {name}!")
+                    who = self.eng.owners.get(P1)
+                    self._say(f"{self.partner['name']} sent out {name}!"
+                              if who and pi is not None and who[pi]
+                              else f"Go {name}!")
                     self.steps.append({"kind": "throw", **step})
                 elif self.wild:                      # wild foe just appears
                     self.steps.append({"kind": "appear", **step})
@@ -483,6 +486,9 @@ class TimelineMixin:
             st.map_id, st.tile, st.facing = self.game.whiteout_location()
             self._say_page(["You whited out!",
                             "You rushed back home to recover."])
+        elif self.partner and self.partner.get("heal"):
+            st.heal_party()
+            self._say_page([f"{self.partner['name']} healed your POKEMON!"])
 
     def _skip_step(self) -> None:
         k = self.cur["kind"]

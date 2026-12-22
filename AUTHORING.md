@@ -34,6 +34,7 @@ yourgame/
   trainers/*.png     optional trainer battle art (see "Trainer art" below)
   scripts.json       event scripts (optional)
   encounters.json    wild tables per map (optional)
+  phone.json         people the player can call (optional; see "Phone")
   audio/music/       .ogg/.mp3/.wav files override the procedural synth tracks
   audio/songs.json   optional songbook: your own synthesized songs (see "Audio")
   title/*.png        optional animated title-scene layers (see "title" below)
@@ -116,6 +117,7 @@ All optional. Most features default `true`; most settings have sensible defaults
   "controls":         true,
   "badges":           false,
   "region_map":       false,
+  "phone":            false,
   "fly":              false
 },
 "settings": {
@@ -133,6 +135,7 @@ All optional. Most features default `true`; most settings have sensible defaults
 `badges: true` adds a Badge screen to the pause menu.
 `fly: true` adds FLY (requires the `can_fly` flag and `fly_name` on maps).
 `region_map: true` adds MAP; see *Region map*.
+`phone: true` adds PHONE and lets people call; see *Phone*.
 `bike_music`: song that plays while cycling (default: the map's own).
 `daynight`: `"auto"` follows the system clock, `"off"` disables tinting, a phase name pins one phase.
 Override `daynight` at launch: `--time auto|off|morning|day|evening|night|<hour 0-23>`.
@@ -141,13 +144,16 @@ Override `daynight` at launch: `--time auto|off|morning|day|evening|night|<hour 
 the first press shows the whole page, the next advances.
 `ruleset`: `"gen4"` makes the Diamond/Pearl/Platinum and
 HeartGold/SoulSilver rules the defaults for `exp_formula`, `exp_split`,
-`reusable_tms` and `shiny_odds`; any of them you set yourself wins. Without
+`trainer_ai`, `reusable_tms` and `shiny_odds`; any of them you set yourself wins. Without
 a ruleset each keeps the default given here.
 `exp_formula`: `"scaled"` (default) rewards beating stronger foes;
 `"flat"` doesn't look at the winner's level.
 `exp_split`: `true` shares EXP among everyone who faced the foe; `false`
 (default) gives it all to the battler still standing. A party member holding
 an Exp. Share takes half either way.
+`trainer_ai`: how trainers fight. `"basic"` (default) picks the hardest hit;
+`"smart"` also uses status and stat moves when they pay off and, in single
+battles, switches out of a bad match. A trainer's own `ai` wins.
 `reusable_tms`: `false` uses a TM up when it is taught (default `true`).
 `shiny_odds`: 1-in-N chance that a generated creature is shiny (default 4096).
 `pc_boxes`: how many PC boxes there are, 30 creatures each (default 18).
@@ -396,7 +402,7 @@ Select turns the page.
 | `npc` | `display`, `facing`; one of `dialog` (`"line\|next page"`) or `script`; optional: `heal`, `visible_if`, `visible_unless`, `sprite`, `move`, `range` |
 | `sign` | `dialog` or `script` |
 | `trigger` | `script`, optional: `unless_flag`, `when` (`"step"`, `"enter"`, `"autorun"`, `"parallel"` or `"boulder"`), `time` (phase list e.g. `"night,evening"`) |
-| `trainer` | `display`, `facing`, `sight`, `party` (`"krabby:7\|wingull:7@oran-berry"`), `prize`, `flag`, optional: `before`, `after`, `sprite`, `visible_if`, `visible_unless`, `music` (battle song), `move`, `range`, `format`, `partner` |
+| `trainer` | `display`, `facing`, `sight`, `party` (`"krabby:7\|wingull:7@oran-berry"`), `prize`, `flag`, optional: `before`, `after`, `sprite`, `visible_if`, `visible_unless`, `music` (battle song), `move`, `range`, `format`, `partner`, `items`, `ai`, `rematch`, `phone` |
 | `item` | `item`, optional: `qty`, `flag`, `sprite`, `visible_if`, `visible_unless` |
 | `hidden_item` | `item`, optional: `qty`, `flag`, `visible_if`, `visible_unless` |
 | `boulder` | — optional: `display`, `sprite`, `visible_if`, `visible_unless` |
@@ -409,8 +415,22 @@ a JSON list (see *Rich trainer parties*).
 
 `format: "double"` makes it a two-on-two battle. `partner` names another
 trainer on the map (their `display`): seeing or talking to either starts one
-double battle against both, with the prizes added and both flags set.
-Neither starts while the player has only one creature able to fight.
+double battle against both, with the prizes added and both flags set. Each
+sends in only their own creatures. Neither starts while the player has only
+one creature able to fight, unless someone is along (see *Partners*).
+
+`items` is what a trainer uses in battle (`"hyper-potion:2|full-heal"`):
+healing when HP is low, cures for status, X items early on. `ai` is
+`"basic"` or `"smart"` (default: the setting `trainer_ai`).
+
+`rematch` lets a beaten trainer fight again, with a list of later parties
+separated by `;`. They bring the next one each time they lose and then stay
+with the last. A party can wait for a flag, and `same` is the first party:
+`"same; badge_5? krabby:30|kingler:32; badge_8? kingler:52"`. A JSON list of
+parties works too. They want a rematch after the player uses the Vs. Seeker
+(item `vs-seeker`, 100 steps to recharge) with them on screen, or asks by
+phone. `phone` names an entry of `phone.json`: after losing they offer to
+swap numbers.
 
 `move` lets an npc or trainer move about: `"look"` turns on the spot,
 `"wander"` walks anywhere within `range` tiles (default 2) of where it was
@@ -560,6 +580,19 @@ sheet (`"hero-wren"` loads `hero-wren.png`; a missing sheet falls back to
 
 Steps after a `battle` command run only on victory. `format: "double"`
 starts a double battle (the player needs two able Pokémon).
+
+**Partners**
+`partner {name, party, items?, heal?, ai?}` has someone join the player, and
+`partner: null` ends it. While they are along, wild Pokémon come in pairs
+and trainers on the map are fought two on two, your partner commanding
+their own creatures. `heal: true` restores the player's party after each
+battle. A `battle` step takes `partner` too: an entry like this for that
+battle alone, or `true` for whoever is along. The player loses once their
+own party is out.
+
+**Phone**
+`phone {add?, remove?, call?, say?}` adds or removes a number of
+`phone.json`; `call` has that person ring now and say `say`.
 
 **Cutscenes**
 `cutscene {layers, frames, say?, fade_in?, fade_out?, shake?, bars?, hold?, skip?}`
@@ -723,6 +756,26 @@ stand and fight; `id` tells two of the same species apart.
 It takes everything a rich party entry does (below), plus `victory` and
 `flees`. `flag` is set once it is beaten or caught, `caught_flag` only if
 caught. If the player runs or loses, the rest of the script is skipped.
+
+---
+
+## Phone (phone.json)
+
+```json
+{"joe": {"name": "Camper Joe", "map": "route_3", "trainer": "beat_joe",
+         "chat": ["Hot today!|My tent is an oven."],
+         "calls": ["I just saw a {swarm} at {swarm_place}!"],
+         "rematch": "I've trained! Come back to Route 3.",
+         "rematch_time": "morning,day"},
+ "prof": {"name": "Prof. Ash", "script": "call_prof"}}
+```
+
+Needs the feature `phone`. Only `name` is required. `chat` holds what they
+may say when called, `calls` what they say when they ring, every few hundred
+steps. `script` runs a script instead of the chat. `trainer` is the `flag` of
+a trainer object on `map` that has a `rematch`: once a day they ask for one,
+when called during `rematch_time` (or now and then, without it) or when they
+ring. Numbers are given by the script command `phone` or by the trainer.
 
 ---
 
@@ -937,7 +990,7 @@ Run with `pkmn-play --game DIR --dev` (or set `"dev": true` in
 | Part | Files | What happens |
 |---|---|---|
 | `map` | `maps/*.tmx`, tilesets, `tiles*.png`, `elevation.*` | The current map is rebuilt in place. Position, elevation, facing, flags and party stay; NPCs return to their spawn tiles. |
-| `scripts` | `scripts.json`, `encounters.json` | New scripts and encounter tables. |
+| `scripts` | `scripts.json`, `encounters.json`, `phone.json` | New scripts, encounter tables and phone numbers. |
 | `songs` | `audio/` | The songbook is re-read and the current track restarts. |
 
 A map or script reload waits until you are back on the overworld and

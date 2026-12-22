@@ -14,6 +14,7 @@ from .bag import BagScene
 from .common import nav_list
 from .dex import PokedexScene
 from .party import PartyScene
+from .phone import PhoneScene
 from .townmap import TownMapScene, fly_to
 
 
@@ -26,6 +27,7 @@ _PAUSE_ACCENTS = {
     "CONTROLS": (136, 136, 160),
     "FLY":      (168, 144, 240),
     "MAP":      ( 96, 192, 200),
+    "PHONE":    (232, 128, 176),
     "CLOSE":    ( 80,  88, 100),
 }
 
@@ -46,6 +48,7 @@ class PauseScene(Scene):
                 ("BADGES", "badges", False), ("CONTROLS", "controls", True))
             if game.feature(feat, default)) + (
             ("MAP",) if game.feature("region_map", False) else ()) + (
+            ("PHONE",) if game.feature("phone", False) else ()) + (
             ("FLY",) if (game.feature("fly", False) and game.state.can_fly) else ()
         ) + ("CLOSE",)
 
@@ -68,6 +71,8 @@ class PauseScene(Scene):
                 self.game.push(fly_scene(self.game))
             elif pick == "MAP":
                 self.game.push(TownMapScene(self.game))
+            elif pick == "PHONE":
+                self.game.push(PhoneScene(self.game))
             elif pick == "CONTROLS":
                 self.game.push(ControlsScene(self.game))
             elif pick == "POKEMON":

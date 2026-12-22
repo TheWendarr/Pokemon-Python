@@ -20,19 +20,21 @@ import re
 
 import pytmx
 
+from ..battle.tactics import parse_items
 from ..core.evolution import KEYS as EVOLUTION_KEYS, SITES as EVOLUTION_SITES
 from ..core.ids import Capability, status_id
 from ..data.repository import GameData
-from ..game import elevation, theme
+from ..game import elevation, partners, rematch, theme
 from ..game.assets import Assets
 from ..game.daytime import PHASES
+from ..game.phone import CONTACT_KEYS
 from ..game.wild import ANYWHERE, SLOT_KEYS
 from ..game.contract import (BASE_LAYER, DIRECTIONS, ELEVATION_LAYER,
                              ELEVATION_PROPS, ENGINE_VERSION, FEATURES,
                              MAP_PROPS, NPC_MOVES, OBJECT_TYPES, OPPOSITE,
                              RENDER_FLAGS, RULESETS, SCRIPT_COMMANDS, SETTINGS,
-                             TILE_FLAGS, TILE_META, TRIGGER_WHEN, WEATHERS,
-                             compatible)
+                             TILE_FLAGS, TILE_META, TRAINER_AI, TRIGGER_WHEN,
+                             WEATHERS, compatible)
 
 DIRS = {"up", "down", "left", "right"}      # sprite facings (not map edges)
 
@@ -104,6 +106,75 @@ class Lint:
             self.check_species(where, sid, lvl or 5)
             if item:
                 self.check_item(where, item)
+
+    def check_carried(self, where, items, ai="") -> None:
+        """What a trainer or partner brings besides their party."""
+        try:
+            for iid in parse_items(items):
+                self.check_item(where, iid)
+        except ValueError:
+            self.err(where, f"bad items {items!r} (use \"potion:2|x-attack\")")
+        if ai and ai not in TRAINER_AI:
+            self.err(where, f"unknown ai {ai!r} (known: {sorted(TRAINER_AI)})")
+
+    def check_partner(self, where, p) -> None:
+        if p is True or not p:
+            return
+        if not isinstance(p, dict) or not p.get("name") or not p.get("party"):
+            self.err(where, "a partner needs a name and a party")
+            return
+        if set(p) - partners.KEYS:
+            self.err(where, f"partner: unknown {sorted(set(p) - partners.KEYS)}")
+        self.check_party_spec(where, p["party"])
+        self.check_carried(where, p.get("items"), p.get("ai", ""))
+
+    def tiers_of(self, where, spec) -> list:
+        try:
+            return rematch.tiers(spec)
+        except ValueError as e:
+            self.err(where, f"rematch is not valid JSON ({e})")
+            return []
+
+    def check_phone(self) -> None:
+        """phone.json: names, scripts, and trainers who can fight again."""
+        where, path = "phone.json", os.path.join(self.dir, "phone.json")
+        self.phone = {}
+        if not os.path.exists(path):
+            return
+        try:
+            with open(path, encoding="utf-8") as f:
+                self.phone = json.load(f)
+        except ValueError as e:
+            self.err(where, f"invalid JSON: {e}")
+            return
+        if not isinstance(self.phone, dict):
+            self.err(where, "must be {id: {name, ...}}")
+            self.phone = {}
+            return
+        for cid, c in self.phone.items():
+            at = f"{where}[{cid}]"
+            if not isinstance(c, dict) or not c.get("name"):
+                self.err(at, "needs a name")
+                continue
+            for k in sorted(set(c) - CONTACT_KEYS):
+                self.err(at, f"unknown key {k!r}")
+            for k in ("chat", "calls"):
+                if not isinstance(c.get(k, []), list):
+                    self.err(at, f"{k} must be a list of texts")
+            if c.get("script") and c["script"] not in self.scripts:
+                self.err(at, f"unknown script {c['script']!r}")
+            if c.get("map") and c["map"] not in self.maps:
+                self.err(at, f"map {c['map']!r} not found")
+            elif c.get("trainer"):
+                tm = self.maps.get(c.get("map"))
+                t = next((o for o in (tm.objects if tm else ())
+                          if o.name == "trainer"
+                          and o.properties.get("flag") == c["trainer"]), None)
+                if t is None:
+                    self.err(at, f"no trainer with flag {c['trainer']!r} on "
+                                 f"its map")
+                elif not t.properties.get("rematch"):
+                    self.warn(at, "its trainer has no `rematch`")
 
     def check_region_map(self) -> None:
         """region_map.json: every place needs a name, a cell and maps that
@@ -285,6 +356,16 @@ class Lint:
                 if obj.name == "trainer":
                     if p.get("format", "single") not in ("single", "double"):
                         self.err(where, f"trainer at {t}: bad format")
+                    self.check_carried(f"{where} trainer at {t}",
+                                       p.get("items"), p.get("ai", ""))
+                    for _, again in self.tiers_of(f"{where} trainer at {t}",
+                                                  p.get("rematch")):
+                        if again != "same":
+                            self.check_party_spec(f"{where} trainer at {t} "
+                                                  "rematch", again)
+                    if p.get("phone") and p["phone"] not in self.phone:
+                        self.err(where, f"trainer at {t}: no {p['phone']!r} "
+                                        "in phone.json")
                     mate = p.get("partner")
                     if mate and not any(
                             o.name == "trainer" and o is not obj
@@ -351,7 +432,22 @@ class Lint:
                     self.err(where, f"unknown command in {sorted(step)}")
                     continue
                 if "battle" in step:
-                    self.check_party_spec(where, step["battle"].get("party", ""))
+                    b = step["battle"]
+                    self.check_party_spec(where, b.get("party", ""))
+                    self.check_carried(where, b.get("items"), b.get("ai", ""))
+                    self.check_partner(where, b.get("partner"))
+                if "partner" in step:
+                    self.check_partner(where, step["partner"])
+                if "phone" in step:
+                    p = step["phone"]
+                    if not isinstance(p, dict) or not p or set(p) - {
+                            "add", "remove", "call", "say"}:
+                        self.err(where, "phone takes add, remove, call and say")
+                    else:
+                        for k in ("add", "remove", "call"):
+                            if p.get(k) and p[k] not in self.phone:
+                                self.err(where, f"phone {k}: no {p[k]!r} in "
+                                                "phone.json")
                 if "wild" in step:
                     self.check_party_spec(where, [step["wild"]])
                 if "give_item" in step:
@@ -492,6 +588,10 @@ class Lint:
         if ruleset is not None and ruleset not in RULESETS:
             self.err("game.json settings", f"unknown ruleset {ruleset!r} "
                                            f"(known: {sorted(RULESETS)})")
+        ai = m.get("settings", {}).get("trainer_ai", "basic")
+        if ai not in TRAINER_AI:
+            self.err("game.json settings", f"unknown trainer_ai {ai!r} "
+                                           f"(known: {sorted(TRAINER_AI)})")
         for key in m.get("settings", {}):
             if key not in SETTINGS:
                 self.err("game.json settings",
@@ -600,6 +700,10 @@ class Lint:
                         and p.get("flag"):
                     sets.setdefault(p["flag"], where)
                     reads.setdefault(p["flag"], where)
+                if obj.name == "trainer":
+                    for f, _ in self.tiers_of(where, p.get("rematch")):
+                        if f:
+                            reads.setdefault(f, where)
                 for k in ("visible_if", "visible_unless", "unless_flag"):
                     if p.get(k):
                         reads.setdefault(p[k], where)
@@ -757,6 +861,7 @@ class Lint:
         self.scripts = self._json("scripts.json")
         self.load_maps()
         self.check_manifest(manifest)
+        self.check_phone()
         self.check_map_objects()
         self.check_connections()
         self.check_elevation()

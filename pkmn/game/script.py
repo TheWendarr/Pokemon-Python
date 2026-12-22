@@ -36,6 +36,7 @@ import json
 import operator
 
 from ..core.pokemon import PokemonState
+from . import partners
 from .contract import SCRIPT_COMMANDS
 from .dialog import DialogScene
 
@@ -283,6 +284,8 @@ class ScriptRunner:
             if step.get("flag"):
                 st.flags.add(step["flag"])
             st.money += int(step.get("prize") or 0)
+            if step.get("again"):
+                self.ow.rematches.won(step["again"])
             if self.game.last_battle == "caught" and step.get("caught_flag"):
                 st.flags.add(step["caught_flag"])
         return self.advance()
@@ -438,12 +441,18 @@ class ScriptRunner:
             b = step["battle"]
             party = parse_party(b["party"], st.data, st.rng)
             self.pending_battle = b
+            partner = partners.of_step(b, st)
             weather = (self.ow.weather()
                        if getattr(self.ow, "map", None) is not None else None)
             self.game.push(BattleScene(self.game, party, wild=False,
                                        trainer_name=b.get("trainer"),
                                        weather=weather,
-                                       format=b.get("format", "single"),
+                                       format="double" if partner else
+                                       b.get("format", "single"),
+                                       partner=partner,
+                                       owners=b.get("owners"),
+                                       items=b.get("items"),
+                                       ai=b.get("ai", ""),
                                        music=b.get("music") or None,
                                        victory=b.get("victory") or None,
                                        portrait=(b.get("portrait")
@@ -462,6 +471,19 @@ class ScriptRunner:
                 victory=b.get("victory") or None,
                 flees=bool(b.get("flees"))))
             return WAIT
+        if key == "partner":                   # joins, or (null) leaves
+            st.partner = dict(step["partner"] or {})
+            return None
+        if key == "phone":
+            p, phone = step["phone"], self.ow.phone
+            if p.get("add"):
+                phone.add(p["add"])
+            if p.get("remove"):
+                phone.remove(p["remove"])
+            if p.get("call") and not self.parallel:
+                phone.ring(p["call"], p.get("say", "..."))
+                return WAIT
+            return None
         if key == "cutscene":
             if self.parallel:
                 return None

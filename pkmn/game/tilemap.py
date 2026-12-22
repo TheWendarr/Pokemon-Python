@@ -57,6 +57,10 @@ class TrainerSpawn:
     range: int = 2
     format: str = "single"         # or "double"
     partner: str = ""              # display name of who fights alongside
+    items: str = ""                # what they use in battle: "potion:2|x-attack"
+    ai: str = ""                   # "basic" or "smart"; "" -> trainer_ai setting
+    rematch: str = ""              # later parties (rematch.py)
+    phone: str = ""                # phone.json entry they offer to swap
 
 
 @dataclass
@@ -201,7 +205,9 @@ class TileMap:
                     p.get("sprite", ""), p.get("visible_if", ""),
                     p.get("visible_unless", ""), p.get("music", ""),
                     p.get("move", ""), int(p.get("range", 2)),
-                    p.get("format", "single"), p.get("partner", "")))
+                    p.get("format", "single"), p.get("partner", ""),
+                    p.get("items", ""), p.get("ai", ""),
+                    p.get("rematch", ""), p.get("phone", "")))
             elif obj.name in ("item", "hidden_item", "boulder", "berry_plot",
                               "honey_tree"):
                 self.things.append(ThingSpawn(

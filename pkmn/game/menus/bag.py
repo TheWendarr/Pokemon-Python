@@ -292,6 +292,8 @@ class BagScene(Scene):
         elif it.is_ball:
             if not bs.eng.wild:
                 self.note = "You can't catch another trainer's POKEMON!"
+            elif sum(not bp.fainted for bp in bs.eng.actives("p2")) > 1:
+                self.note = "You can't aim with two of them about!"
             else:
                 self.game.pop()
                 bs.use_bag_item(item_id, -1)
@@ -372,6 +374,13 @@ class BagScene(Scene):
         if item_id == "poke-radar":
             ow = self.game.overworld()
             self.note = ow.wild.use_radar() if ow else "It can't be used here."
+            if not self.note:
+                while self.game.top is not ow:
+                    self.game.pop()
+            return True
+        if item_id == "vs-seeker":
+            ow = self.game.overworld()
+            self.note = ow.rematches.seek() if ow else "It can't be used here."
             if not self.note:
                 while self.game.top is not ow:
                     self.game.pop()

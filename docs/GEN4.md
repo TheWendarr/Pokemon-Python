@@ -63,9 +63,9 @@ is not started.
 | Single and double battles, items, catching | Done | |
 | Moves | Done | none skipped in 200 coverage battles |
 | Abilities | Part | 143 of 164 (Gen 1-5) |
-| Trainer AI | Part | picks strong moves; no switching or items |
-| Tag battles with a partner on your side | None | |
-| Vs. Seeker, phone rematches | None | |
+| Trainer AI | Part | status moves, items, switching; no switching in double battles, no per-class behaviour |
+| Tag battles with a partner on your side | Part | the partner isn't seen walking along |
+| Vs. Seeker, phone rematches | Done | |
 | Battle Frontier | None | |
 
 ## Menus and extras
