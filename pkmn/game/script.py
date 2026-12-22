@@ -23,7 +23,7 @@ dicts: {"flag": n} | {"var": n, "op": ">=", "value": k} |
 Commands -- leaf: say, heal, give_item, give_money, take_money, set_flag,
 clear_flag, set_var, add_var, set_self_switch, clear_self_switch, warp,
 move_npc, move_route, face_npc, hide_npc, wait, shop, give_pokemon, pc,
-battle, screen.  structured (compiled): if/then/else, if_flag, if_money,
+battle, screen, cutscene (pkmn/game/cutscene.py).  structured (compiled): if/then/else, if_flag, if_money,
 if_var, if_self_switch, while/do, label, goto, choice.
 
 Extension seam: register_command(name, fn) lets a game add its own leaf
@@ -350,6 +350,13 @@ class ScriptRunner:
                                        victory=b.get("victory") or None,
                                        portrait=(b.get("portrait")
                                                  or b.get("sprite") or None)))
+            return WAIT
+        if key == "cutscene":
+            if self.parallel:
+                return None
+            from .cutscene import CutsceneScene
+            self.ow.backdrop = None
+            self.game.push(CutsceneScene(self.game, step["cutscene"], self.ow))
             return WAIT
         if key == "music":
             m = step["music"]

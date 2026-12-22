@@ -134,6 +134,7 @@ class OverworldScene(Scene):
         self.parallel: list = []      # parallel-process event runners
         self.screen_fx = None
         self.cutscene = None
+        self.backdrop = None
         self.surfing = self.map.is_surf(*self.game.state.tile)
         self.fade_out = None
         self.fade_in = FADE_IN
@@ -324,6 +325,7 @@ class OverworldScene(Scene):
         already started its own entry event in its place."""
         if self.script is runner:
             self.script = None
+            self.backdrop = None           # a held shot ends with its script
 
     def start_npc_route(self, npc, route) -> None:
         """Walk an NPC through a sequence of direction steps (a move route).
@@ -845,6 +847,9 @@ class OverworldScene(Scene):
         return self._snap(x), self._snap(y)
 
     def draw(self, surf) -> None:
+        if self.backdrop is not None:      # a held cutscene shot (cutscene.py)
+            self.backdrop.draw(surf)
+            return
         px, py = self._player_px()
         cx = px - LOGICAL_W // 2 + TILE // 2
         cy = py - LOGICAL_H // 2 + TILE // 2
@@ -867,7 +872,8 @@ class OverworldScene(Scene):
             img = frames[self._frame_idx(npc.walk_t, bool(npc.path),
                                          len(frames))]
             yoff = sheet_h - TILE
-            surf.blit(img, (nx - cam_x, ny - cam_y - yoff))
+            xoff = (img.get_width() - TILE) // 2       # wide frames: centred
+            surf.blit(img, (nx - cam_x - xoff, ny - cam_y - yoff))
             if self.cutscene and self.cutscene["npc"] is npc \
                     and self.cutscene["pause"] > 0:
                 self._draw_alert(surf, nx - cam_x + TILE // 2,
@@ -892,7 +898,7 @@ class OverworldScene(Scene):
             pygame.draw.ellipse(mt, (150, 212, 246),
                                 (6, TILE // 2 + 3, TILE - 12, TILE // 4))
             surf.blit(mt, (px - cam_x, py - cam_y))
-        sx, sy = px - cam_x, py - cam_y - pyoff
+        sx, sy = px - cam_x - (pimg.get_width() - TILE) // 2, py - cam_y - pyoff
         if self.bump_t is not None and not self.moving:   # 4.4 nudge
             dx, dy = DIRS[st.facing]
             sx += dx * anim.bump(self.bump_t) * S

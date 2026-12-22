@@ -119,9 +119,12 @@ class Assets:
 
         Sheets are authored on the BASE_TILE grid (16px cells): a grid of
         4 rows (down, up, left, right) x N walk frames, each cell 16 wide
-        x (height/4) tall. Frames are upscaled to the render TILE size at
-        load (nearest, crisp). The legacy 64x16 single-frame strip is
-        still accepted."""
+        x (height/4) tall. A square sheet taller than 4 tiles holds 4x4
+        square cells instead (128x128 -> 32x32 frames, the Gen 4/5
+        overworld size); those draw centred on the tile, feet on its
+        bottom edge. Frames are upscaled to the render TILE size at load
+        (nearest, crisp). The legacy 64x16 single-frame strip is still
+        accepted."""
         sheet = pygame.image.load(path).convert_alpha()
         w, h = sheet.get_size()
         facings = ("down", "up", "left", "right")
@@ -132,8 +135,11 @@ class Assets:
                                (TILE, TILE))]
                      for i, f in enumerate(facings)}, TILE)
         cols, fh = w // bt, h // 4                        # animated grid
-        return ({f: [scale(sheet.subsurface((c * bt, r * fh, bt, fh)),
-                           (bt * SCALE, fh * SCALE))
+        fw = bt
+        if w == h and fh > bt:                            # square cells
+            fw, cols = fh, 4
+        return ({f: [scale(sheet.subsurface((c * fw, r * fh, fw, fh)),
+                           (fw * SCALE, fh * SCALE))
                      for c in range(cols)]
                  for r, f in enumerate(facings)}, fh * SCALE)
 

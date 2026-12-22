@@ -18,6 +18,12 @@ the screen:
      "hide_text": true}
 
 An image layer with `frames` is a horizontal strip of equal frames.
+
+Timing keys (used by cutscene shots, pkmn/game/cutscene.py, and fine on
+a title too): `from` / `until` show a layer only in that frame window
+(`fade_in` then counts from `from`, `fade_out` fades it before `until`);
+`move` [vx, vy] slides it that many pixels per frame without wrapping;
+a `flash` with `at` fires once at that frame instead of `every`.
 """
 from __future__ import annotations
 
@@ -240,21 +246,43 @@ class TitleArt:
                     if d[0] > self.w:
                         d[0] -= self.w
 
-    def draw(self, surf):
+    @staticmethod
+    def _window(ly, t):
+        """(shown, frames since the layer's `from`) for timed layers."""
+        start = int(ly.get("from", 0))
+        until = ly.get("until")
+        if t < start or (until is not None and t >= int(until)):
+            return False, 0
+        return True, t - start
+
+    def draw(self, surf, offset=(0, 0)):
         c, t = self.canvas, self.t
         c.fill((0, 0, 0))
         for ly in self.layers:
+            shown, lt = self._window(ly, t)
+            if not shown:
+                continue
             if "_frames" in ly:
                 fr = ly["_frames"]
-                img = fr[int(t * ly.get("fps", 0) / 60) % len(fr)] if len(fr) > 1 else fr[0]
+                img = fr[int(lt * ly.get("fps", 0) / 60) % len(fr)] if len(fr) > 1 else fr[0]
                 x, y = float(ly.get("x", 0)), float(ly.get("y", 0))
+                if "move" in ly:
+                    mx, my = ly["move"]
+                    x += mx * lt
+                    y += my * lt
                 if "bob" in ly:
                     amp, per = ly["bob"]
                     y += round(amp * math.sin(2 * math.pi * t / max(1, per)))
+                alpha = 1.0
                 fade = ly.get("fade_in")
                 if fade:
+                    alpha = min(alpha, lt / fade)
+                fout, until = ly.get("fade_out"), ly.get("until")
+                if fout and until is not None:
+                    alpha = min(alpha, (int(until) - t) / fout)
+                if alpha < 1.0:
                     img = img.copy()
-                    img.set_alpha(int(255 * min(1.0, t / fade)))
+                    img.set_alpha(int(255 * max(0.0, alpha)))
                 flags = pygame.BLEND_RGB_ADD if ly.get("blend") == "add" else 0
                 sx, sy = ly.get("scroll", (0, 0))
                 if sx or sy:
@@ -277,8 +305,8 @@ class TitleArt:
             elif "flash" in ly:
                 f = ly["flash"]
                 every, n = int(f.get("every", 400)), int(f.get("frames", 8))
-                k = t % every
-                if k < n:
+                k = (t - int(f["at"])) if "at" in f else t % every
+                if 0 <= k < n:
                     a = int(f.get("alpha", 100) * (1 - k / n) *
                             (0.6 if k in (1, 2) else 1.0))
                     o = pygame.Surface((self.w, self.h))
@@ -288,4 +316,5 @@ class TitleArt:
         sw, sh = surf.get_size()
         k = min(sw // self.w, sh // self.h) or 1
         big = pygame.transform.scale(c, (self.w * k, self.h * k))
-        surf.blit(big, ((sw - self.w * k) // 2, (sh - self.h * k) // 2))
+        surf.blit(big, ((sw - self.w * k) // 2 + offset[0] * k,
+                        (sh - self.h * k) // 2 + offset[1] * k))

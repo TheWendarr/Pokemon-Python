@@ -143,7 +143,7 @@ TRIGGER_WHEN: set[str] = {"step", "enter", "autorun", "parallel"}
 # if/while/event-pages: flag, var, self_switch, item, money, not, all, any.
 SCRIPT_COMMANDS: set[str] = {
     # dialogue / flow
-    "say", "wait", "choice", "shop", "pc", "battle", "music",
+    "say", "wait", "choice", "shop", "pc", "battle", "music", "cutscene",
     # state: flags / money / items / badges
     "heal", "give_item", "give_money", "take_money",
     "set_flag", "clear_flag", "give_pokemon", "give_badge",
