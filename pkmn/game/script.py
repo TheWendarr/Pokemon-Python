@@ -37,7 +37,7 @@ import operator
 
 from ..core import breeding
 from ..core.pokemon import PokemonState
-from . import partners, raising, safari
+from . import partners, poketch, raising, safari
 from .contract import SCRIPT_COMMANDS
 from .dialog import DialogScene
 
@@ -482,6 +482,10 @@ class ScriptRunner:
             return None
         if key == "partner":                   # joins, or (null) leaves
             st.partner = dict(step["partner"] or {})
+            return None
+        if key == "poketch":
+            if poketch.give(st, step["poketch"]):
+                self.game.audio.play_sfx("confirm")
             return None
         if key == "phone":
             p, phone = step["phone"], self.ow.phone

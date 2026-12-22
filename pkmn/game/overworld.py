@@ -10,7 +10,7 @@ import pygame
 
 from ..battle.tactics import parse_items
 from ..core import friendship
-from . import anim, battle_fx, daytime, raising, safari
+from . import anim, battle_fx, daytime, poketch, raising, safari
 from .config import (A, DIRS, DOWN, ENCOUNTER_CHANCE, LEFT,
                      LOGICAL_H, LOGICAL_W, RIGHT, START, TILE, TURN_FRAMES,
                      UP, WALK_SPEED, SCALE as S)
@@ -247,10 +247,13 @@ class OverworldScene(Scene):
         return ""
 
     def _use_registered(self) -> None:
-        """SELECT: use the key item registered in the bag."""
+        """SELECT: use the key item registered in the bag, else look at
+        the Poketch."""
         from .menus import BagScene
         item = self.game.state.registered
         if not item or self.game.state.bag.get(item, 0) <= 0:
+            if poketch.has(self.game.state):
+                self.game.push(poketch.PoketchScene(self.game))
             return
         bag = BagScene(self.game)
         if bag._field_use(item, self.game.data.item(item)):
@@ -1019,6 +1022,9 @@ class OverworldScene(Scene):
             self.turn_cool -= 1
         if not self.moving:
             self.walk_t = 0.0
+            if self.fx_t % 30 == 0 and self.script is None \
+                    and self.cutscene is None and self.game.top is self:
+                poketch.tick(self)
             return
         speed = WALK_SPEED
         gear = self.game.state.bike

@@ -24,7 +24,7 @@ from ..battle.tactics import parse_items
 from ..core.evolution import KEYS as EVOLUTION_KEYS, SITES as EVOLUTION_SITES
 from ..core.ids import Capability, status_id
 from ..data.repository import GameData
-from ..game import elevation, partners, rematch, safari, theme
+from ..game import elevation, partners, poketch, rematch, safari, theme
 from ..game.assets import Assets
 from ..game.daytime import PHASES
 from ..game.follower import FOLDER
@@ -474,6 +474,12 @@ class Lint:
                     self.check_partner(where, b.get("partner"))
                 if "partner" in step:
                     self.check_partner(where, step["partner"])
+                if "poketch" in step:
+                    apps = step["poketch"]
+                    for a in [apps] if isinstance(apps, str) else apps or []:
+                        if a not in poketch.APPS:
+                            self.err(where, f"unknown Poketch app {a!r} "
+                                            f"(known: {', '.join(poketch.APPS)})")
                 if "phone" in step:
                     p = step["phone"]
                     if not isinstance(p, dict) or not p or set(p) - {

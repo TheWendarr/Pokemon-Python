@@ -118,6 +118,7 @@ class Event:
     def safari(self, balls=30, steps=500):
         return self._add({"safari": {"balls": balls, "steps": steps}})
     def end_safari(self): return self._add({"safari": None})
+    def poketch(self, *apps): return self._add({"poketch": list(apps)})
     def daycare(self): return self._add({"daycare": True})
     def relearn_move(self, **fee):
         return self._add({"relearn_move": fee or True})
