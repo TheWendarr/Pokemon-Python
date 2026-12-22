@@ -39,6 +39,53 @@ ABILITY_TEXT = {
 }
 
 
+SCREEN_TEXT = {
+    "reflect": "Reflect raised physical defense!",
+    "light-screen": "Light Screen raised special defense!",
+    "safeguard": "A mystical veil covers {}!", "mist": "Mist shrouds {}!",
+    "lucky-chant": "Lucky Chant shields {} from critical hits!",
+    "tailwind": "The tailwind blew from behind {}!",
+    "trick-room": "The dimensions were twisted!",
+    "gravity": "Gravity intensified!",
+    "magic-room": "Held items lost their effects!",
+    "wonder-room": "Defense and Sp. Def were swapped around!",
+    "mud-sport": "Electricity's power was weakened!",
+    "water-sport": "Fire's power was weakened!",
+    "rainbow": "A rainbow appeared over {}!",
+    "sea-of-fire": "A sea of fire enveloped {}!",
+    "swamp": "A swamp enveloped {}!",
+}
+
+# TRAPPED is any hold one battler gets on another
+TRAP_TEXT = {
+    "taunt": "{} fell for the taunt!", "encore": "{} received an encore!",
+    "torment": "{} was subjected to torment!",
+    "imprison": "{} sealed its foe's moves!",
+    "heal_block": "{} was prevented from healing!",
+    "embargo": "{} can't use items any more!",
+    "disabled": "{}'s last move was disabled!",
+    "spite": "{}'s last move lost PP!",
+}
+SEED_TEXT = {"ingrain": "{} planted its roots!",
+             "aqua_ring": "{} surrounded itself with a veil of water!",
+             "curse": "{} was cursed!"}
+MOVE_TEXT = {               # moves that report themselves like an ability
+    "destiny-bond": "{} is trying to take its foe with it!",
+    "grudge": "{} wants its foe to bear a grudge!",
+    "snatch": "{} waits for its foe to make a move!",
+    "magnet-rise": "{} levitated with electromagnetism!",
+    "yawn": "{} grew drowsy!", "perish-song": "{} heard the Perish Song!",
+    "nightmare": "{} began having a nightmare!",
+    "foresight": "{} was identified!", "miracle-eye": "{} was identified!",
+    "wish": "{} made a wish!",
+}
+
+
+def _named(table: dict, who: str, d: dict) -> str | None:
+    return next((text.format(who) for key, text in table.items() if d.get(key)),
+                None)
+
+
 def _ability_text(who: str, d: dict) -> str | None:
     if d.get("type"):
         return f"{who} became the {d['type'].title()} type!"
@@ -51,7 +98,9 @@ def _ability_text(who: str, d: dict) -> str | None:
         return f"{who} finally got its act together!"
     if d.get("item_back"):
         return f"{who} harvested its {d['item_back'].replace('-', ' ').title()}!"
-    text = ABILITY_TEXT.get(d["ability"])
+    if d["ability"] == "mimic" and d.get("move"):
+        return f"{who} learned {d['move'].replace('-', ' ').title()}!"
+    text = ABILITY_TEXT.get(d["ability"]) or MOVE_TEXT.get(d["ability"])
     return text.format(who) if text else None
 
 
@@ -127,6 +176,11 @@ def format_event(ev: Event) -> str | None:
         return f"{s}{d['pokemon']} flinched and couldn't move!"
     if t == E.DISOBEYED:
         return s + d["text"].format(d["pokemon"])
+    if t == E.NOTE:
+        return d["text"].format(f"{s}{d['pokemon']}")
+    if t == E.CONFUSED and d.get("infatuated"):
+        return (f"{s}{d['pokemon']} fell in love!" if d.get("start")
+                else f"{s}{d['pokemon']} is in love!")
     if t == E.CONFUSED:
         return (f"{s}{d['pokemon']} became confused!" if d.get("start")
                 else f"{s}{d['pokemon']} is confused!")
@@ -180,8 +234,8 @@ def format_event(ev: Event) -> str | None:
     if t == E.HAZARD_CLEARED:
         return f"The {d['hazard'].replace('-', ' ')} disappeared!"
     if t == E.SCREEN_START:
-        return ("Reflect raised physical defense!" if d["screen"] == "reflect"
-                else "Light Screen raised special defense!")
+        return SCREEN_TEXT.get(d["screen"], "").format(
+            {"p1": "your side", "p2": "the foe's side"}.get(ev.side, "the field"))
     if t == E.SCREEN_END:
         return f"The {d['screen'].replace('-', ' ').title()} wore off!"
     if t == E.PROTECTED:
@@ -194,11 +248,13 @@ def format_event(ev: Event) -> str | None:
     if t == E.DRAGGED:
         return f"{s}{d['pokemon']} was dragged out!"
     if t == E.LEECH_SEED:
-        return f"{s}{d['pokemon']} was seeded!"
+        return _named(SEED_TEXT, f"{s}{d['pokemon']}", d) \
+            or f"{s}{d['pokemon']} was seeded!"
     if t == E.LEECH_DRAIN:
         return f"{s}{d['pokemon']}'s health is sapped by Leech Seed! ({d['amount']})"
     if t == E.TRAPPED:
-        return f"{s}{d['pokemon']} was trapped by {d['move']}!"
+        return _named(TRAP_TEXT, f"{s}{d['pokemon']}", d) \
+            or f"{s}{d['pokemon']} was trapped by {d['move']}!"
     if t == E.TRAP_DAMAGE:
         return f"{s}{d['pokemon']} is hurt by {d['move']}! ({d['amount']})"
     if t == E.TRAP_END:

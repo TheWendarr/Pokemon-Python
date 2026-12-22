@@ -155,19 +155,26 @@ OBJECT_TYPES: dict[str, set[str]] = {
     "trainer": {"display", "facing", "sight", "party", "prize", "flag",
                 "before", "after", "sprite", "visible_if", "visible_unless",
                 "music", "move", "range", "format", "partner",
-                "items", "ai", "rematch", "phone"},
+                "items", "ai", "rematch", "phone", "trainer_class", "style"},
     "item":        {"item", "qty", "flag", "sprite", "visible_if",
                     "visible_unless"},
     "hidden_item": {"item", "qty", "flag", "visible_if", "visible_unless"},
     "boulder":     {"display", "sprite", "visible_if", "visible_unless"},
     "berry_plot":  {"berry", "visible_if", "visible_unless"},
     "honey_tree":  {"sprite", "visible_if", "visible_unless"},
+    # carries the player along a route (pkmn/game/platforms.py); as big as
+    # it is drawn in Tiled
+    "platform":    {"route", "when", "display", "speed", "wait", "sprite",
+                    "visible_if", "visible_unless"},
     "trigger": {"script", "unless_flag", "when", "time"},
     "sign":    {"dialog", "script"},
     "spawn":   set(),
 }
 TRIGGER_WHEN: set[str] = {"step", "enter", "autorun", "parallel",
                           "boulder"}      # a boulder is pushed onto it
+# When a platform goes (`when`): as soon as the player steps onto it, all
+# the time, or only when a script says so.
+PLATFORM_WHEN: set[str] = {"step", "loop", "script"}
 # How people move about on their own (`move`): turn on the spot, walk
 # anywhere within `range` tiles of home, or only along one axis.
 NPC_MOVES: set[str] = {"look", "wander", "horizontal", "vertical"}
@@ -176,6 +183,10 @@ NPC_MOVES: set[str] = {"look", "wander", "horizontal", "vertical"}
 # hardest hit, or also status moves, switching and sending in good matches.
 # Both use the `items` a trainer carries.
 TRAINER_AI: set[str] = {"basic", "smart"}
+# Habits of a smart trainer (`style`, one or several with `|` between):
+# see pkmn/battle/tactics.py. game.json `trainer_classes` can give them to
+# every trainer of a class (pkmn/game/trainer_class.py).
+TRAINER_STYLES: set[str] = {"attacker", "setup", "tricky", "risky", "cautious"}
 
 # ── scripts ──────────────────────────────────────────────────────────
 # Command keys the event runtime (pkmn/game/script.py) implements. A leaf
@@ -195,6 +206,7 @@ SCRIPT_COMMANDS: set[str] = {
     "while", "label", "goto",
     # world / npcs
     "warp", "move_npc", "move_route", "face_npc", "hide_npc", "screen",
+    "move_platform",
     # player
     "set_player", "ask_name", "partner", "phone", "poketch", "weather",
     "ribbon", "give_seals", "seals",

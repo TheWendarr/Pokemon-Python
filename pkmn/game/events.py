@@ -180,8 +180,14 @@ class Event:
         return self._add({"move_route": {"name": name, "route": list(route)}})
     def face_npc(self, name, facing): return self._add({"face_npc": {"name": name, "facing": facing}})
     def hide_npc(self, name): return self._add({"hide_npc": name})
-    def battle(self, party, trainer=None, prize=0, flag=None):
-        b = {"party": party, "prize": prize}
+    def move_platform(self, name, to=None, wait=True):
+        spec = {"name": name, "wait": wait}
+        return self._add({"move_platform": spec if to is None
+                          else {**spec, "to": to}})
+    def battle(self, party, trainer=None, prize=None, flag=None, **more):
+        b = {"party": party, **more}
+        if prize is not None or "trainer_class" not in more:
+            b["prize"] = prize or 0
         if trainer: b["trainer"] = trainer
         if flag: b["flag"] = flag
         return self._add({"battle": b})

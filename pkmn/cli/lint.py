@@ -24,8 +24,8 @@ from ..battle.tactics import parse_items
 from ..core.evolution import KEYS as EVOLUTION_KEYS, SITES as EVOLUTION_SITES
 from ..core.ids import Capability, status_id
 from ..data.repository import GameData
-from ..game import (elevation, partners, poketch, rematch, ribbons, safari,
-                    seals, theme, weather)
+from ..game import (elevation, partners, platforms, poketch, rematch, ribbons,
+                    safari, seals, theme, trainer_class, weather)
 from ..game.assets import Assets
 from ..game.daytime import PHASES
 from ..game.follower import FOLDER
@@ -35,8 +35,10 @@ from ..game.wild import ANYWHERE, SLOT_KEYS
 from ..game.contract import (BASE_LAYER, DIRECTIONS, ELEVATION_LAYER,
                              ELEVATION_PROPS, ENGINE_VERSION, FEATURES,
                              MAP_PROPS, NPC_MOVES, OBJECT_TYPES, OPPOSITE,
+                             PLATFORM_WHEN,
                              RENDER_FLAGS, RULESETS, SCRIPT_COMMANDS, SETTINGS,
-                             TILE_FLAGS, TILE_META, TRAINER_AI, TRIGGER_WHEN,
+                             TILE_FLAGS, TILE_META, TRAINER_AI, TRAINER_STYLES,
+                             TRIGGER_WHEN,
                              WEATHERS, compatible)
 
 DIRS = {"up", "down", "left", "right"}      # sprite facings (not map edges)
@@ -129,8 +131,17 @@ class Lint:
             if item:
                 self.check_item(where, item)
 
-    def check_carried(self, where, items, ai="") -> None:
-        """What a trainer or partner brings besides their party."""
+    def check_carried(self, where, spec) -> None:
+        """What a trainer, a class or a partner brings besides a party."""
+        items, ai = spec.get("items"), spec.get("ai", "")
+        for s in parse_items(spec.get("style")):
+            if s not in TRAINER_STYLES:
+                self.err(where, f"unknown style {s!r} "
+                                f"(known: {sorted(TRAINER_STYLES)})")
+        cls = spec.get("trainer_class")
+        if cls and cls not in trainer_class.known(self.manifest):
+            self.err(where, f"trainer_class {cls!r} is not in game.json "
+                            "trainer_classes")
         try:
             for iid in parse_items(items):
                 self.check_item(where, iid)
@@ -148,7 +159,7 @@ class Lint:
         if set(p) - partners.KEYS:
             self.err(where, f"partner: unknown {sorted(set(p) - partners.KEYS)}")
         self.check_party_spec(where, p["party"])
-        self.check_carried(where, p.get("items"), p.get("ai", ""))
+        self.check_carried(where, p)
         spr = p.get("sprite", "")
         if spr and not os.path.exists(Assets.sheet_path(self.dir, spr)):
             self.err(where, f"partner: sprite sheet {spr!r} not found")
@@ -318,14 +329,14 @@ class Lint:
             for x, y, msg in elevation.validate(cell, tm.width, tm.height):
                 self.err(f"maps/{mid}", f"elevation at ({x}, {y}): {msg}")
 
-    def _blocked(self, tm, x, y) -> bool:
+    def _blocked(self, tm, x, y, flags=("blocked",)) -> bool:
         if not (0 <= x < tm.width and 0 <= y < tm.height):
             return True
         layers = [i for i, l in enumerate(tm.layers)
                   if isinstance(l, pytmx.TiledTileLayer)]
         for li in layers:
             props = tm.get_tile_properties(x, y, li) or {}
-            if props.get("blocked"):
+            if any(props.get(f) for f in flags):
                 return True
         return False
 
@@ -394,8 +405,7 @@ class Lint:
                 if obj.name == "trainer":
                     if p.get("format", "single") not in ("single", "double"):
                         self.err(where, f"trainer at {t}: bad format")
-                    self.check_carried(f"{where} trainer at {t}",
-                                       p.get("items"), p.get("ai", ""))
+                    self.check_carried(f"{where} trainer at {t}", p)
                     for _, again in self.tiers_of(f"{where} trainer at {t}",
                                                   p.get("rematch")):
                         if again != "same":
@@ -411,6 +421,8 @@ class Lint:
                             for o in tm.objects):
                         self.err(where, f"trainer at {t}: no trainer called "
                                         f"{mate!r} on this map")
+                if obj.name == "platform":
+                    self.check_platform(f"{where} platform at {t}", tm, obj, t)
                 if obj.name in ("item", "hidden_item"):
                     self.check_item(f"{where} {obj.name} at {t}",
                                     p.get("item", "?"))
@@ -424,7 +436,7 @@ class Lint:
                                     f"{p['berry']!r}")
                 spr = p.get("sprite", "")
                 if spr and obj.name in ("npc", "trainer", "item", "boulder",
-                                        "honey_tree"):
+                                        "honey_tree", "platform"):
                     if not os.path.exists(Assets.sheet_path(self.dir, spr)):
                         self.err(where, f"{obj.name} at {t}: sprite sheet "
                                         f"{spr!r} not found")
@@ -444,6 +456,36 @@ class Lint:
                                         f"{p.get('when')!r}")
             if not seen_spawn:
                 self.warn(where, "no spawn object")
+
+    def check_platform(self, where, tm, obj, t) -> None:
+        p = obj.properties
+        if p.get("when", "step") not in PLATFORM_WHEN:
+            self.err(where, f"bad 'when' {p.get('when')!r} "
+                            f"(known: {sorted(PLATFORM_WHEN)})")
+        if p.get("when") == "script" and not p.get("display"):
+            self.err(where, "needs a display name for move_platform")
+        try:
+            s = platforms.read(
+                t, max(1, round((obj.width or 0) / tm.tilewidth)),
+                max(1, round((obj.height or 0) / tm.tileheight)), p)
+        except ValueError as e:
+            self.err(where, str(e))
+            return
+        if s.name and sum(o.name == "platform" and o.properties.get("display")
+                          == s.name for o in tm.objects) > 1:
+            self.err(where, f"another platform is called {s.name!r}")
+        if s.speed <= 0:
+            self.err(where, "speed must be above 0")
+        if any(not (0 <= x < tm.width and 0 <= y < tm.height)
+               for x, y in s.swept()):
+            self.err(where, "its route leaves the map")
+            return
+        open_ = [at for at in s.stops
+                 if not any(self._blocked(tm, *c, ("blocked", "surf"))
+                            for c in s.tiles(at))]
+        if open_:
+            self.warn(where, f"stops at {open_[0]} on ground people can walk "
+                             "on without it")
 
     def check_scripts(self):
         def branches(step):
@@ -472,10 +514,26 @@ class Lint:
                 if "battle" in step:
                     b = step["battle"]
                     self.check_party_spec(where, b.get("party", ""))
-                    self.check_carried(where, b.get("items"), b.get("ai", ""))
+                    self.check_carried(where, b)
                     self.check_partner(where, b.get("partner"))
                 if "partner" in step:
                     self.check_partner(where, step["partner"])
+                if "move_platform" in step:
+                    m = step["move_platform"]
+                    m = m if isinstance(m, dict) else {"name": m}
+                    if set(m) - platforms.KEYS:
+                        self.err(where, "move_platform takes name, to and wait")
+                    routes = [o.properties.get("route", "")
+                              for tm in self.maps.values() for o in tm.objects
+                              if o.name == "platform"
+                              and o.properties.get("display") == m.get("name")]
+                    if not routes:
+                        self.err(where, f"no platform called {m.get('name')!r}")
+                    elif m.get("to") is not None and not any(
+                            0 <= int(m["to"]) <= r.count("|") + 1
+                            for r in routes):
+                        self.err(where, f"platform {m['name']!r} has no stop "
+                                        f"{m['to']}")
                 if "poketch" in step:
                     apps = step["poketch"]
                     for a in [apps] if isinstance(apps, str) else apps or []:
@@ -681,6 +739,15 @@ class Lint:
             if not isinstance(r, dict) or set(r) - ribbons.KEYS:
                 self.err(f"game.json ribbons[{rid}]",
                          "takes name, text and color")
+        for cid, c in trainer_class.known(m).items():
+            where = f"game.json trainer_classes[{cid}]"
+            if not isinstance(c, dict) or set(c) - trainer_class.KEYS:
+                self.err(where, f"takes {', '.join(sorted(trainer_class.KEYS))}")
+                continue
+            self.check_carried(where, c)
+            if c.get("sprite") and not os.path.exists(
+                    Assets.sheet_path(self.dir, c["sprite"])):
+                self.err(where, f"sprite sheet {c['sprite']!r} not found")
         for msg in theme.validate(m.get("theme")):
             self.err("game.json theme", msg)
         for text, bg, ratio in theme.low_contrast(m.get("theme")):
@@ -867,6 +934,9 @@ class Lint:
             need("game.json title", title.get("music"))
         need("game.json bike_music",
              (self.manifest.get("settings") or {}).get("bike_music"))
+        for cid, c in trainer_class.known(self.manifest).items():
+            for k in ("music", "victory"):
+                need(f"game.json trainer_classes[{cid}] {k}", c.get(k))
         for mid, tm in self.maps.items():
             need(f"maps/{mid} music", (getattr(tm, "properties", {}) or {}).get("music"))
             for obj in tm.objects:
@@ -929,7 +999,7 @@ class Lint:
         for fn in sorted(os.listdir(self.dir)):
             stem, ext = os.path.splitext(fn)
             if ext != ".png" or stem in ("player", "npc", "tiles", "elevation",
-                                           "item", "boulder"):
+                                           "item", "boulder", "platform"):
                 continue
             if stem not in words and fn not in words:
                 self.warn(fn, "not used by any map, script or the manifest")

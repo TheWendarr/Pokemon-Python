@@ -81,6 +81,7 @@ class E(str, Enum):
 
     SUBSTITUTE_BROKEN = "substitute_broken"
 
+    NOTE = "note"                        # data: text, "{}" is the battler
     EFFECT_SKIPPED = "effect_skipped"    # honest marker for unimplemented effects
     BATTLE_END = "battle_end"
 

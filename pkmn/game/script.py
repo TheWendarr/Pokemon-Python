@@ -37,7 +37,8 @@ import operator
 
 from ..core import breeding, pokerus
 from ..core.pokemon import PokemonState
-from . import partners, poketch, raising, ribbons, safari, seals, weather
+from . import (partners, poketch, raising, ribbons, safari, seals,
+               trainer_class, weather)
 from .contract import SCRIPT_COMMANDS
 from .dialog import DialogScene
 
@@ -450,6 +451,9 @@ class ScriptRunner:
                 self.ow.start_npc_walk(npc, tuple(m["to"]))
                 return WAIT
             return None
+        if key == "move_platform":
+            waits = self.ow.fleet.send(step["move_platform"], self)
+            return WAIT if waits else None
         if key == "move_route":
             m = step["move_route"]
             npc = self.ow.find_npc(m["name"])
@@ -461,7 +465,7 @@ class ScriptRunner:
             if self.parallel:
                 return None
             from .battle_scene import BattleScene
-            b = step["battle"]
+            b = trainer_class.fill(self.game, step["battle"])
             party = parse_party(b["party"], st.data, st.rng)
             self.pending_battle = b
             partner = partners.of_step(b, st)
@@ -474,6 +478,8 @@ class ScriptRunner:
                                        owners=b.get("owners"),
                                        items=b.get("items"),
                                        ai=b.get("ai", ""),
+                                       style=b.get("style", ""),
+                                       leader=bool(b.get("leader")),
                                        music=b.get("music") or None,
                                        victory=b.get("victory") or None,
                                        portrait=(b.get("portrait")

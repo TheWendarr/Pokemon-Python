@@ -33,7 +33,9 @@ The engine never blocks on input — it is equally driveable by a CLI loop, a py
 
 ### Move execution
 
-`MoveEffect` mirrors PokeAPI's move meta (ailment, chances, stat changes, drain/recoil, hit counts, healing). A single interpreter in `battle/moves.py` handles the common cases from metadata alone; special-case moves register named handlers (`@handler("rest")`). Unknown effects emit `EFFECT_SKIPPED` rather than failing silently — `pkmn-coverage` measures the gap.
+`MoveEffect` mirrors PokeAPI's move meta (ailment, chances, stat changes, drain/recoil, hit counts, healing). A single interpreter in `battle/moves.py` handles the common cases from metadata alone; special-case moves register named handlers (`@handler("rest")`). Unknown effects emit `EFFECT_SKIPPED` rather than failing silently — `pkmn-coverage` measures the gap. What single moves add to that (power by circumstance, conditions to fail, effects after the hit) is in tables and small functions in `battle/special.py`; the interpreter calls them at fixed points: `fails`, `begin`, `power`, `after`.
+
+A turn is a queue of actions, `_queue`. Moves can reorder it (After You, Quash) and Pursuit takes its action out early. U-turn, Volt Switch and Baton Pass call `eng.pivot`: the turn stops in `WAITING_REPLACEMENT`, and `submit_replacement` plays the rest of it, so its events can include faints.
 
 ### Abilities and held items (`pkmn/battle/passives.py`)
 
@@ -51,7 +53,7 @@ Known simplifications (documented as decisions, not surprises):
 - Modifier rounding uses plain floors rather than round-half-down; damage can differ by 1 in rare rolls.
 - Sleep counter semantics: counter = failed turns; Rest = exactly 2.
 - Capture uses 4 shake checks; no critical-capture mechanic.
-- Baton Pass sends a random able bench member; stages and passable volatiles carry over.
+- Ally Switch always fails.
 
 ---
 
@@ -94,6 +96,8 @@ Multi-Z layers: tile layers carry an integer `z` property. `_merged(x, y, player
 ### Overworld scene (`pkmn/game/overworld.py`)
 
 Grid movement with pixel interpolation (so motion looks smooth at any frame rate). NPC collision + interaction, warp handling, encounter rolls, trainer line-of-sight. The surf mount, Cut clearing, Rock Smash clearing, Waterfall blocking, dark-cave overlay, day/night tinting, and seamless edge crossing all live here.
+
+Moving platforms are in `platforms.py`. `trainer_class.py` merges a trainer's class from `game.json` with what the trainer sets itself.
 
 ### Battle scene (`pkmn/game/battle_scene.py` and friends)
 

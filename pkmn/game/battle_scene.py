@@ -87,9 +87,11 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
                  music: str | None = None, victory: str | None = None,
                  portrait: str | None = None, flees: bool = False,
                  items=None, ai: str = "", owners: list | None = None,
-                 partner: dict | None = None):
+                 partner: dict | None = None, style: str = "",
+                 leader: bool = False):
         """`items` and `ai`: what a trainer carries and how they choose
-        (contract.TRAINER_AI). `owners`: which of two foes each party
+        (contract.TRAINER_AI, `style`: TRAINER_STYLES). `leader`: a gym
+        leader, whom it means something to face. `owners`: which of two foes each party
         member belongs to. `partner`: who fights at the player's side
         (partners.py), always two on two."""
         super().__init__(game)
@@ -119,11 +121,13 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
                                 wild=wild, rng=st.rng,
                                 dex_caught=len(st.caught), format=format,
                                 owners=sides)
+        self.eng.terrain = self.backdrop      # for Nature Power
         self.eng.obey_cap = obedience.cap(
             game.setting("obedience", False), len(st.badges))
         self.bursts: dict = {}           # battler key -> seals.Burst
         self.partner_ai = self.partner and self._trainer_ai(
-            P1, self.partner.get("items"), self.partner.get("ai", ""))
+            P1, self.partner.get("items"), self.partner.get("ai", ""),
+            self.partner.get("style", ""))
         # Doubles UI: collected per-slot move choices, and which slot we are
         # currently picking a move for.
         self.pending_actions: list = []
@@ -131,7 +135,8 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
         self.target_choice = 0
         for fp in foe_party:                 # Pokedex: these have been seen
             st.register_seen(fp.species_id)
-        self.ai = (self._trainer_ai(P2, items, ai) if not wild
+        self.leader = leader
+        self.ai = (self._trainer_ai(P2, items, ai, style) if not wild
                    else FleeingAI(P2, st.rng) if flees
                    else RandomAI(P2, st.rng))
         default = "battle_wild" if wild else "battle_trainer"
@@ -195,12 +200,12 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
         self.intro_focus = getattr(below, "player_screen_pos", lambda: None)()
         self._enqueue_intro(trainer_name)
 
-    def _trainer_ai(self, side, items, ai: str):
+    def _trainer_ai(self, side, items, ai: str, style: str = ""):
         smart = (ai or self.game.setting("trainer_ai", "basic")) == "smart"
         if not smart and not items:
             return GreedyAI(side, self.game.state.rng)
         return TrainerAI(side, self.game.state.rng, items=items or (),
-                         smart=smart)
+                         smart=smart, style=style)
 
     # ── input ────────────────────────────────────────────────────────
     def handle(self, inp) -> None:
@@ -378,7 +383,7 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
         if eng.phase == Phase.WAITING_REPLACEMENT:
             if idx in eng.bench(P1):
                 self.cursors["moves"] = 0
-                self._enqueue(eng.submit_replacement(P1, idx))
+                self._replace(P1, idx)
                 self._auto_replace_foe()
                 self.mode = "anim"
                 self.cur = None

@@ -30,7 +30,7 @@ is not started.
 | Weather on maps | Done | eleven kinds, daily draws, script command `weather` |
 | Field poison | Done | setting `field_poison` |
 | Money loss on whiting out | Done | setting `whiteout_loss` |
-| Gym and gimmick maps | Part | ice, spin tiles and boulder triggers; no moving platforms, no Distortion World |
+| Gym and gimmick maps | Part | ice, spin tiles, boulder triggers and moving platforms (object `platform`); no Distortion World |
 
 ## Wild Pokémon
 
@@ -49,7 +49,7 @@ is not started.
 | Feature | State | Notes |
 |---|---|---|
 | Every evolution method, trades included | Done | Beauty works but nothing raises it yet |
-| Friendship | Done | gym-leader bonus not hooked up |
+| Friendship | Done | the gym-leader bonus needs a trainer class with `leader` |
 | Exp. Share, Lucky Egg, EV items | Done | |
 | PC boxes, nicknames | Done | |
 | In-game trades | Done | |
@@ -65,9 +65,9 @@ is not started.
 | Feature | State | Notes |
 |---|---|---|
 | Single and double battles, items, catching | Done | |
-| Moves | Part | every move can be used, but about 30 only do plain damage: no switch after U-turn or Volt Switch, no item taken by Thief or Knock Off, no bonus for Facade, Payback, Brine, Rollout and others; Hidden Power has no type or power of its own. Twelve do no damage: Beat Up, Bide, Endeavor, Final Gambit, Fling, Magnitude, Metal Burst, Natural Gift, Present, Psywave, Spit Up, Trump Card |
+| Moves | Done | all 559 (Gen 1-5) with their own effects, by Gen 5 rules; only Ally Switch (Gen 5) always fails |
 | Abilities | Done | all 164 (Gen 1-5); outside battle with the setting `field_abilities`, except Compound Eyes (the data has no wild held items) |
-| Trainer AI | Part | status moves, items, switching; no switching in double battles, no per-class behaviour |
+| Trainer AI | Done | status moves, items, switching in single and double battles; `trainer_classes` and `style` |
 | Tag battles with a partner on your side | Done | |
 | Vs. Seeker, phone rematches | Done | |
 | Battle Frontier | None | |
