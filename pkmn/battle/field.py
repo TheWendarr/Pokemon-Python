@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-WEATHERS = ("rain", "sun", "sandstorm", "hail")
+WEATHERS = ("rain", "sun", "sandstorm", "hail", "fog")
 
 
 @dataclass

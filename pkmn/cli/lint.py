@@ -103,6 +103,37 @@ class Lint:
             if item:
                 self.check_item(where, item)
 
+    def check_region_map(self) -> None:
+        """region_map.json: every place needs a name, a cell and maps that
+        exist; the picture has to be there."""
+        where, path = "region_map.json", os.path.join(self.dir, "region_map.json")
+        if not os.path.exists(path):
+            return
+        try:
+            with open(path, encoding="utf-8") as f:
+                spec = json.load(f)
+        except ValueError as e:
+            self.err(where, f"invalid JSON: {e}")
+            return
+        for region in spec if isinstance(spec, list) else [spec]:
+            if not isinstance(region, dict):
+                self.err(where, "a region must be an object")
+                continue
+            img = region.get("image")
+            if img and not os.path.exists(os.path.join(self.dir, img)):
+                self.err(where, f"image {img!r} not found")
+            if not region.get("places"):
+                self.err(where, "a region needs `places`")
+            for p in region.get("places") or []:
+                name = p.get("name")
+                if not name:
+                    self.err(where, f"a place has no name: {p}")
+                if not all(isinstance(p.get(k), int) for k in ("x", "y")):
+                    self.err(where, f"place {name!r} needs whole numbers x and y")
+                for mid in p.get("maps", []):
+                    if mid not in self.maps:
+                        self.err(where, f"place {name!r}: map {mid!r} not found")
+
     def check_item(self, where, iid):
         if self.data.item(iid) is None:
             self.err(where, f"unknown item {iid!r}")
@@ -443,6 +474,7 @@ class Lint:
                       f"(under {theme.MIN_CONTRAST}:1, hard to read)")
         for iid in m.get("bag", {}):
             self.check_item("game.json bag", iid)
+        self.check_region_map()
         for spr in ("player.png", "npc.png"):
             if not os.path.exists(os.path.join(self.dir, spr)):
                 self.err(spr, "missing sprite sheet")
@@ -608,6 +640,8 @@ class Lint:
         title = self.manifest.get("title") or {}
         if isinstance(title, dict):
             need("game.json title", title.get("music"))
+        need("game.json bike_music",
+             (self.manifest.get("settings") or {}).get("bike_music"))
         for mid, tm in self.maps.items():
             need(f"maps/{mid} music", (getattr(tm, "properties", {}) or {}).get("music"))
             for obj in tm.objects:

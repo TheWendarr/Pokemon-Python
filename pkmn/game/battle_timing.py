@@ -19,6 +19,7 @@ _BACKDROPS = {
 _WEATHER_SKY = {
     "rain": (150, 164, 186), "sun": (250, 226, 168),
     "sandstorm": (222, 198, 150), "hail": (214, 230, 240),
+    "fog": (206, 212, 220),
 }
 
 # UI colours

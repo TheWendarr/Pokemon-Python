@@ -186,6 +186,10 @@ class Game:
             return own[name]
         return contract.RULESETS.get(own.get("ruleset"), {}).get(name, default)
 
+    def overworld(self):
+        """The overworld scene, wherever it is in the stack, or None."""
+        return next((s for s in self.scenes if hasattr(s, "world")), None)
+
     def current_map(self):
         """The map the player is on, or None outside the overworld."""
         for sc in reversed(self.scenes):

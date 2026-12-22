@@ -436,7 +436,7 @@ class ScriptRunner:
             b = step["battle"]
             party = parse_party(b["party"], st.data, st.rng)
             self.pending_battle = b
-            weather = (self.ow.map.props.get("weather")
+            weather = (self.ow.weather()
                        if getattr(self.ow, "map", None) is not None else None)
             self.game.push(BattleScene(self.game, party, wild=False,
                                        trainer_name=b.get("trainer"),

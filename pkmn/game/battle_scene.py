@@ -158,7 +158,7 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
         self.ball_pos = None              # resting ball position when absorbed
         self._ball_img = None             # cached pokeball surface
 
-        if weather in ("rain", "sun", "sandstorm", "hail"):
+        if weather in ("rain", "sun", "sandstorm", "hail", "fog"):
             ev: list = []
             self.eng.set_weather(weather, -1, ev)
             self.eng.log.extend(ev)

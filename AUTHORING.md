@@ -115,6 +115,7 @@ All optional. Most features default `true`; most settings have sensible defaults
   "pokedex":          true,
   "controls":         true,
   "badges":           false,
+  "region_map":       false,
   "fly":              false
 },
 "settings": {
@@ -130,7 +131,9 @@ All optional. Most features default `true`; most settings have sensible defaults
 ```
 
 `badges: true` adds a Badge screen to the pause menu.
-`fly: true` adds the Fly / Town Map scene (requires `can_fly` flag and `fly_name` on maps).
+`fly: true` adds FLY (requires the `can_fly` flag and `fly_name` on maps).
+`region_map: true` adds MAP; see *Region map*.
+`bike_music`: song that plays while cycling (default: the map's own).
 `daynight`: `"auto"` follows the system clock, `"off"` disables tinting, a phase name pins one phase.
 Override `daynight` at launch: `--time auto|off|morning|day|evening|night|<hour 0-23>`.
 `text_speed`: how fast dialog and battle text appear letter by letter —
@@ -222,7 +225,8 @@ evolution item is an error.
 
 | Property | Meaning |
 |----------|---------|
-| `weather` | `"rain"`, `"sun"`, `"sandstorm"`, or `"hail"` — tints the overworld and opens battles under that weather |
+| `weather` | `"rain"`, `"sun"`, `"sandstorm"`, `"hail"` or `"fog"` — shows on the overworld and opens battles under that weather. Fog lowers accuracy and is gone for a player with `can_defog`. `"snow"` is only for show |
+| `bike` | `true` or `false` — whether the player may cycle here (default: yes on seamless maps, no elsewhere) |
 | `encounter_chance` | 1-in-N per grass/surf step (overrides manifest setting) |
 | `music` | track name for this map |
 | `battle_bg` | battle backdrop: `"field"` (default), `"forest"`, `"cave"`, `"water"`, `"sand"`, `"snow"`, `"mountain"`, `"indoor"` |
@@ -234,7 +238,7 @@ evolution item is an error.
 | `evolution_site` | `"moss"`, `"ice"` or `"magnetic"`: gaining a level on this map evolves the species that need such a place (Eevee, Magneton, Nosepass) |
 | `place` | Name of the place this map belongs to. A sign with it slides in when the player arrives from somewhere else; maps without one (houses, side rooms) count as part of the last place |
 | `elev_base` | Whole number added to this map's heights when they are compared with a neighbour's across a seamless edge (see *Elevation and stairs*) |
-| `fly_name` | Display name in the Fly / Town Map scene. Only maps with this appear as Fly destinations. |
+| `fly_name` | Display name on the Fly screen. Only maps with this appear as Fly destinations. |
 
 ---
 
@@ -250,6 +254,10 @@ A tile with no flags is plain walkable ground.
 | `cuttable` | Cleared by Cut (`can_cut`), then walkable for the session |
 | `rock_smash` | Cleared by Rock Smash (`can_rock_smash`), then walkable |
 | `waterfall` | Surf tile that blocks upward movement without `can_waterfall` |
+| `rock_climb` | Rock wall — A with `can_rock_climb` climbs over the whole run of these tiles, up, down or across |
+| `whirlpool` | Goes with `surf` — A with `can_whirlpool` crosses it while surfing |
+| `bike_only` | Rail or cycling road — entered only on the bicycle, and the player can't get off on it |
+| `mud_slope` | Moving up it needs the bicycle in high gear; every other direction is open |
 | `counter` | Solid; pressing A at it talks to the NPC standing on the far side (nurses, clerks) |
 | `headbutt_tree` | Rolls the map's `headbutt` encounter table when A is pressed with `can_headbutt` |
 | `ledge_down / _up / _left / _right` | One-way ledge: hop two tiles in that direction; blocked from any other side |
@@ -339,9 +347,43 @@ Grant via script (`{"set_flag": "can_surf"}`) or in the manifest's `flags` array
 | `can_flash` | Halves encounter rate; illuminates `dark_cave` maps |
 | `can_fly` | Opens the Fly / Town Map scene from the pause menu (`"fly": true` in features required) |
 | `can_strength` | A at a `boulder` offers to use Strength; boulders on the map can then be pushed until the player leaves it |
+| `can_rock_climb` | A at a `rock_climb` wall climbs it in one go |
+| `can_whirlpool` | A at a `whirlpool` while surfing crosses it |
+| `can_defog` | Fog is lifted on every map with `weather: "fog"` |
+| `can_bike` | Only for `gates.json`: the checker may use `bike_only` tiles and `mud_slope`. In play the player needs the `bicycle` item |
 | `can_dive` | Reserved — underwater dive tiles (forthcoming) |
 
 Ledges need no capability — they are pure tile behavior.
+
+### Bicycle
+
+Give the player the `bicycle` item. Using it from the bag gets on or off;
+Select on it in the bag registers it, and Select in the field then uses it.
+On the bicycle B changes between low gear (running speed) and high gear
+(twice that). Surfing, climbing and maps where `bike` is off end the ride.
+Draw the rider in `player-bike.png` (or `<sheet>-bike.png` next to a sheet
+chosen with `set_player`), laid out like `player.png`; without one a plain
+bicycle is drawn under the walking sprite.
+
+### Region map
+
+The Town Map item and the pause menu's MAP open it, and FLY uses it when
+every place that can be flown to is on it (a list otherwise). It is drawn
+from the seamless maps: visited ones in miniature, the rest as blank
+shapes, with a dot for each map that has a `place` or `fly_name`. Houses
+count as part of the town their door leads to.
+
+To use your own picture, add `region_map.json` to the game folder:
+
+```json
+{"name": "Isle", "image": "region.png", "cell": 8, "places": [
+  {"name": "Port Town", "maps": ["port", "port_house"],
+   "x": 3, "y": 5, "w": 2, "h": 1, "about": "A windy harbour."}]}
+```
+
+`x`, `y`, `w`, `h` count cells of `cell` pixels. `about` shows once the
+player has been there. A list of such objects makes several regions, and
+Select turns the page.
 
 ---
 

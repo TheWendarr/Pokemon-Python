@@ -73,6 +73,10 @@ class Capability(str, Enum):
     DIVE = "can_dive"              # dive into / out of underwater tiles
     FLY = "can_fly"                # open the Town Map to fly
     HEADBUTT = "can_headbutt"      # headbutt trees for encounters
+    ROCK_CLIMB = "can_rock_climb"  # scale rock_climb walls
+    WHIRLPOOL = "can_whirlpool"    # cross whirlpool tiles while surfing
+    DEFOG = "can_defog"            # see through fog
+    BIKE = "can_bike"              # ride without holding a Bicycle item
 
     def __str__(self) -> str:
         return self.value

@@ -124,7 +124,7 @@ def test_menu_unfold_and_low_hp_pulse():
 
 def test_weather_particles_and_gusts():
     from pkmn.game.weather_fx import COUNT, Weather
-    for kind in ("rain", "hail", "sandstorm", "sun"):
+    for kind in ("rain", "hail", "sandstorm", "sun", "fog", "snow"):
         w = Weather(kind, (400, 300), seed=1)
         assert w.active() == COUNT[kind]
         surf = pygame.Surface((400, 300))
@@ -143,7 +143,7 @@ def test_weather_particles_and_gusts():
     assert rain.splashes                       # drops landed and splashed
     assert Weather("rain", (400, 300), density=0.6).active() == 24
     with pytest.raises(ValueError):
-        Weather("fog", (10, 10))
+        Weather("meteors", (10, 10))
 
 
 # ── 2.4 / 2.5 move effects ───────────────────────────────────────────

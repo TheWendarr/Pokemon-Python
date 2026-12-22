@@ -33,6 +33,11 @@ OPPOSITE: dict[str, str] = {"up": "down", "down": "up",
                             "left": "right", "right": "left"}
 
 
+# Terrain crossed in one go by pressing A: tile flag -> what it takes.
+CROSSINGS: dict[str, Capability] = {"rock_climb": Capability.ROCK_CLIMB,
+                                    "whirlpool": Capability.WHIRLPOOL}
+
+
 @dataclass(frozen=True)
 class Pos:
     """Where a walker stands: a tile on a map, at an elevation."""
@@ -58,6 +63,7 @@ class Step:
       walk    a normal step onto land
       surf    a step onto water (the walker must be able to surf)
       ledge   a one-way hop over a ledge, landing two tiles away
+      cross   over a rock_climb wall or a whirlpool, several tiles at once
       bump    the way is solid, or a cliff or the side of a staircase
               (the overworld plays the bump sound)
       stop    a ledge with a blocked landing: nothing happens, silently
@@ -82,16 +88,22 @@ class Nav:
     clear_obstacles
               treat Cut / Rock Smash obstacles as open when the walker
               has the capability (reachability checks; in play the
-              obstacle is cleared by pressing A first).
+              obstacle is cleared by pressing A first). Walls and
+              whirlpools (CROSSINGS) count the same way, and so does the
+              bicycle, with can_bike.
+    bike      bike() -> the gear the walker cycles in: "", "low" or "high".
     """
 
     def __init__(self, world, flags: Container[str] = frozenset(),
                  occupied: Callable[[str, int, int], bool] | None = None,
-                 *, clear_obstacles: bool = False):
+                 *, clear_obstacles: bool = False,
+                 bike: Callable[[], str] | None = None):
         self.world = world
         self.flags = flags
         self.occupied = occupied or (lambda map_id, x, y: False)
         self.clear_obstacles = clear_obstacles
+        self.bike = bike or (lambda: "high" if clear_obstacles
+                             and Capability.BIKE in flags else "")
 
     # ── cell queries (seamless-aware) ────────────────────────────────
     def resolve(self, pos: Pos):
@@ -189,6 +201,13 @@ class Nav:
         edges crossed to get there; see `can_cross`.)"""
         if self.is_occupied(pos):
             return False
+        m = self.tile_flags(pos)
+        if any(m.get(f) for f in CROSSINGS):    # only by `crossing`
+            return False
+        if m.get("bike_only") and not self.bike():
+            return False
+        if m.get("mud_slope") and facing == "up" and self.bike() != "high":
+            return False
         if self.is_surf(pos):                   # water: only if able to surf
             if not (surfing or Capability.SURF in self.flags):
                 return False
@@ -201,9 +220,30 @@ class Nav:
         opposite side? (block_up / block_down / ... tile flags.)"""
         return self.passable(src, d) and self.passable(dst, OPPOSITE[d])
 
+    def crossing(self, at: Pos, d: str, surfing: bool = False) -> tuple | None:
+        """What A does at a wall or whirlpool in front: (tile flag, Step),
+        the step landing on the first tile past it, or a failed one when
+        there is no footing there. None: nothing of the kind ahead."""
+        nxt = at.moved(d)
+        kind = next((f for f in CROSSINGS if self.tile_flags(nxt).get(f)), None)
+        if kind is None:
+            return None
+        n = 1
+        while self.tile_flags(nxt).get(kind) and n < 64:
+            nxt, n = nxt.moved(d), n + 1
+        wet = kind == "whirlpool"
+        if (surfing or not wet) and self.can_enter(nxt, d, surfing) \
+                and self.is_surf(nxt) == wet:
+            return kind, Step(True, "cross", nxt, n)
+        return kind, Step(False, "bump")
+
     def step(self, at: Pos, facing: str, surfing: bool = False) -> Step:
         """Try one step from `at` toward `facing`."""
         nxt = at.moved(facing)
+        if self.clear_obstacles:
+            over = self.crossing(at, facing, surfing)
+            if over and CROSSINGS[over[0]] in self.flags:
+                return over[1]
         if self.has_ledge(nxt, facing):          # one-way ledge: hop over it
             land = nxt.moved(facing)
             if (not self.blocked(land) and not self.is_surf(land)

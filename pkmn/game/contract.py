@@ -58,6 +58,10 @@ TILE_FLAGS: set[str] = {
     "waterfall",       # surf tile that blocks upward movement without can_waterfall
     "headbutt_tree",   # tree that rolls a headbutt encounter when bumped (A)
     "counter",         # A at it talks to the NPC standing behind it
+    "rock_climb",      # wall scaled with A in one go (needs can_rock_climb)
+    "whirlpool",       # surf tile crossed with A (needs can_whirlpool)
+    "bike_only",       # rail or cycling road: entered only on a bicycle
+    "mud_slope",       # climbed (moving up) only on a bicycle in high gear
     "z_up",            # integer: absolute Z level the player moves TO (top end of staircase)
     "z_down",          # integer: absolute Z level the player moves TO (bottom end of staircase)
     *LEDGE_FLAGS.values(),   # one-way ledges: jumped over in that direction
@@ -105,6 +109,7 @@ MAP_PROPS: set[str] = (
      "cave_encounters",  # bool: every step rolls the map's `cave` table
      "evolution_site",  # "moss", "ice" or "magnetic": levelling up here
                         # evolves the species that need such a place
+     "bike",            # bool: cycling allowed (default: on seamless maps)
      "place",           # name on the sign that slides in when you arrive
      "elev_base",       # int added to this map's heights when they are
                         # compared across a seamless edge (both maps need it)
@@ -112,7 +117,9 @@ MAP_PROPS: set[str] = (
     | {f"connect_{d}" for d in DIRECTIONS}
     | {f"offset_{d}" for d in DIRECTIONS}
 )
-WEATHERS: set[str] = {"rain", "sun", "sandstorm", "hail"}
+WEATHERS: set[str] = {"rain", "sun", "sandstorm", "hail",
+                      "fog",       # clears for a player with can_defog
+                      "snow"}      # light snow: only for show
 
 # Each edge's connection resolves an off-map tile into a neighbour. The
 # rule (mirroring Gen 1): the perpendicular axis is shifted by `offset`,
@@ -182,6 +189,7 @@ FEATURES: set[str] = {
     "move_replacement", "running",
     "menu_party", "menu_bag", "saving", "pokedex", "controls",
     "badges",   # badge display in the pause menu
+    "region_map",  # MAP in the pause menu (default off)
     "fly",      # Town Map / Fly scene accessible when can_fly is set
 }
 
@@ -192,6 +200,7 @@ SETTINGS: set[str] = {
     "audio_volume", "music_volume", "sfx_volume", "midi",   # pkmn/game/audio.py
     "font",          # TTF/OTF path in the game folder; default: built-in pixel font
     "text_speed",    # "slow" | "mid" | "fast" | "instant" (dialog reveal)
+    "bike_music",    # song that plays while cycling
     "stairs_speed",  # walk speed on stairs and ladders, x normal (default 0.75)
     "ruleset",       # "gen4": see RULESETS below
     "exp_formula",   # "scaled" (default, by level difference) or "flat"

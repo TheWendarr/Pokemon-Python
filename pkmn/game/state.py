@@ -36,6 +36,8 @@ class GameState:
     player_name: str = ""     # chosen with set_player; fills {player} in text
     player_sprite: str = ""   # character sheet; "" -> the game's player.png
     steps: int = 0            # tiles walked, ever
+    bike: str = ""            # "" on foot, else the gear: "low" or "high"
+    registered: str = ""      # key item SELECT uses
     plots: dict = field(default_factory=dict)  # berry plots (core/berries.py)
     names: dict = field(default_factory=dict)  # ask_name answers: {rival} in text
     playtime: float = 0.0     # seconds played (counted while not on the title)
@@ -122,6 +124,18 @@ class GameState:
     def can_headbutt(self) -> bool:
         return Capability.HEADBUTT in self.flags
 
+    @property
+    def can_rock_climb(self) -> bool:
+        return Capability.ROCK_CLIMB in self.flags
+
+    @property
+    def can_whirlpool(self) -> bool:
+        return Capability.WHIRLPOOL in self.flags
+
+    @property
+    def can_defog(self) -> bool:
+        return Capability.DEFOG in self.flags
+
     # ── persistence ──────────────────────────────────────────────────
     def to_dict(self) -> dict:
         return {"version": 2,
@@ -143,6 +157,7 @@ class GameState:
                 "player_sprite": self.player_sprite,
                 "names": dict(self.names),
                 "steps": self.steps,
+                "bike": self.bike, "registered": self.registered,
                 "plots": {k: dict(v) for k, v in self.plots.items()},
                 "playtime": round(self.playtime, 1)}
 
@@ -172,6 +187,8 @@ class GameState:
         st.player_name = d.get("player_name", "")
         st.player_sprite = d.get("player_sprite", "")
         st.steps = int(d.get("steps", 0))
+        st.bike = d.get("bike", "")
+        st.registered = d.get("registered", "")
         st.plots = {k: dict(v) for k, v in d.get("plots", {}).items()}
         st.names = {str(k): str(v) for k, v in d.get("names", {}).items()}
         st.playtime = float(d.get("playtime", 0) or 0)

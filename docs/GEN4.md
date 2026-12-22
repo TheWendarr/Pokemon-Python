@@ -21,12 +21,13 @@ is not started.
 | Trainers by sight, double and partner trainers | Done | |
 | Cut, Rock Smash, Surf, Waterfall, Flash, Headbutt | Done | Headbutt is HGSS |
 | Strength | Done | boulders return when the map reloads |
-| Fly | Part | a list of places, not a region map |
-| Rock Climb, Defog, Whirlpool | None | |
-| Bicycle | None | |
-| Region map | None | |
+| Fly | Done | picked on the region map |
+| Rock Climb, Defog, Whirlpool | Done | |
+| Dive | None | not in Gen 4 |
+| Bicycle | Done | two gears, slopes, cycling-only tiles; no ramps to jump |
+| Region map | Done | drawn from the maps, or from the game's own picture |
 | Day and night by the clock | Done | |
-| Weather on maps | Part | rain and sand drawn; hail and sun only tint; no fog or snow |
+| Weather on maps | Part | rain, sand, fog and snow drawn; hail and sun only tint |
 | Field poison | None | |
 | Money loss on whiting out | None | |
 | Gym and gimmick maps (ice, spin tiles, Distortion World) | None | boulder triggers exist |

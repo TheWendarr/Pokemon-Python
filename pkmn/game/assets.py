@@ -69,6 +69,18 @@ class Assets:
         except (pygame.error, FileNotFoundError):
             self.player, self.player_h = self._default_player
 
+    def cycling(self) -> tuple | None:
+        """The player's cycling sheet: `player-bike.png`, or `<sheet>-bike`
+        beside a sheet chosen with set_player. None if there isn't one."""
+        name = f"{self.player_sprite or 'player'}-bike"
+        if name not in self._sheets:
+            try:
+                self._sheets[name] = self._char_sheet(
+                    self.sheet_path(self.root, name))
+            except (pygame.error, FileNotFoundError):
+                self._sheets[name] = None
+        return self._sheets[name]
+
     def character(self, sprite: str = "") -> tuple:
         """(frames by facing, frame height) for a named NPC sheet.
 

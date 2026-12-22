@@ -4,6 +4,18 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Getting around
+- Region map (feature `region_map`, or the Town Map item), drawn from the
+  seamless maps or from your own picture in `region_map.json`. Fly
+  destinations are picked on it.
+- Bicycle with two gears, its own music (`bike_music`), a map property
+  (`bike`) and the tile flags `bike_only` and `mud_slope`.
+- Rock Climb (`rock_climb` tiles) and Whirlpool (`whirlpool` tiles).
+- Weather `fog`, lifted by `can_defog`, and `snow` for show. In battle
+  fog lowers accuracy.
+- The move Defog clears hazards, screens and fog.
+- Select uses a key item registered in the bag.
+
 ### Map objects
 - New objects: `item` balls, `hidden_item` with a working Dowsing
   Machine, `boulder` to push with Strength, and `berry_plot` with

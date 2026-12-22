@@ -15,6 +15,7 @@ from .pause import ControlsScene
 from .pause import BadgesScene
 from .pause import FlyScene
 from .party import HeldItemPicker
+from .townmap import TownMapScene
 
 __all__ = ["nav_list", "PauseScene", "PartyScene", "SummaryScene", "PokedexScene", "BagScene", "PCScene", "ChoiceScene", "ShopScene", "ControlsScene", "BadgesScene", "FlyScene", "HeldItemPicker",
-           "NameEntryScene"]
+           "NameEntryScene", "TownMapScene"]

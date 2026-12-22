@@ -259,7 +259,7 @@ class TileMap:
         if (x, y) in self.smashed:                  # smashed -> walkable
             return False
         p = self._merged(x, y, player_z)
-        if p.get("blocked"):
+        if p.get("blocked") or p.get("rock_climb"):
             return True
         return any(p.get(f) for f in LEDGE_FLAGS.values())   # ledges block
 

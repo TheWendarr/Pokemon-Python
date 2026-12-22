@@ -11,6 +11,7 @@ from ..config import (A, B, DOWN, LEFT, LOGICAL_H, LOGICAL_W, RIGHT,
                       SCALE as S, UP)
 from ..dialog import (BOX_BORDER, DialogScene, draw_box, draw_panel, fit_text,
                       PANEL_DARK, PANEL_MID, TEXT, wrap_text)
+from ..keybinds import SELECT
 from ..scene import Scene
 from ..ui import draw_backdrop, draw_cursor
 from .common import nav_list
@@ -193,6 +194,9 @@ class BagScene(Scene):
         if B in inp.pressed:
             self.game.audio.play_sfx("menu_back")
             self.game.pop()
+        elif SELECT in inp.pressed and self.items() and self.battle is None:
+            self._register(self.items()[min(self.cursor,
+                                            len(self.items()) - 1)][0])
         elif A in inp.pressed and self.items():
             item_id = self.items()[min(self.cursor, len(self.items()) - 1)][0]
             it = self.game.data.item(item_id)
@@ -207,6 +211,19 @@ class BagScene(Scene):
                                   verb="Give")
             else:
                 self.note = "There's no use for that right now."
+
+    def _register(self, item_id) -> None:
+        """SELECT on a key item: use it from the field with SELECT."""
+        it, st = self.game.data.item(item_id), self.game.state
+        if it is None or it.pocket != "key":
+            return
+        if st.registered == item_id:
+            st.registered = ""
+            self.note = f"{it.name} is no longer registered."
+        else:
+            st.registered = item_id
+            self.note = f"{it.name} registered: press Select to use it."
+        self.game.audio.play_sfx("menu_select")
 
     # ── choosing a target ────────────────────────────────────────────
     def _pick_target(self, item_id, it, then, verb="Use") -> None:
@@ -345,8 +362,22 @@ class BagScene(Scene):
             st.bag[item_id] = st.bag.get(item_id, 0) - 1
             self.note = f"Used {name}! Wild Pokemon will stay away ({steps})."
             return True
+        if item_id in ("bicycle", "mach-bike", "acro-bike"):
+            ow = self.game.overworld()
+            self.note = ow.toggle_bike() if ow else "You can't cycle here."
+            if not self.note:                  # straight off, or on foot
+                while self.game.top is not ow:
+                    self.game.pop()
+            return True
+        if item_id == "town-map":
+            from .townmap import TownMapScene
+            if TownMapScene.can_show(self.game):
+                self.game.push(TownMapScene(self.game))
+            else:
+                self.note = "There is no map of this place."
+            return True
         if item_id in ("dowsing-machine", "itemfinder"):
-            ow = next((s for s in self.game.scenes if hasattr(s, "dowse")), None)
+            ow = self.game.overworld()
             self.note = ow.dowse() if ow else "There's no response."
             return True
         if item_id == "escape-rope":

@@ -23,8 +23,8 @@ import pygame
 from . import anim
 from .config import SCALE as S
 
-KINDS = ("rain", "sun", "sandstorm", "hail")
-COUNT = {"rain": 40, "sandstorm": 48, "hail": 22, "sun": 3}
+KINDS = ("rain", "sun", "sandstorm", "hail", "fog", "snow")
+COUNT = {"fog": 7, "snow": 44, "rain": 40, "sandstorm": 48, "hail": 22, "sun": 3}
 GUST_EXTRA = 0.6               # a gust adds up to 60 % more particles
 RAIN = (196, 214, 236)
 HAIL = (244, 250, 255)
@@ -70,6 +70,10 @@ class Weather:
         if self.kind == "sun":
             return {"a": 0.25 + 0.22 * i + r.uniform(-0.04, 0.04),
                     "wd": r.uniform(0.05, 0.09)}
+        if self.kind == "fog":
+            return {"x": r.uniform(-w * 0.4, w), "y": r.uniform(-h * 0.1, h),
+                    "wd": r.uniform(0.5, 0.9) * w, "ht": r.uniform(0.1, 0.22) * h,
+                    "v": r.uniform(0.15, 0.4)}
         land = r.uniform(g0, g1)
         y = r.uniform(-h * 0.2, land) if anywhere else r.uniform(-h * 0.2, 0)
         x = r.uniform(0, w + h * 0.25)
@@ -101,6 +105,15 @@ class Weather:
                     p["y"] += p["vy"]
                     if p["vy"] > 0 and p["y"] >= p["land"]:
                         self.parts[i] = self._spawn()
+            elif self.kind == "snow":
+                p["y"] += S * (0.35 + 0.15 * (i % 3)) * speed
+                p["x"] += math.sin((self.t + i * 23) / 24) * S * 0.25
+                if p["y"] >= p["land"]:
+                    self.parts[i] = self._spawn()
+            elif self.kind == "fog":
+                p["x"] += p["v"] * S
+                if p["x"] > self.w:
+                    p["x"] = -p["wd"]
             elif self.kind == "sandstorm":
                 p["x"] -= (2, 4, 7)[p["layer"]] * S * speed
                 p["y"] += math.sin((self.t + i * 7) / 9) * S * 0.3
@@ -134,6 +147,24 @@ class Weather:
             x, y = self._snap(p["x"]), self._snap(p["y"])
             surf.fill((150, 170, 196), (x + S, y + S, 2 * S, 2 * S))
             surf.fill(HAIL, (x, y, 2 * S, 2 * S))
+
+    def _draw_snow(self, surf) -> None:
+        for i, p in enumerate(self.parts[:self.active()]):
+            d = S if i % 3 else 2 * S
+            surf.fill(HAIL, (self._snap(p["x"]), self._snap(p["y"]), d, d))
+
+    def _draw_fog(self, surf) -> None:
+        """A white haze with slow banks drifting through it."""
+        fog = pygame.Surface((self.w, self.h), pygame.SRCALPHA)
+        fog.fill((222, 228, 236, 112))
+        for p in self.parts[:self.active()]:
+            x, y = self._snap(p["x"]), self._snap(p["y"])
+            wd, ht = int(p["wd"]), int(p["ht"])
+            for k, a in ((0, 128), (1, 144), (2, 160)):     # soft edges
+                pygame.draw.ellipse(fog, (232, 236, 242, a),
+                                    (x + k * wd // 8, y + k * ht // 8,
+                                     wd - k * wd // 4, ht - k * ht // 4))
+        surf.blit(fog, (0, 0))
 
     def _draw_sandstorm(self, surf) -> None:
         haze = pygame.Surface((self.w, self.h), pygame.SRCALPHA)

@@ -16,7 +16,8 @@ from .config import (A, DIRS, DOWN, ENCOUNTER_CHANCE, LEFT,
                      LOGICAL_H, LOGICAL_W, RIGHT, START, TILE, TURN_FRAMES,
                      UP, WALK_SPEED, SCALE as S)
 from .dialog import TEXT, DialogScene, draw_box
-from .nav import Nav, Pos
+from .keybinds import SELECT
+from .nav import CROSSINGS, Nav, Pos
 from .people import THINGS, Boulder, HiddenItem, Npc, Thing, Trainer, visible
 from .scene import Scene
 from .script import DONE, ScriptRunner, party_entries, resolve_script
@@ -57,6 +58,7 @@ class OverworldScene(Scene):
         self.roam = True                    # people move about (`move`)
         self._ideas = random.Random(1)      # theirs: battles keep st.rng
         self._talk_next = None              # talk once they finish a step
+        self.crossing = ""                  # the wall or whirlpool being crossed
         self.strength = False               # boulders give way on this map
         self.place = ""                     # the place name last arrived at
         self.place_sign = None              # {'text', 't'} while it shows
@@ -70,8 +72,7 @@ class OverworldScene(Scene):
         self.world = World(game.game_dir)   # caches maps; stitches neighbours
         # movement rules (pkmn/game/nav.py); flags are read live from
         # whatever GameState the game holds, NPCs block on the current map
-        self.nav = Nav(self.world, _LiveFlags(game),
-                       self._someone_at)
+        self.nav = self._make_nav()
         game.assets.use_player(game.state.player_sprite)
         self.surfing = False                # riding water (Surf)
         self.jump = False                   # mid ledge-hop
@@ -117,7 +118,9 @@ class OverworldScene(Scene):
         self.fade_out = None
         self.fade_in = FADE_IN
         self.game.state.visited_maps.add(map_id)
-        self.field_music = self.map.props.get("music", "route")
+        if not self.can_bike():
+            self.game.state.bike = ""
+        self.field_music = self._map_music()
         self.game.audio.play_music(self.field_music)
         self.game.battle_bg = self.map.props.get("battle_bg", "field")
         self._arrive_at_place(show=self._booted)
@@ -168,20 +171,73 @@ class OverworldScene(Scene):
                 msgs.append(f"map not reloaded: {e}")
                 return msgs
             self.world = world
-            self.nav = Nav(self.world, _LiveFlags(self.game),
-                           self._someone_at)
+            self.nav = self._make_nav()
             self.map = tm
             self.people = {}
             self._place_people(tm)
             self.moving = False
             self.move_px = 0
-            music = tm.props.get("music", "route")
+            music = self._map_music()
             if music != self.field_music:
                 self.field_music = music
                 self.game.audio.play_music(music)
             self.game.battle_bg = tm.props.get("battle_bg", "field")
             msgs.append(f"map {st.map_id} reloaded")
         return msgs
+
+    # ── bicycle ──────────────────────────────────────────────────────
+    def _make_nav(self) -> Nav:
+        return Nav(self.world, _LiveFlags(self.game), self._someone_at,
+                   bike=lambda: self.game.state.bike)
+
+    def _map_music(self) -> str:
+        if self.game.state.bike and self.game.setting("bike_music", ""):
+            return self.game.setting("bike_music", "")
+        return self.map.props.get("music", "route")
+
+    def can_bike(self) -> bool:
+        """Is cycling allowed here? A map's `bike` property says; without
+        one, out of doors (seamless maps) yes and indoors no."""
+        return bool(self.map.props.get("bike", self.map.is_seamless))
+
+    def get_off(self) -> None:
+        if self.game.state.bike:
+            self.game.state.bike = ""
+            self.field_music = self._map_music()
+            self.game.audio.play_music(self.field_music)
+
+    def toggle_bike(self) -> str:
+        """Use the bicycle: get on or off. Returns a note if it can't."""
+        st = self.game.state
+        if st.bike:
+            if self.nav.tile_flags(self._pos(*st.tile)).get("bike_only"):
+                return "You can't get off here!"
+            self.get_off()
+            return ""
+        if self.surfing or not self.can_bike():
+            return "You can't cycle here."
+        st.bike = "low"
+        self.game.audio.play_sfx("confirm")
+        if self.field_music != self._map_music():
+            self.field_music = self._map_music()
+            self.game.audio.play_music(self.field_music)
+        return ""
+
+    def _use_registered(self) -> None:
+        """SELECT: use the key item registered in the bag."""
+        from .menus import BagScene
+        item = self.game.state.registered
+        if not item or self.game.state.bag.get(item, 0) <= 0:
+            return
+        bag = BagScene(self.game)
+        if bag._field_use(item, self.game.data.item(item)):
+            if bag.note:
+                self.game.push(DialogScene(self.game, [bag.note]))
+
+    def weather(self) -> str | None:
+        """The map's weather, as the player finds it: Defog lifts fog."""
+        w = self.map.props.get("weather") if self.map else None
+        return None if w == "fog" and self.game.state.can_defog else w
 
     # ── people ───────────────────────────────────────────────────────
     @property
@@ -341,10 +397,13 @@ class OverworldScene(Scene):
         self.game.battle_bg = tm.props.get("battle_bg", "field")
         # maps that share a track keep whatever is playing, so a song a
         # script chose isn't cut off by a map edge
-        music = tm.props.get("music", "route")
-        if music != old.props.get("music", "route"):
-            self.field_music = music
-            self.game.audio.play_music(music)
+        cycling = bool(st.bike and self.game.setting("bike_music", ""))
+        if not self.can_bike():
+            self.get_off()
+        elif not cycling and tm.props.get("music", "route") \
+                != old.props.get("music", "route"):
+            self.field_music = self._map_music()
+            self.game.audio.play_music(self.field_music)
         self._arrive_at_place()
 
     def _arrive_at_place(self, show: bool = True) -> None:
@@ -539,6 +598,12 @@ class OverworldScene(Scene):
         if A in inp.pressed:
             self._interact()
             return
+        if SELECT in inp.pressed:
+            self._use_registered()
+            return
+        if st.bike and B in inp.pressed:        # change gear
+            st.bike = "low" if st.bike == "high" else "high"
+            self.game.audio.play_sfx("menu_select")
         if self._talk_next is not None:
             return  # about to be spoken to
         d = next((n for n in (UP, DOWN, LEFT, RIGHT) if n in inp.held), None)
@@ -575,9 +640,11 @@ class OverworldScene(Scene):
     def _step_fx(self, d, step) -> None:
         """A step begins: rustle the grass it enters (4.7) and, running,
         kick up dust behind the feet every second step (4.2)."""
+        st = self.game.state
         if step.kind != "ledge" and self._is_grass(self._dest):
             self.rustles[tuple(self._dest)] = (self.fx_t, d)
-        if self._running and self.game.feature("running") and not self.surfing:
+        if (st.bike or self._running and self.game.feature("running")) \
+                and not self.surfing:
             self._run_steps += 1
             if self._run_steps % 2 == 0:
                 tx, ty = self.game.state.tile
@@ -605,8 +672,8 @@ class OverworldScene(Scene):
         for p in self.dust:
             p[2] += 1
         self.dust = [p for p in self.dust if p[2] < self._dust_len()]
-        kind = self.map.props.get("weather") if self.map else None
-        if kind in ("rain", "sandstorm"):      # 4.11: particles at 60 %
+        kind = self.weather()
+        if kind in ("rain", "sandstorm", "fog", "snow"):      # 4.11: particles at 60 %
             if self.weather_fx is None or self.weather_fx.kind != kind:
                 from .weather_fx import Weather
                 self.weather_fx = Weather(kind, (LOGICAL_W, LOGICAL_H),
@@ -660,6 +727,9 @@ class OverworldScene(Scene):
             me = self.nav.canonical(self._pos(*t))
             if me and here and (me.map_id, me.tile) == (here.map_id, here.tile):
                 return False
+        ground = self.nav.tile_flags(to)
+        if ground.get("bike_only") or ground.get("mud_slope"):
+            return False
         step = self.nav.step(at, d)
         return step.ok and step.kind == "walk" and not step.stairs
 
@@ -687,6 +757,38 @@ class OverworldScene(Scene):
             self.game.push(DialogScene(self.game, [
                 "It's a heavy boulder, but a strong POKEMON might be able "
                 "to push it."]))
+
+    CROSSING_TEXT = {
+        "rock_climb": ("The wall is very rocky. Use Rock Climb?",
+                       "The wall is very rocky. A POKEMON might be able to "
+                       "climb it."),
+        "whirlpool": ("A whirlpool blocks the way. Use Whirlpool?",
+                      "It's a vicious whirlpool. A POKEMON might be able to "
+                      "get across.")}
+
+    def _try_crossing(self) -> bool:
+        """A at a rock wall or a whirlpool: offer the move that gets over
+        it, and carry the player across in one go."""
+        st = self.game.state
+        over = self.nav.crossing(self._pos(*st.tile), st.facing, self.surfing)
+        if over is None:
+            return False
+        kind, step = over
+        offer, hint = self.CROSSING_TEXT[kind]
+        if CROSSINGS[kind] not in st.flags or not step.ok:
+            self.game.push(DialogScene(self.game, [hint]))
+            return True
+
+        def go(i):
+            if i == 0:
+                self.get_off()
+                self.moving, self.move_px = True, 0
+                self._dest, self._move_dist = step.dest.tile, step.tiles * TILE
+                self.jump, self._stairs = False, None
+                self.crossing = kind
+        from .menus.choice import ask
+        ask(self.game, offer, ["YES", "NO"], go)
+        return True
 
     def _boulder_landed(self, rock) -> None:
         for trig in self.world.get(rock.map_id).triggers:
@@ -777,6 +879,8 @@ class OverworldScene(Scene):
             return
         if self._try_rock_smash(*front):
             return
+        if self._try_crossing():
+            return
         if self._try_headbutt(*front):
             return
         if self._try_fish(front):
@@ -828,7 +932,12 @@ class OverworldScene(Scene):
             self.walk_t = 0.0
             return
         speed = WALK_SPEED
-        if self._running and self.game.feature("running"):
+        gear = self.game.state.bike
+        if self.crossing:
+            pass
+        elif gear:
+            speed *= 4 if gear == "high" else 2
+        elif self._running and self.game.feature("running"):
             speed *= 2
         if self._stairs in ("stairs", "ladder"):     # careful on the treads
             speed *= float(self.game.setting("stairs_speed", STAIRS_SPEED))
@@ -845,9 +954,12 @@ class OverworldScene(Scene):
                 self.dust.append([tx * TILE + TILE // 2,
                                   ty * TILE + TILE - 2 * S, 0])
             self.jump = False
+            self.crossing = ""
             self._stairs = None
             self._on_arrive()
             self.surfing = self._is_surf(*self.game.state.tile)
+            if self.surfing:
+                self.get_off()
 
     def _update_cutscene(self) -> None:
         cs = self.cutscene
@@ -1016,7 +1128,7 @@ class OverworldScene(Scene):
         level = st.rng.randint(entry["min"], entry["max"])
         wild = PokemonState.generate(st.data, entry["species"], level, rng=st.rng)
         self.game.push(BattleScene(self.game, [wild], wild=True,
-                                   weather=self.map.props.get("weather")))
+                                   weather=self.weather()))
         return True
 
     def _try_headbutt(self, x, y) -> bool:
@@ -1076,8 +1188,11 @@ class OverworldScene(Scene):
         return self._snap(x), self._snap(y)
 
     def _sprite_facing(self) -> str:
-        """Ladders are climbed facing away from the camera, either way."""
+        """Ladders and rock walls are climbed facing away from the camera,
+        either way."""
         st = self.game.state
+        if self.crossing == "rock_climb" and st.facing in (UP, DOWN):
+            return "up"
         if self._stairs == "ladder":
             return "up"
         here = self.nav.cell(self._pos(*st.tile))
@@ -1144,7 +1259,7 @@ class OverworldScene(Scene):
             self.map.draw(surf, cam_x, cam_y, over=True, player_z=player_z)
         tint = {"rain": (40, 70, 130, 60), "sandstorm": (180, 150, 70, 60),
                 "hail": (200, 220, 240, 55), "sun": (255, 220, 120, 35)}.get(
-                    self.map.props.get("weather"))
+                    self.weather())
         if tint:
             overlay = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
             overlay.fill(tint)
@@ -1207,10 +1322,17 @@ class OverworldScene(Scene):
                                  30 - self.cutscene["pause"])
 
     def _draw_player(self, surf, px, py, cam_x: int, cam_y: int) -> None:
-        pframes = self.game.assets.player[self._sprite_facing()]
-        pimg = pframes[self._frame_idx(self.walk_t, self.moving, len(pframes))]
-        pyoff = self.game.assets.player_h - TILE
         st = self.game.state
+        sheet, sheet_h, drawn_bike = self.game.assets.player, \
+            self.game.assets.player_h, False
+        if st.bike:                       # the game's cycling sheet, if any
+            own = self.game.assets.cycling()
+            drawn_bike = own is None
+            sheet, sheet_h = own or (sheet, sheet_h)
+        pframes = sheet[self._sprite_facing()]
+        pimg = pframes[self._frame_idx(self.walk_t, self.moving
+                                       and not drawn_bike, len(pframes))]
+        pyoff = sheet_h - TILE
         if self.jump:                                  # shadow on the ground
             dx, dy = DIRS[st.facing]
             gx, gy = st.tile[0] * TILE + dx * self.move_px, \
@@ -1240,7 +1362,34 @@ class OverworldScene(Scene):
             pimg = pimg.subsurface((0, 0, w, h - anim.GRASS_HIDE * S))
         self._draw_rustles(surf, cam_x, cam_y)
         self._draw_dust(surf, cam_x, cam_y)
+        if drawn_bike:
+            sy -= 2 * S
+            self._draw_bike(surf, px - cam_x, py - cam_y, pimg, sx, sy)
+            return
         surf.blit(pimg, (sx, sy))
+
+    def _draw_bike(self, surf, x: int, y: int, rider, sx: int, sy: int) -> None:
+        """A plain bicycle under the walking sprite, for games without a
+        `player-bike.png` of their own."""
+        dark, frame = (40, 40, 52), (216, 64, 56)
+        side = self.game.state.facing in (LEFT, RIGHT)
+        base = y + TILE
+        if not side:                         # seen end on: one wheel
+            surf.blit(rider, (sx, sy))
+            surf.fill(frame, (x + 4 * S, base - 6 * S, 8 * S, S))
+            surf.fill(dark, (x + 7 * S, base - 6 * S, 2 * S, 6 * S))
+            return
+        for wx in (3, 13):
+            c = (x + wx * S, base - 3 * S)
+            pygame.draw.circle(surf, dark, c, 3 * S)
+            pygame.draw.circle(surf, (200, 204, 212), c, 2 * S)
+            spoke = int(self.walk_t) // (2 * S) % 2 if self.moving else 0
+            surf.fill(dark, (c[0] - S // 2 - (S if spoke else 0), c[1] - S // 2,
+                             S * (3 if spoke else 1), S) if spoke else
+                      (c[0] - S // 2, c[1] - S - S // 2, S, 3 * S))
+        surf.blit(rider, (sx, sy))
+        surf.fill(frame, (x + 4 * S, base - 5 * S, 9 * S, S))
+        surf.fill(frame, (x + 8 * S, base - 7 * S, S, 3 * S))
 
     def _draw_place_sign(self, surf) -> None:
         """The place name on a panel that drops in at the top left, waits
