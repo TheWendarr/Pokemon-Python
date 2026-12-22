@@ -8,6 +8,7 @@ import random
 
 import pygame
 
+from ..battle import passives
 from ..battle.tactics import parse_items
 from ..core import friendship, pokerus
 from . import (anim, battle_fx, daytime, field_abilities, poketch, raising,
@@ -47,7 +48,9 @@ ROD_ORDER = ("super-rod", "good-rod", "old-rod")
 JUMP_H = int(TILE * 0.6)        # ledge-jump arc height in px
 STAIRS_SPEED = 0.75             # walk speed on stairs and ladders (x walk/run)
 POISON_STEPS = 4                # poison hurts every so many steps
-POISON_FLASH = 16               # frames the screen winces for
+WINCE = 16                      # frames the screen winces for
+POISON_COLOR, SAND_COLOR, HAIL_COLOR = \
+    (120, 40, 160), (190, 120, 40), (150, 190, 230)
 SPIN = ("down", "left", "up", "right")
 STAIRS_BOB = S                  # tread bob mid-step on stairs: one art pixel
 # frames at which the place sign is fully in, starts to leave, and is gone
@@ -91,7 +94,8 @@ class OverworldScene(Scene):
         self.surfing = False                # riding water (Surf)
         self.jump = False                   # mid ledge-hop
         self._glide = None                  # sliding or spinning: see _carry_on
-        self.poison_t = None                # frames since poison last hurt
+        self.wince_t = None                 # frames since walking last hurt
+        self.wince_color = POISON_COLOR
         self._rise = 0                      # -1 / 1: up / down sideways stairs
         # small motion (docs/ANIMATIONS.md 4.2-4.7, 4.11)
         self.fx_t = 0                       # frame counter for the below
@@ -763,10 +767,10 @@ class OverworldScene(Scene):
             self.place_sign["t"] += 1
             if self.place_sign["t"] >= PLACE_SIGN[-1]:
                 self.place_sign = None
-        if self.poison_t is not None:
-            self.poison_t += 1
-            if self.poison_t >= POISON_FLASH:
-                self.poison_t = None
+        if self.wince_t is not None:
+            self.wince_t += 1
+            if self.wince_t >= WINCE:
+                self.wince_t = None
         if self.bump_t is not None:
             self.bump_t += 1
             if self.bump_t >= anim.BUMP_DUR:
@@ -1212,6 +1216,7 @@ class OverworldScene(Scene):
                 return
         if self.game.feature("trainers") and self._check_trainer_los():
             return
+        self._harsh_step()
         if self._poison_step():
             return
         if raising.hatch_ready(self.game) or self.wild.stepped():
@@ -1247,6 +1252,25 @@ class OverworldScene(Scene):
             pokerus.days_passed(st.party, today - st.wild.get("day", today))
         st.wild["day"] = today
 
+    def _harsh_step(self) -> None:
+        """The map property `step_damage`: every so many steps the party
+        loses 1/16 of its HP, down to the last one. Whoever a sandstorm
+        leaves alone is spared; where it hails, whoever hail does. Owning
+        the item `step_damage_item` puts an end to it."""
+        st, props = self.game.state, self.map.props
+        every = int(props.get("step_damage") or 0)
+        if every <= 0 or st.steps % every \
+                or st.bag.get(props.get("step_damage_item"), 0) > 0:
+            return
+        hail = self.battle_weather() == "hail"
+        for m in st.party:
+            if m.egg or m.current_hp <= 1 or passives.weathers(
+                    "hail" if hail else "sandstorm", m.species.types, m.ability):
+                continue
+            m.current_hp = max(1, m.current_hp - max(1, m.max_hp // 16))
+            self.wince_t = 0
+            self.wince_color = HAIL_COLOR if hail else SAND_COLOR
+
     def _poison_step(self) -> bool:
         """The setting `field_poison`: every fourth step costs the poisoned
         1 HP. At its last HP a creature shakes the poison off. True: there
@@ -1259,7 +1283,7 @@ class OverworldScene(Scene):
                 and m.status in ("poison", "toxic")]
         if not sick:
             return False
-        self.poison_t = 0
+        self.wince_t, self.wince_color = 0, POISON_COLOR
         cured = []
         for m in sick:
             m.current_hp = max(1, m.current_hp - 1)
@@ -1433,7 +1457,7 @@ class OverworldScene(Scene):
         if self.map.props.get("dark_cave") and not self.game.state.can_flash:
             self._draw_dark_cave(surf, px - cam_x, py - cam_y)
         self._draw_place_sign(surf)
-        self._draw_poison(surf)
+        self._draw_wince(surf)
         self._draw_screen_fx(surf)
         self._draw_fade(surf)
 
@@ -1608,13 +1632,13 @@ class OverworldScene(Scene):
             img = pygame.transform.scale(img, (max(1, w // 2), max(1, h // 2)))
             surf.blit(img, (x - cam_x + ox // 2, y - cam_y + oy // 2))
 
-    def _draw_poison(self, surf) -> None:
-        """A short purple wince of the screen."""
-        if self.poison_t is None:
+    def _draw_wince(self, surf) -> None:
+        """A short wince of the screen: poison, or a harsh map."""
+        if self.wince_t is None:
             return
-        k = 1 - abs(2 * self.poison_t / POISON_FLASH - 1)
+        k = 1 - abs(2 * self.wince_t / WINCE - 1)
         veil = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
-        veil.fill((120, 40, 160, int(90 * k)))
+        veil.fill((*self.wince_color, int(90 * k)))
         surf.blit(veil, (0, 0))
 
     def _draw_screen_fx(self, surf) -> None:

@@ -2,6 +2,8 @@
 trainer card."""
 import json
 import os
+import re
+import shutil
 from types import SimpleNamespace
 
 os.environ["SDL_VIDEODRIVER"] = "dummy"
@@ -13,6 +15,8 @@ pytest.importorskip("pygame")
 
 import pygame  # noqa: E402
 
+from pkmn.cli.lint import Lint  # noqa: E402
+from pkmn.data.repository import GameData  # noqa: E402
 from pkmn.game.battle_scene import BattleScene  # noqa: E402
 from pkmn.game.battle_timeline import whiteout_loss  # noqa: E402
 from pkmn.game.config import A, B, DOWN, RIGHT  # noqa: E402
@@ -139,12 +143,81 @@ def test_poison_hurts_every_fourth_step(ow):
     for _ in range(4):
         ow._on_arrive()
     assert mon.current_hp == 2 and mon.status == "poison"
-    assert ow.poison_t == 0 and ow.script is None
+    assert ow.wince_t == 0 and ow.script is None
     ow.draw(pygame.Surface((1024, 768)))
     for _ in range(4):
         ow._on_arrive()
     assert mon.current_hp == 1 and mon.status is None
     assert ow.game.top is not ow                 # it says so
+
+
+def test_a_harsh_map_wears_the_party_down(ow):
+    st = ow.game.state
+    del st.party[1:]
+    walker = st.party[0]
+    for name in ("sandshrew", "patrat", "patrat", "patrat"):
+        st.party.append(ow.wild.make(name, 20))
+    _, rock, cloaked, egg, down = st.party
+    cloaked.ability, egg.egg, down.current_hp = "overcoat", 9999, 0
+    walker.ability = "run-away"
+
+    def walk(n):
+        st.steps = 0
+        for _ in range(n):
+            ow._on_arrive()
+    walk(12)
+    assert walker.current_hp == walker.max_hp          # off by default
+    ow.map.props["step_damage"] = 12
+    before = [m.current_hp for m in st.party]
+    walk(11)
+    assert [m.current_hp for m in st.party] == before and ow.wince_t is None
+    ow._on_arrive()
+    assert walker.current_hp == before[0] - max(1, walker.max_hp // 16)
+    assert [m.current_hp for m in st.party[1:]] == before[1:]
+    assert ow.wince_t == 0
+    ow.draw(pygame.Surface((1024, 768)))
+    walk(12 * 40)
+    assert walker.current_hp == 1 and ow.game.top is ow
+    st.weather[ow.map.id] = "hail"
+    walk(12)
+    assert rock.current_hp < rock.max_hp
+
+
+def test_the_right_item_ends_the_wear(ow):
+    st = ow.game.state
+    mon = st.party[0]
+    ow.map.props.update(step_damage=1, step_damage_item="go-goggles")
+
+    def step():
+        before, ow.wince_t = mon.current_hp, None
+        ow._on_arrive()
+        return before - mon.current_hp
+    mon.ability = "run-away"
+    assert step() > 0
+    st.bag["go-goggles"] = 1
+    assert step() == 0 and ow.wince_t is None
+    st.bag["go-goggles"] = 0
+    assert step() > 0
+
+
+def test_step_damage_in_the_editor(tmp_path):
+    folder = tmp_path / "game"
+    shutil.copytree("examples/isleton", folder)
+    tmx = next((folder / "maps").glob("*.tmx"))
+    text = tmx.read_text()
+
+    def lint(value, name="step_damage"):
+        prop = f'<property name="{name}" value="{value}"/>'
+        tmx.write_text(re.sub(
+            r"<map[^>]*>", lambda m: f"{m[0]}<properties>{prop}</properties>",
+            text, count=1))
+        got = Lint(str(folder), GameData("game/data"))
+        got.run()
+        return [e for e in got.errors + got.warnings if tmx.stem in e]
+    fine = lint(12)
+    assert len(lint("often")) == len(fine) + 1
+    assert lint("go-goggles", "step_damage_item") == fine
+    assert len(lint("gogles", "step_damage_item")) == len(fine) + 1
 
 
 def test_what_whiting_out_costs(ow):
