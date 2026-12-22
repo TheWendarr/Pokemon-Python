@@ -712,7 +712,7 @@ class _MovePickerScene(Scene):
             mv_name = mv.name if mv else slot.move_id
             if i == self.cursor:
                 draw_cursor(surf, rect.x + 6 * S + 7 * S, y + font.get_height() // 2, TEXT)
-            pp_txt = f"  {slot.pp}/{slot.pp_max}" if not self._is_tm else ""
+            pp_txt = f"  {slot.pp}/{slot.pp_max}"
             surf.blit(font.render(f" {mv_name}{pp_txt}", True, TEXT),
                       (rect.x + 16 * S, y))
         if self.note:

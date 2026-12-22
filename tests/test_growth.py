@@ -362,3 +362,15 @@ def test_trade_machine_and_changing_your_mind(game):
     game.top._pick(1)
     _play(game, lambda: "b" in st.flags)
     assert st.party[1].species_id == "machamp"
+
+
+def test_pp_item_picker_draws_and_restores(game):
+    mon = game.state.party[0]
+    mon.moves[0].pp = 0
+    game.state.bag = {"ether": 1}
+    bag = BagScene(game)
+    game.push(bag)
+    bag._dispatch("ether", mon)
+    game.top.draw(game.canvas)
+    press(game, A)
+    assert mon.moves[0].pp == 10 and game.top is bag
