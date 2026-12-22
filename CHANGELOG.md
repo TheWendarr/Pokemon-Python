@@ -4,6 +4,10 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Map edges
+- Fixed: open edges showed some other tile than the one `border` names. The
+  border may also be animated, or a tile the map uses nowhere else.
+
 ### Trainers and gyms
 - Smart trainers switch in double battles, send in who does best against both
   foes, and keep Earthquake and the like from hurting their partner.
