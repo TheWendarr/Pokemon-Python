@@ -4,6 +4,10 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Sideways stairs
+- Tile flags `stairs_right` and `stairs_left`: stairs seen from the side
+  carry the player, and people on a `move_route`, up and down.
+
 ### Safari Zone
 - Script command `safari` starts a visit with its own balls and a step
   limit. On maps with the property `safari` wild Pokémon are met with

@@ -25,6 +25,7 @@ from typing import Callable, Container, Iterator
 
 from ..core.ids import Capability
 from . import elevation
+from .contract import SIDE_STAIRS
 from .elevation import Cell
 
 DIRS: dict[str, tuple[int, int]] = {"up": (0, -1), "down": (0, 1),
@@ -179,8 +180,21 @@ class Nav:
         pair = self._cells(a, b)
         return pair is None or elevation.same_level(*pair)
 
+    def rise(self, at: Pos, d: str) -> int:
+        """Rows a step toward `d` moves up (-1) or down (1) because of
+        sideways stairs: up onto each stair tile that climbs that way, and
+        down off each one that climbs the other way."""
+        if d not in SIDE_STAIRS:
+            return 0
+        ahead, here = self.tile_flags(at.moved(d)), self.tile_flags(at)
+        return bool(here.get(SIDE_STAIRS[OPPOSITE[d]])) \
+            - bool(ahead.get(SIDE_STAIRS[d]))
+
     def stairs_style(self, src: Pos, dst: Pos) -> str | None:
         """Style of the staircase a step between two cells is on."""
+        if any(self.tile_flags(p).get(f) for p in (dst, src)
+               for f in SIDE_STAIRS.values()):
+            return "stairs"
         for c in (self.cell(dst), self.cell(src)):
             if c is not None and c.is_stairs:
                 return c.style
@@ -250,6 +264,9 @@ class Nav:
                     and not self.is_occupied(land)):
                 return Step(True, "ledge", land, 2)
             return Step(False, "stop")
+        rise = self.rise(at, facing)
+        if rise:                                 # sideways stairs
+            nxt = Pos(nxt.map_id, nxt.x, nxt.y + rise, nxt.z)
         if (self.can_enter(nxt, facing, surfing)
                 and self.can_cross(at, facing, nxt)
                 and self.level_ok(at, facing, nxt)):

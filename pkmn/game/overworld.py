@@ -83,6 +83,7 @@ class OverworldScene(Scene):
         game.assets.use_player(game.state.player_sprite)
         self.surfing = False                # riding water (Surf)
         self.jump = False                   # mid ledge-hop
+        self._rise = 0                      # -1 / 1: up / down sideways stairs
         # small motion (docs/ANIMATIONS.md 4.2-4.7, 4.11)
         self.fx_t = 0                       # frame counter for the below
         self.bump_t = None                  # frames since walking into a wall
@@ -472,11 +473,12 @@ class OverworldScene(Scene):
         Scripts are responsible for keeping the path clear."""
         npc.settle()
         x, y = npc.tile
+        here = npc.map_id or self.map.id
         path = []
         for step in route:
             d = DIRS.get(step)
             if d:
-                x, y = x + d[0], y + d[1]
+                x, y = x + d[0], y + d[1] + self.nav.rise(Pos(here, x, y), step)
                 path.append((x, y))
         self.follower.make_way([npc.tile, *path])
         npc.path = path
@@ -659,6 +661,7 @@ class OverworldScene(Scene):
             self._step_fx(d, step)
             self._move_dist, self.jump = step.tiles * TILE, step.kind == "ledge"
             self._stairs = step.stairs
+            self._rise = 0 if d in (UP, DOWN) else self._dest[1] - st.tile[1]
             if step.stairs in ("stairs", "ladder"):
                 self.game.audio.play_sfx("stairs")
         elif step.kind == "bump" and self._push_boulder(d):
@@ -823,7 +826,7 @@ class OverworldScene(Scene):
                 self.get_off()
                 self.moving, self.move_px = True, 0
                 self._dest, self._move_dist = step.dest.tile, step.tiles * TILE
-                self.jump, self._stairs = False, None
+                self.jump, self._stairs, self._rise = False, None, 0
                 self.crossing = kind
         from .menus.choice import ask
         ask(self.game, offer, ["YES", "NO"], go)
@@ -1143,8 +1146,8 @@ class OverworldScene(Scene):
         if repel:
             st.repel_steps -= 1
         if self.game.feature("encounters") and st.first_able() and not repel:
-            here = self.nav.cell(self._pos(*st.tile))
-            on_stairs = here is not None and here.is_stairs
+            here = self._pos(*st.tile)
+            on_stairs = self.nav.stairs_style(here, here) is not None
             method = (None if on_stairs           # no encounters on stairs
                       else "land" if self.map.is_grass(*st.tile, st.z)
                       else "surf" if self.surfing and self._is_surf(*st.tile)
@@ -1219,7 +1222,7 @@ class OverworldScene(Scene):
         if self.moving:
             dx, dy = DIRS[st.facing]
             x += dx * self.move_px
-            y += dy * self.move_px
+            y += (dy + self._rise) * self.move_px
             if self.jump:                        # parabolic hop
                 prog = self.move_px / self._move_dist
                 y -= int(4 * prog * (1 - prog) * JUMP_H)
