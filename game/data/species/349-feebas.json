@@ -85,12 +85,27 @@
  "evolves_to": [
   {
    "species": "milotic",
+   "trigger": "level-up",
+   "level": null,
+   "item": null,
+   "beauty": 170
+  },
+  {
+   "species": "milotic",
    "trigger": "trade",
    "level": null,
-   "item": null
+   "item": null,
+   "held_item": "prism-scale"
   }
  ],
  "ev_yield": {
   "speed": 1
- }
+ },
+ "egg_groups": [
+  "water1",
+  "dragon"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 70,
+ "is_baby": false
 }

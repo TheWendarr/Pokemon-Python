@@ -157,10 +157,17 @@
    "species": "tangrowth",
    "trigger": "level-up",
    "level": null,
-   "item": null
+   "item": null,
+   "move": "ancient-power"
   }
  ],
  "ev_yield": {
   "defense": 1
- }
+ },
+ "egg_groups": [
+  "plant"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 70,
+ "is_baby": false
 }

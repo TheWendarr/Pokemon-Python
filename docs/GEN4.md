@@ -1,0 +1,82 @@
+# Gen 4 parity
+
+The goal: the engine *could* run a game with everything Diamond, Pearl,
+Platinum, HeartGold and SoulSilver do. It ships none of their maps, text,
+art or music. Newer things it already has (the Fairy type, Gen 5 species,
+reusable TMs, Unova-style cliffs) stay; `settings.ruleset: "gen4"` picks
+the older rules.
+
+**Done** works and is tested. **Part** works with the gap named. **None**
+is not started.
+
+## World
+
+| Feature | State | Notes |
+|---|---|---|
+| Seamless maps, warps, heights, stairs, bridges | Done | |
+| Place-name signs, per-map music and battle backgrounds | Done | |
+| Item balls, hidden items, Dowsing Machine | Done | |
+| Berry planting, watering, mulch | Done | real-time growth |
+| People who look around and walk about | Done | |
+| Trainers by sight, double and partner trainers | Done | |
+| Cut, Rock Smash, Surf, Waterfall, Flash, Headbutt | Done | Headbutt is HGSS |
+| Strength | Done | boulders return when the map reloads |
+| Fly | Done | picked on the region map |
+| Rock Climb, Defog, Whirlpool | Done | |
+| Dive | None | not in Gen 4 |
+| Bicycle | Done | two gears, slopes, cycling-only tiles; no ramps to jump |
+| Region map | Done | drawn from the maps, or from the game's own picture |
+| Day and night by the clock | Done | |
+| Weather on maps | Part | rain, sand, fog and snow drawn; hail and sun only tint |
+| Field poison | None | |
+| Money loss on whiting out | None | |
+| Gym and gimmick maps (ice, spin tiles, Distortion World) | None | boulder triggers exist |
+
+## Wild Pokémon
+
+| Feature | State | Notes |
+|---|---|---|
+| Grass, cave, water, three rods, Headbutt, Rock Smash | Done | |
+| Time-of-day encounter tables | Done | |
+| Swarms, honey trees, Poké Radar, roaming | Done | |
+| Legendaries that wait for you | Done | script command `wild` |
+| Radio and dual-slot encounters | None | dual-slot needs GBA games; not planned |
+| Safari Zone / Great Marsh, Bug-Catching Contest | None | |
+
+## Raising
+
+| Feature | State | Notes |
+|---|---|---|
+| Every evolution method, trades included | Done | Beauty works but nothing raises it yet |
+| Friendship | Done | gym-leader bonus not hooked up |
+| Exp. Share, Lucky Egg, EV items | Done | |
+| PC boxes, nicknames | Done | |
+| In-game trades | Done | |
+| Breeding, eggs, Day Care | None | egg groups and hatch times are in the data |
+| Move relearner, deleter, tutors | None | the learn-move screen exists |
+| Pokérus, ribbons, Seals, obedience | None | |
+
+## Battle
+
+| Feature | State | Notes |
+|---|---|---|
+| Single and double battles, items, catching | Done | |
+| Moves | Done | none skipped in 200 coverage battles |
+| Abilities | Part | 143 of 164 (Gen 1-5) |
+| Trainer AI | Part | picks strong moves; no switching or items |
+| Tag battles with a partner on your side | None | |
+| Vs. Seeker, phone rematches | None | |
+| Battle Frontier | None | |
+
+## Menus and extras
+
+| Feature | State | Notes |
+|---|---|---|
+| Party, bag, Pokédex, summary, saves, badges, shops | Done | |
+| Trainer card | None | |
+| Pokétch, Pokégear | None | |
+| Following Pokémon | None | |
+| Contests, Super Contests, Poffins | None | |
+| Underground, Secret Bases | None | |
+| Pokéathlon, Apricorns, Voltorb Flip / Game Corner | None | |
+| Link play, Wi-Fi, Mystery Gift | None | not planned; trade evolutions work without it |

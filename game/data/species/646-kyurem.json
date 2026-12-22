@@ -147,5 +147,11 @@
   "hp": 1,
   "attack": 1,
   "special_attack": 1
- }
+ },
+ "egg_groups": [
+  "no-eggs"
+ ],
+ "hatch_cycles": 120,
+ "base_friendship": 0,
+ "is_baby": false
 }

@@ -172,5 +172,11 @@
  ],
  "ev_yield": {
   "special_defense": 1
- }
+ },
+ "egg_groups": [
+  "humanshape"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 70,
+ "is_baby": false
 }

@@ -154,5 +154,12 @@
  "evolves_to": [],
  "ev_yield": {
   "special_defense": 3
- }
+ },
+ "egg_groups": [
+  "monster",
+  "water1"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 70,
+ "is_baby": false
 }

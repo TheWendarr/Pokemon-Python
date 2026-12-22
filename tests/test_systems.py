@@ -195,11 +195,13 @@ def test_pc_deposit_withdraw(game):
     st = game.state
     st.party.append(PokemonState.generate(game.data, "patrat", 4, rng=st.rng))
     game.push(PCScene(game))
-    press(game, DOWN)                                # select slot 1
+    from pkmn.game.config import RIGHT
+    press(game, RIGHT)                               # select slot 1
+    press(game, A)                                   # its menu
     press(game, A)                                   # deposit
     assert len(st.party) == 1 and len(st.pc) == 1
-    from pkmn.game.config import RIGHT
-    press(game, RIGHT)
+    press(game, RIGHT)                               # into the box
+    press(game, A)
     press(game, A)                                   # withdraw
     assert len(st.party) == 2 and len(st.pc) == 0
 

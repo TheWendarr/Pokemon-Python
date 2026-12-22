@@ -106,6 +106,8 @@ def format_event(ev: Event) -> str | None:
     if t == E.RUN_ATTEMPT:
         return "Trying to run away..."
     if t == E.RUN_SUCCESS:
+        if d.get("pokemon"):
+            return f"{s}{d['pokemon']} fled!"
         return "Got away safely!"
     if t == E.RUN_FAIL:
         return "Can't escape!"
@@ -122,14 +124,16 @@ def format_event(ev: Event) -> str | None:
     if t == E.WEATHER_START:
         return {"rain": "It started to rain!", "sun": "The sunlight turned harsh!",
                 "sandstorm": "A sandstorm kicked up!",
-                "hail": "It started to hail!"}[d["weather"]]
+                "hail": "It started to hail!",
+                "fog": "The fog is deep..."}[d["weather"]]
     if t == E.WEATHER_DAMAGE:
         w = "the sandstorm" if d["weather"] == "sandstorm" else "the hail"
         return f"{s}{d['pokemon']} is buffeted by {w}! ({d['amount']})"
     if t == E.WEATHER_END:
         return {"rain": "The rain stopped.", "sun": "The sunlight faded.",
                 "sandstorm": "The sandstorm subsided.",
-                "hail": "The hail stopped."}[d["weather"]]
+                "hail": "The hail stopped.",
+                "fog": "The fog was blown away."}[d["weather"]]
     if t == E.HAZARD_SET:
         nice = d["hazard"].replace("-", " ")
         return f"{nice.title()} scattered around {WHO.get(ev.side, 'the')} side!"

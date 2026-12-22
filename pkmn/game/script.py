@@ -227,6 +227,21 @@ def parse_party(spec, data, rng) -> list:
     return out
 
 
+def party_entries(spec) -> list[dict]:
+    """A party in either form (see parse_party) as a list of dicts."""
+    if isinstance(spec, str) and spec.lstrip().startswith("["):
+        spec = json.loads(spec)
+    if isinstance(spec, list):
+        return list(spec)
+    out = []
+    for part in str(spec).split("|"):
+        species, _, rest = part.strip().partition(":")
+        level, _, item = rest.partition("@")
+        out.append({"species": species, "level": int(level or 5),
+                    **({"item": item} if item else {})})
+    return out
+
+
 class ScriptRunner:
     """Compiles a script and runs it. `event_key` identifies the running
     event so self-switches are scoped to it; `parallel` runners never push
@@ -243,6 +258,7 @@ class ScriptRunner:
         self.pending_battle: dict | None = None
         self.pending_choice: list | None = None     # entry addresses
         self.wait_frames = 0
+        self.last_given = None          # creature the last give_pokemon gave
 
     # ── conditions ───────────────────────────────────────────────────
     def eval_cond(self, cond) -> bool:
@@ -261,12 +277,14 @@ class ScriptRunner:
             return self.advance()
         if self.pending_battle is not None:
             step, self.pending_battle = self.pending_battle, None
-            if self.game.last_battle != "p1":
+            if self.game.last_battle not in ("p1", "caught"):
                 return DONE                          # lost/fled: abort
             st = self.game.state
             if step.get("flag"):
                 st.flags.add(step["flag"])
             st.money += int(step.get("prize") or 0)
+            if self.game.last_battle == "caught" and step.get("caught_flag"):
+                st.flags.add(step["caught_flag"])
         return self.advance()
 
     # ── the VM ───────────────────────────────────────────────────────
@@ -300,6 +318,86 @@ class ScriptRunner:
             if r == WAIT:
                 return WAIT
         return DONE
+
+    def _ask_name(self, spec):
+        """Open the name-entry screen; the answer is the player's name, a
+        party member's nickname, or a stored name ({rival} in text)."""
+        st = self.game.state
+        who = spec.get("for", "player")
+        mon = None
+        if who == "pokemon":
+            slot = spec.get("slot")
+            mon = self.last_given if slot is None else (
+                st.party[int(slot)] if 0 <= int(slot) < len(st.party) else None)
+            mon = mon or (st.party[-1] if st.party else None)
+            if mon is None:
+                return None
+        default = str(spec.get("default", mon.species.name if mon else ""))
+        prompt = spec.get("prompt") or (
+            f"{mon.species.name}'s nickname?" if mon else
+            "Your name?" if who == "player" else f"The {who}'s name?")
+        if mon is not None:
+            def done(name):
+                mon.nickname = name if name != mon.species.name else None
+        elif who == "player":
+            def done(name):
+                st.player_name = name or st.player_name
+        else:
+            def done(name):
+                st.names[who] = name
+        if self.parallel:
+            return None
+        from .menus import NameEntryScene
+        self.game.push(NameEntryScene(self.game, prompt, done, default=default,
+                                      max_len=int(spec.get("max", 10))))
+        return WAIT
+
+    def _trade(self, spec, *, machine: bool):
+        """`trade`: swap a party member of the species `want` for `give`.
+        `trade_machine`: a party member goes through and comes back. Either
+        way it counts as a trade, so it can evolve. The script goes on
+        whether or not the player went through with it; `flag` is set if
+        they did."""
+        from ..core import evolution
+        from .evolution import EvolutionScene
+        from .menus import PartyScene
+        game, st = self.game, self.game.state
+        want = spec.get("want")
+        if self.parallel or not st.party:
+            return None
+
+        def pick(idx):
+            mine = st.party[idx]
+            if want and mine.species_id != want:
+                return f"That isn't {st.data.species(want).name}."
+            got, target = mine, None
+            if machine:
+                target = evolution.by_trade(mine)
+                if target is None:
+                    return f"{mine.name} came back just the same."
+            else:
+                got = parse_party([{"level": mine.level, **spec["give"]}],
+                                  st.data, st.rng)[0]
+                got.ot = str(spec.get("ot") or "someone")
+                got.met = {"place": game.place_name(), "level": got.level}
+                target = evolution.by_trade(got, mine.species_id)
+                st.party[idx] = got
+                st.register_caught(got.species_id)
+            if spec.get("flag"):
+                st.flags.add(spec["flag"])
+            game.pop_quietly()                      # the party screen
+            if target and game.feature("evolution"):
+                game.push(EvolutionScene(game, got, target, can_cancel=False))
+            if not machine:
+                game.audio.play_sfx("confirm")
+                game.push(DialogScene(game, [
+                    f"{{player}} traded {mine.name} for {got.name}!"]))
+            return ""                               # it is closed already
+
+        prompt = (f"Trade away which {st.data.species(want).name}?" if want
+                  else "Which POKEMON?")
+        game.push(PartyScene(game, purpose="item", prompt=prompt, on_pick=pick))
+        return WAIT
 
     # ── leaf command execution ───────────────────────────────────────
     def exec_op(self, step):
@@ -340,7 +438,7 @@ class ScriptRunner:
             b = step["battle"]
             party = parse_party(b["party"], st.data, st.rng)
             self.pending_battle = b
-            weather = (self.ow.map.props.get("weather")
+            weather = (self.ow.weather()
                        if getattr(self.ow, "map", None) is not None else None)
             self.game.push(BattleScene(self.game, party, wild=False,
                                        trainer_name=b.get("trainer"),
@@ -350,6 +448,19 @@ class ScriptRunner:
                                        victory=b.get("victory") or None,
                                        portrait=(b.get("portrait")
                                                  or b.get("sprite") or None)))
+            return WAIT
+        if key == "wild":                      # one that waits for you
+            if self.parallel or not st.first_able():
+                return None
+            from .battle_scene import BattleScene
+            b = step["wild"]
+            self.pending_battle = b
+            self.game.push(BattleScene(
+                self.game, parse_party([b], st.data, st.rng), wild=True,
+                weather=self.ow.weather() if getattr(self.ow, "map", None)
+                else None, music=b.get("music") or None,
+                victory=b.get("victory") or None,
+                flees=bool(b.get("flees"))))
             return WAIT
         if key == "cutscene":
             if self.parallel:
@@ -379,6 +490,11 @@ class ScriptRunner:
             self.game.push(ShopScene(self.game, sh.get("items", []),
                                      sh.get("prices", {})))
             return WAIT
+        if key == "ask_name":
+            return self._ask_name(step["ask_name"])
+        if key in ("trade", "trade_machine"):
+            return self._trade(step[key] if isinstance(step[key], dict) else {},
+                               machine=key == "trade_machine")
         if key == "pc":
             if self.parallel:
                 return None
@@ -431,6 +547,7 @@ class ScriptRunner:
             if g.get("nickname"):
                 mon.nickname = g["nickname"]
             (st.party if len(st.party) < 6 else st.pc).append(mon)
+            self.last_given = mon
             st.register_caught(mon.species_id)
         elif key == "set_player":
             p = step["set_player"]

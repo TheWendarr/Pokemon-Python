@@ -168,5 +168,12 @@
  "ev_yield": {
   "attack": 1,
   "special_attack": 1
- }
+ },
+ "egg_groups": [
+  "ground",
+  "humanshape"
+ ],
+ "hatch_cycles": 25,
+ "base_friendship": 70,
+ "is_baby": false
 }

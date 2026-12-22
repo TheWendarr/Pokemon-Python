@@ -153,12 +153,18 @@
  "evolves_to": [
   {
    "species": "sandslash",
-   "trigger": "use-item",
-   "level": null,
-   "item": "ice-stone"
+   "trigger": "level-up",
+   "level": 22,
+   "item": null
   }
  ],
  "ev_yield": {
   "defense": 1
- }
+ },
+ "egg_groups": [
+  "ground"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 70,
+ "is_baby": false
 }

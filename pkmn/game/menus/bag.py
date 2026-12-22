@@ -1,17 +1,22 @@
 """The overworld bag: pockets, item use, TMs and the move picker
-used by PP restores and TMs."""
+used by PP restores."""
 from __future__ import annotations
 
 import pygame
 
+from ...core import evolution, friendship
+from ...core.experience import exp_total
+from ...core.pokemon import gain_exp
 from ..config import (A, B, DOWN, LEFT, LOGICAL_H, LOGICAL_W, RIGHT,
                       SCALE as S, UP)
-from ..dialog import (BOX_BORDER, draw_box, draw_panel, fit_text,
+from ..dialog import (BOX_BORDER, DialogScene, draw_box, draw_panel, fit_text,
                       PANEL_DARK, PANEL_MID, TEXT, wrap_text)
+from ..keybinds import SELECT
 from ..scene import Scene
 from ..ui import draw_backdrop, draw_cursor
 from .common import nav_list
 from .item_icons import item_icon
+from .learn import teach
 from .party import PartyScene
 
 
@@ -148,7 +153,7 @@ class BagScene(Scene):
             return False
         if it.heal or it.cures or it.revive:
             return True
-        if item_id in _VITAMIN_STAT:
+        if item_id in _VITAMIN_STAT or item_id == "rare-candy":
             return True
         if item_id in _EV_BERRY_STAT:
             return True
@@ -189,6 +194,9 @@ class BagScene(Scene):
         if B in inp.pressed:
             self.game.audio.play_sfx("menu_back")
             self.game.pop()
+        elif SELECT in inp.pressed and self.items() and self.battle is None:
+            self._register(self.items()[min(self.cursor,
+                                            len(self.items()) - 1)][0])
         elif A in inp.pressed and self.items():
             item_id = self.items()[min(self.cursor, len(self.items()) - 1)][0]
             it = self.game.data.item(item_id)
@@ -203,6 +211,19 @@ class BagScene(Scene):
                                   verb="Give")
             else:
                 self.note = "There's no use for that right now."
+
+    def _register(self, item_id) -> None:
+        """SELECT on a key item: use it from the field with SELECT."""
+        it, st = self.game.data.item(item_id), self.game.state
+        if it is None or it.pocket != "key":
+            return
+        if st.registered == item_id:
+            st.registered = ""
+            self.note = f"{it.name} is no longer registered."
+        else:
+            st.registered = item_id
+            self.note = f"{it.name} registered: press Select to use it."
+        self.game.audio.play_sfx("menu_select")
 
     # ── choosing a target ────────────────────────────────────────────
     def _pick_target(self, item_id, it, then, verb="Use") -> None:
@@ -300,6 +321,9 @@ class BagScene(Scene):
         if item_id in _VITAMIN_STAT:
             self._apply_vitamin(item_id, it, mon)
             return
+        if item_id == "rare-candy":
+            self._apply_candy(item_id, mon)
+            return
         # EV-reducing berries
         if item_id in _EV_BERRY_STAT:
             self._apply_ev_berry(item_id, it, mon)
@@ -322,7 +346,7 @@ class BagScene(Scene):
             return
         # TMs / HMs
         if it.pocket == "machines":
-            self.game.push(_MovePickerScene(self.game, item_id, mon))
+            self._teach_machine(item_id, it, mon)
             return
         # Default: heal/cure/revive
         self._apply(item_id, mon)
@@ -337,6 +361,31 @@ class BagScene(Scene):
             st.repel_steps = steps
             st.bag[item_id] = st.bag.get(item_id, 0) - 1
             self.note = f"Used {name}! Wild Pokemon will stay away ({steps})."
+            return True
+        if item_id in ("bicycle", "mach-bike", "acro-bike"):
+            ow = self.game.overworld()
+            self.note = ow.toggle_bike() if ow else "You can't cycle here."
+            if not self.note:                  # straight off, or on foot
+                while self.game.top is not ow:
+                    self.game.pop()
+            return True
+        if item_id == "poke-radar":
+            ow = self.game.overworld()
+            self.note = ow.wild.use_radar() if ow else "It can't be used here."
+            if not self.note:
+                while self.game.top is not ow:
+                    self.game.pop()
+            return True
+        if item_id == "town-map":
+            from .townmap import TownMapScene
+            if TownMapScene.can_show(self.game):
+                self.game.push(TownMapScene(self.game))
+            else:
+                self.note = "There is no map of this place."
+            return True
+        if item_id in ("dowsing-machine", "itemfinder"):
+            ow = self.game.overworld()
+            self.note = ow.dowse() if ow else "There's no response."
             return True
         if item_id == "escape-rope":
             mid, tile, facing = self.game.whiteout_location()
@@ -368,6 +417,8 @@ class BagScene(Scene):
         if did:
             st.bag[item_id] -= 1
             self.note = f"Used the {it.name}!"
+            if item_id in friendship.EVENTS:        # bitter herbs
+                friendship.change(mon, item_id)
         else:
             self.note = "It won't have any effect."
 
@@ -382,6 +433,7 @@ class BagScene(Scene):
             return
         add = min(10, 100 - current, 510 - total_evs)
         mon.evs[stat] = current + add
+        friendship.change(mon, "vitamin")
         mon.bind(self.game.data)  # recalculate stats
         self.game.state.bag[item_id] -= 1
         self.note = f"Used the {it.name}! ({stat.replace('_',' ').title()} EVs: {mon.evs[stat]})"
@@ -393,10 +445,11 @@ class BagScene(Scene):
         stat = _EV_BERRY_STAT[item_id]
         evs = mon.evs
         current = evs.get(stat, 0)
-        if current <= 0:
+        if current <= 0 and mon.friendship >= 255:
             self.note = "It won't have any effect."
             return
         evs[stat] = max(0, current - 10)
+        friendship.change(mon, "ev_berry")
         mon.bind(self.game.data)
         self.game.state.bag[item_id] -= 1
         self.note = f"Used the {it.name}! ({stat.replace('_', ' ').title()} EVs: {mon.evs[stat]})"
@@ -423,33 +476,62 @@ class BagScene(Scene):
         else:
             self.note = "PP is already full."
 
+    def _apply_candy(self, item_id, mon) -> None:
+        """Rare Candy: one level, with its moves and evolution."""
+        if mon.level >= 100:
+            self.note = "It won't have any effect."
+            return
+        game = self.game
+        need = exp_total(mon.species.growth_rate, mon.level + 1) - mon.exp
+        res = gain_exp(mon, game.data, need, game.surroundings())
+        if mon.current_hp <= 0:                 # it wakes a fainted one too
+            mon.current_hp = 1
+        game.state.bag[item_id] -= 1
+        self.note = f"{mon.name} grew to Lv{mon.level}!"
+        due = list(res["full_moves"])
+        lines = [self.note] + [f"{mon.name} learned {game.data.move(m).name}!"
+                               for m in res["moves"]]
+
+        def after(_=None):
+            if due:
+                teach(game, mon, due.pop(0), after)
+            elif res["evolution"] and game.feature("evolution"):
+                from ..evolution import EvolutionScene
+                game.push(EvolutionScene(game, mon, res["evolution"]))
+        game.audio.play_sfx("level_up")
+        game.push(DialogScene(game, lines, on_close=after))
+
+    def _teach_machine(self, item_id, it, mon) -> None:
+        """TM / HM: teach its move, using it up if the game's TMs break."""
+        move = _tm_move_id(it)
+        if _move_or_none(self.game.data, move) is None:
+            self.note = "Unknown TM move."
+        elif move not in mon.species.learnset.get("machine", []):
+            self.note = f"{mon.name} can't learn that move!"
+        else:
+            def done(learned):
+                if learned:
+                    friendship.change(mon, "tm")
+                    if item_id.startswith("tm") and not self.game.setting(
+                            "reusable_tms", True):
+                        self.game.state.bag[item_id] -= 1
+            teach(self.game, mon, move, done)
+
     def _apply_stone(self, item_id, it, mon) -> None:
         """Evolution stone: trigger EvolutionScene if applicable."""
         if mon.current_hp <= 0:
             self.note = "That Pokémon has fainted."
             return
-        sp = self.game.data.species(mon.species_id)
-        if sp is None:
-            self.note = "It won't have any effect."
-            return
-        target_species = None
-        for evo in sp.evolves_to:
-            if isinstance(evo, dict):
-                trigger = evo.get("trigger")
-                evo_item = evo.get("item")
-            else:
-                trigger = getattr(evo, "trigger", None)
-                evo_item = getattr(evo, "item", None)
-            if trigger == "use-item" and evo_item == item_id:
-                target_species = evo.get("species") if isinstance(evo, dict) \
-                    else getattr(evo, "species", None)
-                break
+        target_species = evolution.by_item(mon, item_id,
+                                           self.game.surroundings())
         if target_species is None:
             self.note = f"It won't have any effect on {mon.nickname or mon.species_id.title()}."
             return
         from ..evolution import EvolutionScene
         self.game.state.bag[item_id] -= 1
-        self.game.push(EvolutionScene(self.game, mon, target_species))
+        self.game.push(EvolutionScene(self.game, mon, target_species,
+                                      can_cancel=False))
+        self.note = ""
 
     def draw(self, surf) -> None:
         font = self.game.assets.font
@@ -580,7 +662,7 @@ class BagScene(Scene):
 
 
 class _MovePickerScene(Scene):
-    """Sub-scene for picking a move slot when using PP items or TMs."""
+    """Sub-scene for picking a move slot for PP items."""
     translucent = True
 
     def __init__(self, game, item_id: str, mon):
@@ -591,8 +673,6 @@ class _MovePickerScene(Scene):
         self.note = ""
         it = game.data.item(item_id)
         self._it = it
-        self._is_tm = (it is not None and it.pocket == "machines")
-        self._tm_move = _tm_move_id(it) if self._is_tm else None
         self._is_pp_up = (it is not None and (
             it.category == "pp-max-effect" or "pp-up" in item_id))
         self._is_ether = item_id in _PP_RESTORE_ONE
@@ -608,35 +688,10 @@ class _MovePickerScene(Scene):
             return
         if A in inp.pressed and moves:
             slot = moves[min(self.cursor, len(moves) - 1)]
-            if self._is_tm:
-                self._teach_tm(slot)
-            elif self._is_pp_up:
+            if self._is_pp_up:
                 self._apply_pp_up(slot)
             elif self._is_ether:
                 self._apply_ether(slot)
-
-    def _teach_tm(self, slot_to_replace) -> None:
-        """Teach the TM's move, replacing the selected move slot."""
-        move_id = self._tm_move
-        if move_id is None:
-            self.note = "Unknown TM move."
-            return
-        sp = self.game.data.species(self.mon.species_id)
-        if sp is None or move_id not in sp.learnset.get("machine", []):
-            self.note = f"{self.mon.nickname or self.mon.species_id.title()} can't learn that move!"
-            return
-        mv = self.game.data.move(move_id)
-        if mv is None:
-            self.note = "Move data not found."
-            return
-        # Replace the selected slot with the new move
-        slot_to_replace.move_id = move_id
-        slot_to_replace.pp = mv.pp
-        slot_to_replace.pp_max = mv.pp
-        # TMs in Gen 5 are reusable — do NOT decrement count
-        self.note = f"{self.mon.nickname or self.mon.species_id.title()} learned {mv.name}!"
-        self.game.audio.play_sfx("confirm")
-        self.game.pop()
 
     def _apply_pp_up(self, slot) -> None:
         it = self._it
@@ -686,12 +741,7 @@ class _MovePickerScene(Scene):
         draw_box(surf, rect)
         surf.blit(font.render(f"{it_name} → {mon_name}", True, TEXT),
                   (rect.x + 8 * S, rect.y + 8 * S))
-        if self._is_tm and self._tm_move:
-            mv = self.game.data.move(self._tm_move)
-            mv_name = mv.name if mv else self._tm_move
-            surf.blit(font.render(f"Teaches: {mv_name}", True, BOX_BORDER),
-                      (rect.x + 8 * S, rect.y + 20 * S))
-        header = "Replace move:" if self._is_tm else "Which move?"
+        header = "Which move?"
         surf.blit(font.render(header, True, TEXT),
                   (rect.x + 8 * S, rect.y + 32 * S))
         for i, slot in enumerate(self.mon.moves):
@@ -700,7 +750,7 @@ class _MovePickerScene(Scene):
             mv_name = mv.name if mv else slot.move_id
             if i == self.cursor:
                 draw_cursor(surf, rect.x + 6 * S + 7 * S, y + font.get_height() // 2, TEXT)
-            pp_txt = f"  {slot.pp}/{slot.pp_max}" if not self._is_tm else ""
+            pp_txt = f"  {slot.pp}/{slot.pp_max}"
             surf.blit(font.render(f" {mv_name}{pp_txt}", True, TEXT),
                       (rect.x + 16 * S, y))
         if self.note:

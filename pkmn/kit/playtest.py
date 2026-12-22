@@ -57,6 +57,7 @@ class Bot:
         self.g = Game(headless=True, seed=seed, game_dir=game_dir, mute=True,
                       daynight="day")
         self.ow = OverworldScene(self.g)
+        self.ow.roam = False           # people hold still: runs repeat exactly
         self.g.push(self.ow)
         self.st = self.g.state
         self.walk = walk
@@ -118,6 +119,14 @@ class Bot:
         else:
             self.press_a()
 
+    def _script_pick(self, picker) -> None:
+        """Answer a script's party picker with the first member it takes."""
+        for i in range(len(self.st.party)):
+            picker._pick(i)
+            if self.g.top is not picker:
+                return
+        self.g.pop()
+
     def idle(self) -> bool:
         ow = self.ow
         return (self.g.top is ow and ow.script is None and not ow.moving
@@ -129,6 +138,7 @@ class Bot:
         playing whatever comes up on the way."""
         from ..game.battle_scene import BattleScene
         from ..game.dialog import DialogScene
+        from ..game.menus import NameEntryScene, PartyScene, PCScene
         from ..game.menus.choice import ChoiceScene
         g, ow = self.g, self.ow
         for _ in range(limit):
@@ -162,6 +172,15 @@ class Bot:
                     return
                 g.tick()
                 continue
+            if isinstance(top, NameEntryScene):  # take the default name
+                top._key("OK")
+                continue
+            if isinstance(top, PartyScene) and top.purpose == "item":
+                self._script_pick(top)           # a trade: whoever fits
+                continue
+            if isinstance(top, PCScene):
+                g.pop()
+                continue
             self.press_a()                       # any other menu: close it
         raise BeatFailed(f"stuck on {g.top}")
 
@@ -173,16 +192,14 @@ class Bot:
     def _nav(self):
         from ..game.nav import Nav
         from ..game.overworld import _LiveFlags
+        from ..game.people import in_the_way
         ow, st = self.ow, self.st
 
         def occupied(mid, x, y):
             if mid == ow.map.id:
                 return ow._occupied(x, y)
             tm = ow.world.get(mid)
-            return any(o.tile == (x, y)
-                       and (not o.visible_if or o.visible_if in st.flags)
-                       and (not o.visible_unless or o.visible_unless not in st.flags)
-                       for o in tm.npcs + tm.trainers)
+            return in_the_way(tm, x, y, st.flags)
         return Nav(ow.world, _LiveFlags(self.g), occupied)
 
     def _plan(self, goals) -> list | None:

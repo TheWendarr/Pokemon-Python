@@ -89,5 +89,12 @@
  "evolves_to": [],
  "ev_yield": {
   "special_attack": 3
- }
+ },
+ "egg_groups": [
+  "fairy",
+  "plant"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 70,
+ "is_baby": false
 }

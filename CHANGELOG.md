@@ -4,6 +4,74 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Wild Pokémon
+- Encounter slots can depend on the time of day (`time`) and on flags.
+- Daily swarms (`swarm` slots, `{swarm}` and `{swarm_place}` in text),
+  honey trees (`honey_tree` objects), the Poké Radar with chains and
+  shiny patches, and roaming Pokémon that flee and keep their wounds.
+- Script command `wild` for a Pokémon that waits for the player.
+- Fixed: `rock_smash` encounter tables were accepted but never used.
+- Fixed: `pkmn-sprites` failed on encounter tables split by method.
+
+### Getting around
+- Region map (feature `region_map`, or the Town Map item), drawn from the
+  seamless maps or from your own picture in `region_map.json`. Fly
+  destinations are picked on it.
+- Bicycle with two gears, its own music (`bike_music`), a map property
+  (`bike`) and the tile flags `bike_only` and `mud_slope`.
+- Rock Climb (`rock_climb` tiles) and Whirlpool (`whirlpool` tiles).
+- Weather `fog`, lifted by `can_defog`, and `snow` for show. In battle
+  fog lowers accuracy.
+- The move Defog clears hazards, screens and fog.
+- Select uses a key item registered in the bag.
+
+### Map objects
+- New objects: `item` balls, `hidden_item` with a working Dowsing
+  Machine, `boulder` to push with Strength, and `berry_plot` with
+  planting, watering, mulch and growth in real time.
+- People and trainers can look around and walk about (`move`, `range`).
+- Double battles against trainers on the map: `format: "double"`, or two
+  trainers who fight together (`partner`).
+- Triggers can fire when a boulder is pushed onto them.
+- Kit helpers `item`, `boulder` and `berry_plot`.
+
+### Growing up
+- Every evolution works: friendship, time of day, held items, known
+  moves, gender, party members, special places (map property
+  `evolution_site`), Attack against Defense, Beauty and trades. Before,
+  only plain levels and stones did.
+- Fixed: Sandshrew, Vulpix, Slowpoke, Meowth, Voltorb, Cyndaquil and
+  Darumaka evolved the way a later game's regional form does.
+- Species data gains egg groups, hatch time and starting friendship.
+- Friendship changes with levels, steps, items and fainting.
+- Exp. Share, Lucky Egg, Macho Brace and the Power items work.
+- Setting `ruleset: "gen4"`: flat EXP shared among those who fought,
+  single-use TMs and 1/8192 shinies. Each can also be set alone.
+- Evolving keeps the ability slot, uses up a needed held item, and
+  teaches moves learned at that level. Nincada leaves Shedinja behind.
+- Rare Candy works. TMs fill a free move slot before asking what to
+  forget, on a new move-learning screen.
+- Script commands `trade` and `trade_machine`.
+
+### Storage and names
+- PC storage has 18 boxes of 30 (setting `pc_boxes`) on a new screen:
+  move and swap creatures, give and take items, release, rename boxes
+  and change their wallpaper. Storing a creature restores it. Older
+  saves open with their creatures in the first boxes.
+- Name-entry keyboard and the `ask_name` script command: the player, a
+  creature's nickname, or a stored name such as `{rival}`.
+
+### Seamless edges
+- Walking over a seamless edge now changes the music and battle
+  background and adds the map to the Fly list, as a warp always did.
+- People on a neighbouring map are drawn, block the way, can be talked to
+  and (trainers) can spot you before you cross. Someone a script moved or
+  hid stays that way when you cross.
+- New map property `place`: a sign with its name slides in on arrival.
+- New map property `elev_base`: lines two maps' heights up, so cliffs
+  block across a seamless edge too.
+- People standing in front of the player are drawn in front.
+
 ### Sheet art fits more of the kit
 - `Look.elev_art`: a painter tried before the kit's cliffs, so terrace
   rims, inner corners and faces can come from a sheet.

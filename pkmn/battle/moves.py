@@ -951,6 +951,25 @@ def _focus_energy(eng, user, target, move, events):
                              "change": 2, "stage": 2}, side=side))
 
 
+@handler("defog")
+def _defog(eng, user, target, move, events):
+    """Lowers evasion, blows away what protects or lies in wait on the
+    target's side, and lifts deep fog."""
+    apply_stat_changes(eng, user, target, move, events)
+    where = eng.side_of(target)
+    side = eng.sides[where]
+    gone = side.clear_hazards()
+    for name in ("reflect", "light_screen", "safeguard", "mist"):
+        if getattr(side, name):
+            setattr(side, name, 0)
+            gone.append(name.replace("_", "-"))
+    for name in gone:
+        events.append(Event(E.HAZARD_CLEARED, where, {"hazard": name}))
+    if eng.weather == "fog":
+        events.append(Event(E.WEATHER_END, None, {"weather": "fog"}))
+        eng.weather, eng.weather_turns = None, 0
+
+
 @handler("haze")
 def _haze(eng, user, target, move, events):
     for bp in (user, target):

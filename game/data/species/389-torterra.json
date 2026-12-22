@@ -152,5 +152,12 @@
  "ev_yield": {
   "attack": 2,
   "defense": 1
- }
+ },
+ "egg_groups": [
+  "monster",
+  "plant"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 70,
+ "is_baby": false
 }

@@ -114,5 +114,12 @@
  ],
  "ev_yield": {
   "defense": 1
- }
+ },
+ "egg_groups": [
+  "ground",
+  "plant"
+ ],
+ "hatch_cycles": 15,
+ "base_friendship": 70,
+ "is_baby": false
 }

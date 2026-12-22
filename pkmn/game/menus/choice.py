@@ -6,7 +6,7 @@ from __future__ import annotations
 import pygame
 
 from ..config import A, B, LOGICAL_H, LOGICAL_W, SCALE as S
-from ..dialog import draw_box, TEXT, wrap_text
+from ..dialog import draw_box, fill_text, TEXT, wrap_text
 from ..scene import Scene
 from ..ui import Unfold, draw_cursor
 from .common import nav_list
@@ -38,8 +38,12 @@ class ChoiceScene(Scene):
         if A in inp.pressed or B in inp.pressed:
             self.game.last_choice = self.cursor
             self.game.pop()
+            if self.on_pick:
+                self.on_pick(self.cursor)
 
     ROW = 14 * S
+
+    on_pick = None                       # see ask()
 
     def visible_rows(self) -> int:
         """Rows that fit between the screen top and the prompt box."""
@@ -88,3 +92,11 @@ class ChoiceScene(Scene):
             pygame.draw.polygon(surf, TEXT, [(cx - 3 * S, b - 6 * S),
                                              (cx + 3 * S, b - 6 * S),
                                              (cx, b - 3 * S)])
+
+
+def ask(game, prompt: str, labels, on_pick) -> None:
+    """Put a question to the player; `on_pick(index)` gets the answer (B
+    gives the last one)."""
+    sc = ChoiceScene(game, fill_text(game, prompt), list(labels))
+    sc.on_pick = on_pick
+    game.push(sc)

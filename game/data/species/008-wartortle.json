@@ -141,5 +141,12 @@
  "ev_yield": {
   "defense": 1,
   "special_defense": 1
- }
+ },
+ "egg_groups": [
+  "monster",
+  "water1"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 70,
+ "is_baby": false
 }

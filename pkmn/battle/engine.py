@@ -268,8 +268,8 @@ class BattleEngine:
 
     # ── action ordering ──────────────────────────────────────────────
     def _category_priority(self, action, side: str | None = None) -> int:
-        if isinstance(action, RunAction):
-            return 8
+        if isinstance(action, RunAction):       # a wild foe flees in its turn
+            return 8 if side != P2 else 0
         if isinstance(action, (ItemAction, CatchAction)):
             return 7
         if isinstance(action, SwitchAction):
@@ -854,7 +854,24 @@ class BattleEngine:
             events.append(Event(E.ITEM_FAILED, side, {"item": item.name,
                                                       "reason": "no_effect"}))
 
+    def can_flee(self, side: str) -> bool:
+        """Is nothing holding this side's battler in the fight?"""
+        bp, foe = self.active(side), self.active(other(side))
+        v, fa = bp.vol, passives.abil(foe)
+        return not (v.trap_turns > 0 or v.no_escape or v.ingrained
+                    or fa == "shadow-tag"
+                    or fa == "magnet-pull" and "steel" in bp.types
+                    or fa == "arena-trap"
+                    and passives.is_grounded(bp, self.gravity_turns))
+
     def _do_run(self, side: str, events) -> None:
+        if side == P2:                          # the wild Pokemon leaves
+            foe = self.active(P2)
+            if self.wild and self.can_flee(P2):
+                events.append(self.event(E.RUN_SUCCESS, foe,
+                                         {"pokemon": foe.name}, side=side))
+                self._end_battle("escaped", events)
+            return
         events.append(Event(E.RUN_ATTEMPT, side, {}))
         if not self.wild:
             events.append(Event(E.RUN_FAIL, side, {"reason": "trainer_battle"}))

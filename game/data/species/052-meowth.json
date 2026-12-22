@@ -157,11 +157,17 @@
   {
    "species": "persian",
    "trigger": "level-up",
-   "level": null,
+   "level": 28,
    "item": null
   }
  ],
  "ev_yield": {
   "speed": 1
- }
+ },
+ "egg_groups": [
+  "ground"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 70,
+ "is_baby": false
 }

@@ -161,10 +161,18 @@
    "species": "lopunny",
    "trigger": "level-up",
    "level": null,
-   "item": null
+   "item": null,
+   "friendship": 220
   }
  ],
  "ev_yield": {
   "speed": 1
- }
+ },
+ "egg_groups": [
+  "ground",
+  "humanshape"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 0,
+ "is_baby": false
 }

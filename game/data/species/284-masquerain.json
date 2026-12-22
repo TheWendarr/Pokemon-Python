@@ -135,5 +135,12 @@
  "ev_yield": {
   "special_attack": 1,
   "special_defense": 1
- }
+ },
+ "egg_groups": [
+  "water1",
+  "bug"
+ ],
+ "hatch_cycles": 15,
+ "base_friendship": 70,
+ "is_baby": false
 }

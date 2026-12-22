@@ -154,10 +154,17 @@
    "species": "scizor",
    "trigger": "trade",
    "level": null,
-   "item": null
+   "item": null,
+   "held_item": "metal-coat"
   }
  ],
  "ev_yield": {
   "attack": 1
- }
+ },
+ "egg_groups": [
+  "bug"
+ ],
+ "hatch_cycles": 25,
+ "base_friendship": 70,
+ "is_baby": false
 }

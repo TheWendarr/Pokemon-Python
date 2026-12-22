@@ -165,10 +165,18 @@
    "species": "gliscor",
    "trigger": "level-up",
    "level": null,
-   "item": null
+   "item": null,
+   "time": "night",
+   "held_item": "razor-fang"
   }
  ],
  "ev_yield": {
   "defense": 1
- }
+ },
+ "egg_groups": [
+  "bug"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 70,
+ "is_baby": false
 }

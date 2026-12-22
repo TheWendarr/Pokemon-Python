@@ -993,7 +993,8 @@ def write_tmx(out, m: Map, ts: Tileset, objects, elev_gid=None) -> None:
 
 # ── region assembly ──────────────────────────────────────────────────
 
-OBJ_KEYS = ("npc", "trainer", "sign", "trigger", "spawn")
+OBJ_KEYS = ("npc", "trainer", "sign", "trigger", "spawn",
+            "item", "hidden_item", "boulder", "berry_plot", "honey_tree")
 
 
 class Region:
@@ -1125,6 +1126,27 @@ def trigger(script, when="step", unless=None, **kw):
         p["unless_flag"] = unless
     p.update(kw)
     return {"trigger": p}
+
+
+def item(item_id, qty=1, hidden=False, **kw):
+    """An item ball, or with `hidden` an item to be searched for."""
+    p = {"item": item_id, **({"qty": qty} if qty != 1 else {}), **kw}
+    return {"hidden_item" if hidden else "item": p}
+
+
+def boulder(**kw):
+    """A boulder to push with Strength."""
+    return {"boulder": kw}
+
+
+def berry_plot(berry="", **kw):
+    """Soft soil to plant berries in, with ripe `berry` to begin with."""
+    return {"berry_plot": {**({"berry": berry} if berry else {}), **kw}}
+
+
+def honey_tree(**kw):
+    """A tree to slather with Honey (encounters.json, method `honey`)."""
+    return {"honey_tree": kw}
 
 
 def door(style, room, mk="m"):

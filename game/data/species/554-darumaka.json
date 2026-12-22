@@ -149,12 +149,18 @@
  "evolves_to": [
   {
    "species": "darmanitan",
-   "trigger": "use-item",
-   "level": null,
-   "item": "ice-stone"
+   "trigger": "level-up",
+   "level": 35,
+   "item": null
   }
  ],
  "ev_yield": {
   "attack": 1
- }
+ },
+ "egg_groups": [
+  "ground"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 70,
+ "is_baby": false
 }

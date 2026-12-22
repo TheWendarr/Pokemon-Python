@@ -153,5 +153,11 @@
  "evolves_to": [],
  "ev_yield": {
   "hp": 3
- }
+ },
+ "egg_groups": [
+  "ground"
+ ],
+ "hatch_cycles": 15,
+ "base_friendship": 70,
+ "is_baby": false
 }

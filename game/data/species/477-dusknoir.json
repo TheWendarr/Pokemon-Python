@@ -174,5 +174,11 @@
  "ev_yield": {
   "defense": 1,
   "special_defense": 2
- }
+ },
+ "egg_groups": [
+  "indeterminate"
+ ],
+ "hatch_cycles": 25,
+ "base_friendship": 35,
+ "is_baby": false
 }

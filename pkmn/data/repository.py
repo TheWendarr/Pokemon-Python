@@ -215,6 +215,19 @@ class GameData:
             for name, v in raw.items()
         }
 
+    def berry(self, item_id: str) -> Optional[dict]:
+        """How a berry grows and tastes (berries.json), or None."""
+        return self._berries().get(item_id)
+
+    def berry_ids(self) -> list[str]:
+        return list(self._berries())
+
+    def _berries(self) -> dict:
+        try:
+            return self._table("berries.json")
+        except GameDataError:                # a dataset from before 1.0.1
+            return {}
+
     def item(self, item_id: str) -> Optional[ItemData]:
         d = self._table("items.json").get(item_id)
         if d is None:

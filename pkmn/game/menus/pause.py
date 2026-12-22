@@ -14,6 +14,7 @@ from .bag import BagScene
 from .common import nav_list
 from .dex import PokedexScene
 from .party import PartyScene
+from .townmap import TownMapScene, fly_to
 
 
 _PAUSE_ACCENTS = {
@@ -24,6 +25,7 @@ _PAUSE_ACCENTS = {
     "BADGES":   (224, 160,  64),
     "CONTROLS": (136, 136, 160),
     "FLY":      (168, 144, 240),
+    "MAP":      ( 96, 192, 200),
     "CLOSE":    ( 80,  88, 100),
 }
 
@@ -43,6 +45,7 @@ class PauseScene(Scene):
                 ("SAVE", "saving", True), ("POKEDEX", "pokedex", True),
                 ("BADGES", "badges", False), ("CONTROLS", "controls", True))
             if game.feature(feat, default)) + (
+            ("MAP",) if game.feature("region_map", False) else ()) + (
             ("FLY",) if (game.feature("fly", False) and game.state.can_fly) else ()
         ) + ("CLOSE",)
 
@@ -62,7 +65,9 @@ class PauseScene(Scene):
             elif pick == "BADGES":
                 self.game.push(BadgesScene(self.game))
             elif pick == "FLY":
-                self.game.push(FlyScene(self.game))
+                self.game.push(fly_scene(self.game))
+            elif pick == "MAP":
+                self.game.push(TownMapScene(self.game))
             elif pick == "CONTROLS":
                 self.game.push(ControlsScene(self.game))
             elif pick == "POKEMON":
@@ -210,6 +215,17 @@ class BadgesScene(Scene):
                   (rect.x + 8 * S, rect.bottom - 20 * S))
 
 
+def fly_scene(game) -> Scene:
+    """Where to fly: on the region map when it shows every town that can
+    be flown to, else from a list."""
+    regions = TownMapScene.can_show(game)
+    on_map = {m for r in regions for s in r.spots for m in s.maps}
+    plain = FlyScene(game)
+    if regions and all(mid in on_map for _, mid, _ in plain._spots):
+        return TownMapScene(game, fly=True, regions=regions)
+    return plain
+
+
 class FlyScene(Scene):
     """Town Map / Fly destination chooser. Only maps with `fly_name` in their
     props and present in `visited_maps` are shown."""
@@ -245,10 +261,7 @@ class FlyScene(Scene):
             return
         if A in inp.pressed and self._spots:
             name, mid, spawn = self._spots[min(self.cursor, len(self._spots) - 1)]
-            self.game.state.facing = "down"
-            self.game.pending_warp = (mid, spawn, "down")
-            while len(self.game.scenes) > 1:
-                self.game.pop()
+            fly_to(self.game, mid, spawn)
 
     def draw(self, surf) -> None:
         font, big = self.game.assets.font, self.game.assets.font_big

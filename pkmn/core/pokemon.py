@@ -54,6 +54,10 @@ class PokemonState:
     gender: str = "genderless"       # 'male' | 'female' | 'genderless'
     shiny: bool = False
     friendship: int = 70
+    ball: str = "poke-ball"          # the ball it was caught in
+    ot: str = ""                     # original trainer; "" is the player
+    met: dict = field(default_factory=dict)      # {"place", "level"}
+    contest: dict = field(default_factory=dict)  # condition: beauty, cool, ...
 
     # Derived (filled by bind()):
     stats: dict = field(default_factory=dict, repr=False)
@@ -98,9 +102,9 @@ class PokemonState:
             gender = ("genderless" if gr < 0 else
                       "female" if rng.randint(1, 8) <= gr else "male")
         if shiny is None:
-            shiny = (rng.randint(1, 4096) == 1)          # modern shiny odds
+            shiny = (rng.randint(1, getattr(data, "shiny_odds", 4096)) == 1)
         if friendship is None:
-            friendship = 70
+            friendship = species.base_friendship
         if moves is None:
             moves = species.level_up_moves(level)[-4:]  # last four learned
         slots = []
@@ -168,6 +172,10 @@ class PokemonState:
             "gender": self.gender,
             "shiny": self.shiny,
             "friendship": self.friendship,
+            "ball": self.ball,
+            "ot": self.ot,
+            "met": dict(self.met),
+            "contest": dict(self.contest),
         }
 
     @staticmethod
@@ -195,6 +203,10 @@ class PokemonState:
             gender=d.get("gender", "genderless"),
             shiny=bool(d.get("shiny", False)),
             friendship=int(d.get("friendship", 70)),
+            ball=d.get("ball") or "poke-ball",
+            ot=d.get("ot") or "",
+            met=dict(d.get("met") or {}),
+            contest=dict(d.get("contest") or {}),
         )
         # Fill missing IV/EV keys so partial save data can't KeyError.
         from ..data.models import norm_stat
@@ -205,9 +217,10 @@ class PokemonState:
 
 # ── growth (Phase 5) ─────────────────────────────────────────────────
 
-def _grow(state: "PokemonState", data) -> dict:
+def _grow(state: "PokemonState", data, around=None) -> dict:
     """Process pending level-ups after an exp change. Returns
     {'levels': [...], 'moves': [...], 'evolution': species_id|None}."""
+    from . import evolution, friendship
     from .experience import exp_total
     out = {"levels": [], "moves": [], "full_moves": [], "evolution": None}
     sp = state.species
@@ -215,6 +228,7 @@ def _grow(state: "PokemonState", data) -> dict:
                                                        state.level + 1):
         state.level += 1
         out["levels"].append(state.level)
+        friendship.change(state, "level_up")
         for e in sp.learnset.get("level_up", []):
             if e.level != state.level or not data.has_move(e.move) \
                     or state.move_slot(e.move) is not None:
@@ -230,22 +244,27 @@ def _grow(state: "PokemonState", data) -> dict:
         state.bind(data)                       # recalc stats at new level
         state.current_hp = min(state.max_hp,
                                state.current_hp + state.max_hp - old_max)
-        for evo in sp.evolves_to:
-            if evo.get("trigger") == "level-up" and evo.get("level") \
-                    and state.level >= evo["level"]:
-                out["evolution"] = evo["species"]
+        out["evolution"] = evolution.by_level(state, around)
     return out
 
 
-def gain_exp(state: "PokemonState", data, amount: int) -> dict:
+def gain_exp(state: "PokemonState", data, amount: int, around=None) -> dict:
+    """Add EXP and apply any level-ups. `around` (evolution.Surroundings)
+    is the time and place, for evolutions that depend on them."""
     if state.level >= 100:
         return {"levels": [], "moves": [], "full_moves": [], "evolution": None}
     state.exp += max(0, int(amount))
-    return _grow(state, data)
+    return _grow(state, data, around)
 
 
 def evolve(state: "PokemonState", data, target_species: str) -> None:
+    """Turn into `target_species`: stats, ability slot and, if this way of
+    evolving needs one, the held item."""
+    from . import evolution
     old_max = state.max_hp
+    state.ability = evolution.ability_after(state, data.species(target_species))
+    if evolution.item_spent(state, target_species):
+        state.held_item = None
     state.species_id = target_species
     state.bind(data)
     state.current_hp = min(state.max_hp,

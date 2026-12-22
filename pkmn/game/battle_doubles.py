@@ -237,6 +237,7 @@ class DoublesMixin:
         item = self.game.data.item(item_id)
         self.game.state.bag[item_id] -= 1
         if item is not None and item.is_ball:
+            self.ball_used = item_id
             self._commit_doubles(CatchAction(item_id))
         else:
             self._commit_doubles(ItemAction(item_id, target))
@@ -270,6 +271,7 @@ class DoublesMixin:
     def _submit_doubles(self) -> None:
         eng = self.eng
         foe_actions = self.ai.choose_actions(eng, n=len(eng.active_slots[P2]))
+        self._note_matchup()
         ev = eng.submit_turn(list(self.pending_actions), foe_actions)
         self.pending_actions = []
         self.pick_slot = 0

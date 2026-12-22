@@ -189,6 +189,10 @@ class SpeciesData:
     #             'egg': [str...], 'tutor': [str...]}
     ev_yield: dict = field(default_factory=dict)
     # ev_yield = {stat_key: amount}, e.g. {'special_attack': 1}
+    egg_groups: tuple = ()             # PokeAPI identifiers; 'no-eggs' can't breed
+    hatch_cycles: int = 20
+    base_friendship: int = 70
+    is_baby: bool = False
 
     def level_up_moves(self, level: int) -> list[str]:
         """Moves learnable by level-up at or below `level`, in learn order."""
@@ -223,6 +227,10 @@ class SpeciesData:
             learnset=learnset,
             ev_yield={norm_stat(k): int(v)
                       for k, v in d.get("ev_yield", {}).items()},
+            egg_groups=tuple(d.get("egg_groups", ())),
+            hatch_cycles=int(d.get("hatch_cycles", 20)),
+            base_friendship=int(d.get("base_friendship", 70)),
+            is_baby=bool(d.get("is_baby", False)),
         )
 
 

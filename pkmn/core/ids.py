@@ -66,13 +66,17 @@ class Capability(str, Enum):
     Content grants them like any flag: {"set_flag": "can_cut"}."""
     SURF = "can_surf"              # ride water tiles
     CUT = "can_cut"                # clear cuttable obstacles
-    STRENGTH = "can_strength"      # push strength_block boulders
+    STRENGTH = "can_strength"      # push boulder objects
     ROCK_SMASH = "can_rock_smash"  # break rock_smash obstacles
     FLASH = "can_flash"            # light dark caves, fewer encounters
     WATERFALL = "can_waterfall"    # climb waterfall tiles while surfing
     DIVE = "can_dive"              # dive into / out of underwater tiles
     FLY = "can_fly"                # open the Town Map to fly
     HEADBUTT = "can_headbutt"      # headbutt trees for encounters
+    ROCK_CLIMB = "can_rock_climb"  # scale rock_climb walls
+    WHIRLPOOL = "can_whirlpool"    # cross whirlpool tiles while surfing
+    DEFOG = "can_defog"            # see through fog
+    BIKE = "can_bike"              # ride without holding a Bicycle item
 
     def __str__(self) -> str:
         return self.value

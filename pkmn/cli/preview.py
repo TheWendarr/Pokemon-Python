@@ -8,7 +8,7 @@
 Draws every visible tile layer (first animation frame) at native size,
 scaled by --scale (default 2). Objects are marked unless --no-objects:
 NPCs and trainers red, signs yellow, warps blue, triggers magenta,
-spawns green. --elev prints each cell's height from the `elevation`
+spawns green, items orange. --elev prints each cell's height from the `elevation`
 layer and an arrow on every stair cell, pointing uphill.
 
 Reads the TMX files directly, so it runs without starting the game.
@@ -25,7 +25,10 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
 T = 16
 MARKS = {"npc": (230, 40, 40), "trainer": (230, 40, 40), "sign": (240, 220, 40),
-         "warp": (40, 120, 240), "trigger": (220, 40, 220), "spawn": (40, 230, 40)}
+         "warp": (40, 120, 240), "trigger": (220, 40, 220), "spawn": (40, 230, 40),
+         "item": (240, 140, 40), "hidden_item": (150, 90, 30),
+         "boulder": (120, 110, 100), "berry_plot": (120, 200, 60),
+         "honey_tree": (230, 170, 40)}
 OPPOSITE = {"north": "south", "south": "north", "east": "west", "west": "east"}
 
 

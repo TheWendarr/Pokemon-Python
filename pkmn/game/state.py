@@ -3,12 +3,14 @@ the world. The battle engine mutates party PokemonState objects
 directly, so HP/PP/status persist after battles like on cartridge."""
 from __future__ import annotations
 
+import copy
 import random
 from dataclasses import dataclass, field
 
 from ..core.ids import Capability
 from ..core.pokemon import PokemonState
 from ..data.repository import GameData
+from .boxes import Boxes
 
 
 @dataclass
@@ -25,7 +27,7 @@ class GameState:
     vars: dict = field(default_factory=dict)  # integer event variables
     self_switches: set = field(default_factory=set)  # "map:event:SW" keys
     money: int = 1500
-    pc: list = field(default_factory=list)    # PC box (PokemonState)
+    pc: Boxes = field(default_factory=Boxes)  # PC storage (PokemonState)
     seen: set = field(default_factory=set)    # Pokedex: species encountered
     caught: set = field(default_factory=set)  # Pokedex: species owned
     regiondex: list = field(default_factory=list)  # region roster (dex order)
@@ -34,6 +36,12 @@ class GameState:
     visited_maps: set = field(default_factory=set)  # map ids seen (for Fly)
     player_name: str = ""     # chosen with set_player; fills {player} in text
     player_sprite: str = ""   # character sheet; "" -> the game's player.png
+    steps: int = 0            # tiles walked, ever
+    bike: str = ""            # "" on foot, else the gear: "low" or "high"
+    registered: str = ""      # key item SELECT uses
+    plots: dict = field(default_factory=dict)  # berry plots (core/berries.py)
+    wild: dict = field(default_factory=dict)   # swarms, trees, roamers (wild.py)
+    names: dict = field(default_factory=dict)  # ask_name answers: {rival} in text
     playtime: float = 0.0     # seconds played (counted while not on the title)
 
     @classmethod
@@ -118,11 +126,24 @@ class GameState:
     def can_headbutt(self) -> bool:
         return Capability.HEADBUTT in self.flags
 
+    @property
+    def can_rock_climb(self) -> bool:
+        return Capability.ROCK_CLIMB in self.flags
+
+    @property
+    def can_whirlpool(self) -> bool:
+        return Capability.WHIRLPOOL in self.flags
+
+    @property
+    def can_defog(self) -> bool:
+        return Capability.DEFOG in self.flags
+
     # ── persistence ──────────────────────────────────────────────────
     def to_dict(self) -> dict:
         return {"version": 2,
                 "party": [p.to_dict() for p in self.party],
                 "pc": [p.to_dict() for p in self.pc],
+                "pc_layout": self.pc.layout(),
                 "bag": dict(self.bag), "money": self.money,
                 "flags": sorted(self.flags),
                 "vars": dict(self.vars),
@@ -136,6 +157,11 @@ class GameState:
                 "visited_maps": sorted(self.visited_maps),
                 "player_name": self.player_name,
                 "player_sprite": self.player_sprite,
+                "names": dict(self.names),
+                "steps": self.steps,
+                "bike": self.bike, "registered": self.registered,
+                "plots": {k: dict(v) for k, v in self.plots.items()},
+                "wild": copy.deepcopy(self.wild),
                 "playtime": round(self.playtime, 1)}
 
     @classmethod
@@ -143,7 +169,9 @@ class GameState:
                   rng: random.Random | None = None) -> "GameState":
         st = cls(data=data, rng=rng or random.Random())
         st.party = [PokemonState.from_dict(p, data).bind(data) for p in d["party"]]
-        st.pc = [PokemonState.from_dict(p, data).bind(data) for p in d.get("pc", [])]
+        st.pc = Boxes.restore(
+            [PokemonState.from_dict(p, data).bind(data) for p in d.get("pc", [])],
+            d.get("pc_layout"))
         st.bag = dict(d.get("bag", {}))
         st.money = int(d.get("money", 0))
         st.flags = set(d.get("flags", []))
@@ -161,5 +189,11 @@ class GameState:
         st.visited_maps = set(d.get("visited_maps", []))
         st.player_name = d.get("player_name", "")
         st.player_sprite = d.get("player_sprite", "")
+        st.steps = int(d.get("steps", 0))
+        st.bike = d.get("bike", "")
+        st.registered = d.get("registered", "")
+        st.plots = {k: dict(v) for k, v in d.get("plots", {}).items()}
+        st.wild = copy.deepcopy(d.get("wild") or {})
+        st.names = {str(k): str(v) for k, v in d.get("names", {}).items()}
         st.playtime = float(d.get("playtime", 0) or 0)
         return st

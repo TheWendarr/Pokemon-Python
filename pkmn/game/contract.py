@@ -58,6 +58,10 @@ TILE_FLAGS: set[str] = {
     "waterfall",       # surf tile that blocks upward movement without can_waterfall
     "headbutt_tree",   # tree that rolls a headbutt encounter when bumped (A)
     "counter",         # A at it talks to the NPC standing behind it
+    "rock_climb",      # wall scaled with A in one go (needs can_rock_climb)
+    "whirlpool",       # surf tile crossed with A (needs can_whirlpool)
+    "bike_only",       # rail or cycling road: entered only on a bicycle
+    "mud_slope",       # climbed (moving up) only on a bicycle in high gear
     "z_up",            # integer: absolute Z level the player moves TO (top end of staircase)
     "z_down",          # integer: absolute Z level the player moves TO (bottom end of staircase)
     *LEDGE_FLAGS.values(),   # one-way ledges: jumped over in that direction
@@ -103,11 +107,19 @@ MAP_PROPS: set[str] = (
      "dark_cave",       # bool: cave is pitch-black without Flash
      "fly_name",        # display name shown in the Town Map / Fly list
      "cave_encounters",  # bool: every step rolls the map's `cave` table
+     "evolution_site",  # "moss", "ice" or "magnetic": levelling up here
+                        # evolves the species that need such a place
+     "bike",            # bool: cycling allowed (default: on seamless maps)
+     "place",           # name on the sign that slides in when you arrive
+     "elev_base",       # int added to this map's heights when they are
+                        # compared across a seamless edge (both maps need it)
      }
     | {f"connect_{d}" for d in DIRECTIONS}
     | {f"offset_{d}" for d in DIRECTIONS}
 )
-WEATHERS: set[str] = {"rain", "sun", "sandstorm", "hail"}
+WEATHERS: set[str] = {"rain", "sun", "sandstorm", "hail",
+                      "fog",       # clears for a player with can_defog
+                      "snow"}      # light snow: only for show
 
 # Each edge's connection resolves an off-map tile into a neighbour. The
 # rule (mirroring Gen 1): the perpendicular axis is shifted by `offset`,
@@ -126,15 +138,25 @@ OPPOSITE: dict[str, str] = {"north": "south", "south": "north",
 OBJECT_TYPES: dict[str, set[str]] = {
     "warp":    {"to_map", "to_x", "to_y", "facing"},
     "npc":     {"display", "facing", "dialog", "heal", "script",
-                "visible_unless", "visible_if", "sprite"},
+                "visible_unless", "visible_if", "sprite", "move", "range"},
     "trainer": {"display", "facing", "sight", "party", "prize", "flag",
                 "before", "after", "sprite", "visible_if", "visible_unless",
-                "music"},
+                "music", "move", "range", "format", "partner"},
+    "item":        {"item", "qty", "flag", "sprite", "visible_if",
+                    "visible_unless"},
+    "hidden_item": {"item", "qty", "flag", "visible_if", "visible_unless"},
+    "boulder":     {"display", "sprite", "visible_if", "visible_unless"},
+    "berry_plot":  {"berry", "visible_if", "visible_unless"},
+    "honey_tree":  {"sprite", "visible_if", "visible_unless"},
     "trigger": {"script", "unless_flag", "when", "time"},
     "sign":    {"dialog", "script"},
     "spawn":   set(),
 }
-TRIGGER_WHEN: set[str] = {"step", "enter", "autorun", "parallel"}
+TRIGGER_WHEN: set[str] = {"step", "enter", "autorun", "parallel",
+                          "boulder"}      # a boulder is pushed onto it
+# How people move about on their own (`move`): turn on the spot, walk
+# anywhere within `range` tiles of home, or only along one axis.
+NPC_MOVES: set[str] = {"look", "wander", "horizontal", "vertical"}
 
 # ── scripts ──────────────────────────────────────────────────────────
 # Command keys the event runtime (pkmn/game/script.py) implements. A leaf
@@ -143,7 +165,7 @@ TRIGGER_WHEN: set[str] = {"step", "enter", "autorun", "parallel"}
 # if/while/event-pages: flag, var, self_switch, item, money, not, all, any.
 SCRIPT_COMMANDS: set[str] = {
     # dialogue / flow
-    "say", "wait", "choice", "shop", "pc", "battle", "music", "cutscene",
+    "say", "wait", "choice", "shop", "pc", "battle", "wild", "music", "cutscene",
     # state: flags / money / items / badges
     "heal", "give_item", "give_money", "take_money",
     "set_flag", "clear_flag", "give_pokemon", "give_badge",
@@ -155,7 +177,9 @@ SCRIPT_COMMANDS: set[str] = {
     # world / npcs
     "warp", "move_npc", "move_route", "face_npc", "hide_npc", "screen",
     # player
-    "set_player",
+    "set_player", "ask_name",
+    # trades
+    "trade", "trade_machine",
 }
 
 # ── manifest features / settings ─────────────────────────────────────
@@ -166,6 +190,7 @@ FEATURES: set[str] = {
     "move_replacement", "running",
     "menu_party", "menu_bag", "saving", "pokedex", "controls",
     "badges",   # badge display in the pause menu
+    "region_map",  # MAP in the pause menu (default off)
     "fly",      # Town Map / Fly scene accessible when can_fly is set
 }
 
@@ -176,8 +201,27 @@ SETTINGS: set[str] = {
     "audio_volume", "music_volume", "sfx_volume", "midi",   # pkmn/game/audio.py
     "font",          # TTF/OTF path in the game folder; default: built-in pixel font
     "text_speed",    # "slow" | "mid" | "fast" | "instant" (dialog reveal)
+    "bike_music",    # song that plays while cycling
     "stairs_speed",  # walk speed on stairs and ladders, x normal (default 0.75)
+    "ruleset",       # "gen4": see RULESETS below
+    "exp_formula",   # "scaled" (default, by level difference) or "flat"
+    "exp_split",     # true: EXP is split among those who fought the foe
+    "reusable_tms",  # false: a TM is used up by teaching it (default true)
+    "shiny_odds",    # 1-in-N chance of a shiny creature (default 4096)
+    "pc_boxes",      # number of PC boxes, 30 creatures each (default 18)
     "dev",           # true: hot reload (F5, file watcher, console `reload`)
+}
+
+# `settings.ruleset` picks a set of defaults for the settings below it; a
+# setting the game gives itself always wins. Without one, a game keeps the
+# behaviour every 1.x game has had.
+RULESETS: dict[str, dict] = {
+    "gen4": {
+        "exp_formula": "flat",      # EXP doesn't depend on the winner's level
+        "exp_split": True,          # shared by everyone who fought the foe
+        "reusable_tms": False,
+        "shiny_odds": 8192,
+    },
 }
 
 # ── helpers ──────────────────────────────────────────────────────────

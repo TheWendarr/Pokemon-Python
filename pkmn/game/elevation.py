@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import os
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .contract import ELEVATION_LAYER as LAYER, ELEVATION_PROPS as PROPS  # noqa: F401
 
@@ -75,6 +75,13 @@ def cell_from_props(props: dict | None) -> Cell | None:
     if props.get("elev") is not None:
         return Cell("plain", level=int(props["elev"]))
     return None
+
+
+def raised(c: Cell | None, by: int) -> Cell | None:
+    """A plain cell `by` levels higher; other cells have no height."""
+    if c is None or c.kind != "plain" or not by:
+        return c
+    return replace(c, level=c.level + by)
 
 
 def step_ok(src: Cell | None, dst: Cell | None, direction: str) -> bool:

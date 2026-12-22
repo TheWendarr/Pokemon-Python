@@ -171,10 +171,18 @@
    "species": "weavile",
    "trigger": "level-up",
    "level": null,
-   "item": null
+   "item": null,
+   "time": "night",
+   "held_item": "razor-claw"
   }
  ],
  "ev_yield": {
   "speed": 1
- }
+ },
+ "egg_groups": [
+  "ground"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 35,
+ "is_baby": false
 }

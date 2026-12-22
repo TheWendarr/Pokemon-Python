@@ -142,6 +142,8 @@ def accuracy_check(move, attacker, defender, *, rng,
         ev_stage = min(6, ev_stage + 1)
     stage = max(-6, min(6, attacker.stages[ACCURACY] - ev_stage))
     threshold = acc * accuracy_multiplier(stage)
+    if weather == "fog":                # deep fog (Gen 4): x0.6
+        threshold *= 0.6
     # Compound Eyes: x1.3 accuracy
     if passives.abil(attacker) == "compound-eyes":
         threshold *= 1.3

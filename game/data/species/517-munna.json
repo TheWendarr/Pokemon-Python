@@ -165,5 +165,11 @@
  ],
  "ev_yield": {
   "hp": 1
- }
+ },
+ "egg_groups": [
+  "ground"
+ ],
+ "hatch_cycles": 10,
+ "base_friendship": 70,
+ "is_baby": false
 }

@@ -163,5 +163,12 @@
  "evolves_to": [],
  "ev_yield": {
   "attack": 3
- }
+ },
+ "egg_groups": [
+  "monster",
+  "dragon"
+ ],
+ "hatch_cycles": 40,
+ "base_friendship": 35,
+ "is_baby": false
 }

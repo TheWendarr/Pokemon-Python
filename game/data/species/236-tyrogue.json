@@ -96,22 +96,31 @@
    "species": "hitmonlee",
    "trigger": "level-up",
    "level": 20,
-   "item": null
+   "item": null,
+   "stats": "attack"
   },
   {
    "species": "hitmonchan",
    "trigger": "level-up",
    "level": 20,
-   "item": null
+   "item": null,
+   "stats": "defense"
   },
   {
    "species": "hitmontop",
    "trigger": "level-up",
    "level": 20,
-   "item": null
+   "item": null,
+   "stats": "equal"
   }
  ],
  "ev_yield": {
   "attack": 1
- }
+ },
+ "egg_groups": [
+  "no-eggs"
+ ],
+ "hatch_cycles": 25,
+ "base_friendship": 70,
+ "is_baby": true
 }

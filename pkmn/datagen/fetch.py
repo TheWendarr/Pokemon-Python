@@ -35,6 +35,7 @@ import time
 import urllib.error
 import urllib.request
 
+from .growth import growth_fields, rest_records  # noqa: E402
 from .mechanics import (ability_record_from_rest,  # noqa: E402
                         item_record_from_rest, mechanics_for)
 
@@ -150,6 +151,7 @@ def build_from_csv(out: str, cache: str, *, log=print) -> None:
 
     _build_abilities_csv(out, cache, log)
     _build_items_csv(out, cache, log)
+    _build_berries(out, cache, log=log)
 
     # moves
     targets = {int(r["id"]): r["identifier"] for r in _csv_rows("move_targets.csv", cache)}
@@ -284,22 +286,11 @@ def build_from_csv(out: str, cache: str, *, log=print) -> None:
                 for r in _csv_rows("evolution_triggers.csv", cache)}
     item_ident = {int(r["id"]): r["identifier"]
                   for r in _csv_rows("items.csv", cache)}
-    evolves_to: dict[int, list] = {}
-    evo_rows = {int(r["evolved_species_id"]): r
-                for r in _csv_rows("pokemon_evolution.csv", cache)}
-    for sid, sp in species_rows.items():
-        parent = sp.get("evolves_from_species_id")
-        if not parent or sid > MAX_DEX or int(parent) > MAX_DEX:
-            continue
-        er = evo_rows.get(sid, {})
-        evolves_to.setdefault(int(parent), []).append({
-            "species": sp["identifier"],
-            "trigger": triggers.get(int(er.get("evolution_trigger_id") or 1),
-                                    "level-up"),
-            "level": int(er["minimum_level"]) if er.get("minimum_level") else None,
-            "item": (item_ident.get(int(er["trigger_item_id"]))
-                     if er.get("trigger_item_id") else None),
-        })
+    species_growth = growth_fields(
+        species_rows, _csv_rows("pokemon_evolution.csv", cache),
+        _csv_rows("pokemon_egg_groups.csv", cache),
+        _csv_rows("egg_groups.csv", cache), triggers=triggers,
+        item_ident=item_ident, move_ident=move_ident, max_dex=MAX_DEX)
     growth = {int(r["id"]): r["identifier"] for r in _csv_rows("growth_rates.csv", cache)}
     stats_by_pkmn: dict[int, dict] = {}
     ev_yield_by_pkmn: dict[int, dict] = {}
@@ -364,8 +355,8 @@ def build_from_csv(out: str, cache: str, *, log=print) -> None:
             "catch_rate": int(sp["capture_rate"]),
             "gender_rate": int(sp["gender_rate"]),
             "learnset": learn.get(pid, {}),
-            "evolves_to": evolves_to.get(int(r["species_id"]), []),
             "ev_yield": ev_yield_by_pkmn.get(pid, {}),
+            **species_growth[int(r["species_id"])],
         }
         _write(os.path.join(out, "species", f"{pid:03d}-{r['identifier']}.json"), species)
         n_species += 1
@@ -381,13 +372,7 @@ def _evolutions_from_chain(chain_json: dict) -> dict:
     def walk(node):
         edges = []
         for child in node.get("evolves_to", []):
-            d = (child.get("evolution_details") or [{}])[0]
-            edges.append({
-                "species": child["species"]["name"],
-                "trigger": (d.get("trigger") or {}).get("name", "level-up"),
-                "level": d.get("min_level"),
-                "item": (d.get("item") or {}).get("name") if d.get("item") else None,
-            })
+            edges += rest_records(child)
             walk(child)
         out[node["species"]["name"]] = edges
     walk(chain_json["chain"])
@@ -466,6 +451,7 @@ def build_from_rest(out: str, cache: str, *, delay: float = 0.0, log=print) -> N
     log(f"  natures.json written ({len(natures)} natures)")
     _build_abilities_rest(out, cache, delay=delay, log=log)
     _build_items_rest(out, cache, delay=delay, log=log)
+    _build_berries(out, cache, log=log)
 
     # moves
     n_moves = 0
@@ -574,7 +560,11 @@ def build_from_rest(out: str, cache: str, *, delay: float = 0.0, log=print) -> N
                 _evolutions_from_chain(_rest(
                     "evolution-chain/" + sp["evolution_chain"]["url"]
                     .rstrip("/").rsplit("/", 1)[-1], cache))
-            ).get(pk["name"], []),
+            ).get(sp["name"], []),
+            "egg_groups": [g["name"] for g in sp["egg_groups"]],
+            "hatch_cycles": sp["hatch_counter"] or 20,
+            "base_friendship": sp["base_happiness"] or 0,
+            "is_baby": bool(sp["is_baby"]),
         }
         _write(os.path.join(out, "species", f"{dex:03d}-{pk['name']}.json"), species)
         n_species += 1
@@ -664,6 +654,27 @@ def _build_abilities_rest(out: str, cache: str, *, delay: float, log) -> None:
             time.sleep(delay)
     _write(os.path.join(out, "abilities.json"), abilities)
     log(f"  abilities.json written ({len(abilities)} abilities)")
+
+
+def _build_berries(out: str, cache: str, *, log) -> None:
+    """berries.json: hours per growth stage, harvest, and flavours. The
+    CSV tables are small, so the REST build reads them too."""
+    ident = {r["id"]: r["identifier"] for r in _csv_rows("items.csv", cache)}
+    kinds = {r["id"]: r["identifier"]
+             for r in _csv_rows("contest_types.csv", cache)}
+    flavors: dict[str, dict] = {}
+    for r in _csv_rows("berry_flavors.csv", cache):
+        if int(r["flavor"]):
+            flavors.setdefault(r["berry_id"], {})[
+                kinds[r["contest_type_id"]]] = int(r["flavor"])
+    berries = {ident[r["item_id"]]: {
+        "hours": int(r["growth_time"]), "harvest": int(r["max_harvest"]),
+        "dryness": int(r["soil_dryness"]), "smoothness": int(r["smoothness"]),
+        "flavors": flavors.get(r["id"], {})}
+        for r in _csv_rows("berries.csv", cache)
+        if r["soil_dryness"]}               # a later game's can't be planted
+    _write(os.path.join(out, "berries.json"), berries)
+    log(f"  berries.json written ({len(berries)} berries)")
 
 
 def _build_items_rest(out: str, cache: str, *, delay: float, log) -> None:

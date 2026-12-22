@@ -170,5 +170,11 @@
   "special_attack": 1,
   "special_defense": 1,
   "speed": 1
- }
+ },
+ "egg_groups": [
+  "no-eggs"
+ ],
+ "hatch_cycles": 120,
+ "base_friendship": 100,
+ "is_baby": false
 }

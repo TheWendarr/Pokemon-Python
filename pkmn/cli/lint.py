@@ -20,13 +20,17 @@ import re
 
 import pytmx
 
+from ..core.evolution import KEYS as EVOLUTION_KEYS, SITES as EVOLUTION_SITES
 from ..core.ids import Capability, status_id
 from ..data.repository import GameData
 from ..game import elevation, theme
 from ..game.assets import Assets
+from ..game.daytime import PHASES
+from ..game.wild import ANYWHERE, SLOT_KEYS
 from ..game.contract import (BASE_LAYER, DIRECTIONS, ELEVATION_LAYER,
-                             ELEVATION_PROPS, ENGINE_VERSION, FEATURES, MAP_PROPS, OBJECT_TYPES, OPPOSITE,
-                             RENDER_FLAGS, SCRIPT_COMMANDS, SETTINGS,
+                             ELEVATION_PROPS, ENGINE_VERSION, FEATURES,
+                             MAP_PROPS, NPC_MOVES, OBJECT_TYPES, OPPOSITE,
+                             RENDER_FLAGS, RULESETS, SCRIPT_COMMANDS, SETTINGS,
                              TILE_FLAGS, TILE_META, TRIGGER_WHEN, WEATHERS,
                              compatible)
 
@@ -101,6 +105,37 @@ class Lint:
             if item:
                 self.check_item(where, item)
 
+    def check_region_map(self) -> None:
+        """region_map.json: every place needs a name, a cell and maps that
+        exist; the picture has to be there."""
+        where, path = "region_map.json", os.path.join(self.dir, "region_map.json")
+        if not os.path.exists(path):
+            return
+        try:
+            with open(path, encoding="utf-8") as f:
+                spec = json.load(f)
+        except ValueError as e:
+            self.err(where, f"invalid JSON: {e}")
+            return
+        for region in spec if isinstance(spec, list) else [spec]:
+            if not isinstance(region, dict):
+                self.err(where, "a region must be an object")
+                continue
+            img = region.get("image")
+            if img and not os.path.exists(os.path.join(self.dir, img)):
+                self.err(where, f"image {img!r} not found")
+            if not region.get("places"):
+                self.err(where, "a region needs `places`")
+            for p in region.get("places") or []:
+                name = p.get("name")
+                if not name:
+                    self.err(where, f"a place has no name: {p}")
+                if not all(isinstance(p.get(k), int) for k in ("x", "y")):
+                    self.err(where, f"place {name!r} needs whole numbers x and y")
+                for mid in p.get("maps", []):
+                    if mid not in self.maps:
+                        self.err(where, f"place {name!r}: map {mid!r} not found")
+
     def check_item(self, where, iid):
         if self.data.item(iid) is None:
             self.err(where, f"unknown item {iid!r}")
@@ -142,6 +177,10 @@ class Lint:
             for key in props:
                 if key not in MAP_PROPS:
                     self.warn(f"maps/{mid}", f"unknown map property {key!r}")
+            site = tm.properties.get("evolution_site")
+            if site and site not in EVOLUTION_SITES:
+                self.err(f"maps/{mid}", f"evolution_site {site!r} is not one "
+                                        f"of {', '.join(EVOLUTION_SITES)}")
             # tile flags: typos here silently disable collision/grass
             allowed = TILE_FLAGS | RENDER_FLAGS | ELEVATION_PROPS | TILE_META
             for tp in getattr(tm, "tile_properties", {}).values():
@@ -239,8 +278,34 @@ class Lint:
                                           p.get("party", "patrat:3"))
                     if p.get("facing", "down") not in DIRS:
                         self.err(where, f"trainer at {t}: bad facing")
+                if obj.name in ("npc", "trainer") \
+                        and p.get("move") and p["move"] not in NPC_MOVES:
+                    self.err(where, f"{obj.name} at {t}: bad move "
+                                    f"{p['move']!r} (known: {sorted(NPC_MOVES)})")
+                if obj.name == "trainer":
+                    if p.get("format", "single") not in ("single", "double"):
+                        self.err(where, f"trainer at {t}: bad format")
+                    mate = p.get("partner")
+                    if mate and not any(
+                            o.name == "trainer" and o is not obj
+                            and o.properties.get("display") == mate
+                            for o in tm.objects):
+                        self.err(where, f"trainer at {t}: no trainer called "
+                                        f"{mate!r} on this map")
+                if obj.name in ("item", "hidden_item"):
+                    self.check_item(f"{where} {obj.name} at {t}",
+                                    p.get("item", "?"))
+                if obj.name in ("item", "boulder", "berry_plot",
+                                "honey_tree") \
+                        and self._blocked(tm, *t):
+                    self.warn(where, f"{obj.name} at {t} is on a blocked tile")
+                if obj.name == "berry_plot" and p.get("berry") \
+                        and self.data.berry(p["berry"]) is None:
+                    self.err(where, f"berry_plot at {t}: unknown berry "
+                                    f"{p['berry']!r}")
                 spr = p.get("sprite", "")
-                if spr and obj.name in ("npc", "trainer"):
+                if spr and obj.name in ("npc", "trainer", "item", "boulder",
+                                        "honey_tree"):
                     if not os.path.exists(Assets.sheet_path(self.dir, spr)):
                         self.err(where, f"{obj.name} at {t}: sprite sheet "
                                         f"{spr!r} not found")
@@ -287,11 +352,28 @@ class Lint:
                     continue
                 if "battle" in step:
                     self.check_party_spec(where, step["battle"].get("party", ""))
+                if "wild" in step:
+                    self.check_party_spec(where, [step["wild"]])
                 if "give_item" in step:
                     self.check_item(where, step["give_item"].get("item", "?"))
                 if "warp" in step and step["warp"].get("map") not in self.maps:
                     self.err(where, f"warp to unknown map "
                                     f"{step['warp'].get('map')!r}")
+                if "trade" in step:
+                    t = step["trade"]
+                    if not isinstance(t, dict) or not isinstance(
+                            t.get("give"), dict) or not t["give"].get("species"):
+                        self.err(where, "trade needs give: {species, ...}")
+                    else:
+                        self.check_party_spec(where, [t["give"]])
+                        if t.get("want"):
+                            self.check_species(where, t["want"])
+                if "ask_name" in step:
+                    a = step["ask_name"]
+                    if not isinstance(a, dict) or set(a) - {
+                            "for", "prompt", "default", "max", "slot"}:
+                        self.err(where, "ask_name takes for, prompt, default, "
+                                        "max and slot")
                 if "cutscene" in step:
                     self.check_cutscene(where, step["cutscene"])
                 if "choice" in step and not step["choice"].get("options"):
@@ -319,7 +401,7 @@ class Lint:
                 walk(name, defn)
 
     ENC_METHODS = {"land", "surf", "old_rod", "good_rod", "super_rod",
-                   "rock_smash", "headbutt", "cave"}
+                   "rock_smash", "headbutt", "cave", "honey"}
 
     def check_encounters(self, enc):
         def check_table(where, table):
@@ -332,9 +414,34 @@ class Lint:
                     self.err(where, f"min > max for {e.get('species')}")
                 if int(e.get("weight", 1)) <= 0:
                     self.err(where, "non-positive weight")
+                for key in set(e) - SLOT_KEYS:
+                    self.warn(where, f"unknown key {key!r} for "
+                                     f"{e.get('species')}")
+                for t in str(e.get("time") or "day").split(","):
+                    if t.strip() not in PHASES:
+                        self.err(where, f"unknown time {t.strip()!r} "
+                                        f"(known: {', '.join(PHASES)})")
 
         for mid, table in enc.items():
             where = f"encounters.json[{mid}]"
+            if mid == ANYWHERE:              # honey and roaming, game-wide
+                for method, slots in table.items():
+                    if method == "honey":
+                        check_table(f"{where}.honey", slots)
+                    elif method == "roaming":
+                        for e in slots:
+                            self.check_species(f"{where}.roaming",
+                                               e.get("species", "?"))
+                            if not e.get("maps"):
+                                self.err(f"{where}.roaming",
+                                         f"{e.get('species')} needs `maps`")
+                            for m in set(e.get("maps") or []) - set(self.maps):
+                                self.err(f"{where}.roaming",
+                                         f"unknown map {m!r}")
+                    else:
+                        self.err(where, f"{method!r} can't be game-wide "
+                                        "(only honey and roaming)")
+                continue
             if mid not in self.maps:
                 self.err(where, "unknown map")
             if isinstance(table, dict):           # per-method tables
@@ -381,6 +488,10 @@ class Lint:
                 self.err("game.json features",
                          f"unknown feature toggle {key!r} "
                          f"(known: {sorted(FEATURES)})")
+        ruleset = m.get("settings", {}).get("ruleset")
+        if ruleset is not None and ruleset not in RULESETS:
+            self.err("game.json settings", f"unknown ruleset {ruleset!r} "
+                                           f"(known: {sorted(RULESETS)})")
         for key in m.get("settings", {}):
             if key not in SETTINGS:
                 self.err("game.json settings",
@@ -394,6 +505,7 @@ class Lint:
                       f"(under {theme.MIN_CONTRAST}:1, hard to read)")
         for iid in m.get("bag", {}):
             self.check_item("game.json bag", iid)
+        self.check_region_map()
         for spr in ("player.png", "npc.png"):
             if not os.path.exists(os.path.join(self.dir, spr)):
                 self.err(spr, "missing sprite sheet")
@@ -432,6 +544,10 @@ class Lint:
                 except Exception:
                     self.err(f"game.json species.{sid}",
                              f"evolves_to names unknown species {tgt!r}")
+                if isinstance(evo, dict) and set(evo) - EVOLUTION_KEYS:
+                    self.err(f"game.json species.{sid}",
+                             "unknown evolution condition "
+                             f"{sorted(set(evo) - EVOLUTION_KEYS)}")
                 if isinstance(evo, dict) and evo.get("item") \
                         and self.data.item(evo["item"]) is None:
                     self.err(f"game.json species.{sid}",
@@ -467,8 +583,10 @@ class Lint:
                 elif k in ("if_flag", "clear_flag", "visible_if",
                            "visible_unless", "unless_flag"):
                     reads.setdefault(v, where)
+                elif k == "caught_flag":
+                    sets.setdefault(v, where)
                 elif k == "flag":
-                    (sets if parent == "battle" else reads).setdefault(v, where)
+                    (sets if parent in ("battle", "wild") else reads).setdefault(v, where)
 
         for name, defn in self.scripts.items():
             walk(defn, f"scripts.json[{name}]")
@@ -478,7 +596,8 @@ class Lint:
             for obj in tm.objects:
                 p = obj.properties
                 where = f"maps/{mid} {obj.name}"
-                if obj.name == "trainer" and p.get("flag"):
+                if obj.name in ("trainer", "item", "hidden_item") \
+                        and p.get("flag"):
                     sets.setdefault(p["flag"], where)
                     reads.setdefault(p["flag"], where)
                 for k in ("visible_if", "visible_unless", "unless_flag"):
@@ -554,6 +673,8 @@ class Lint:
         title = self.manifest.get("title") or {}
         if isinstance(title, dict):
             need("game.json title", title.get("music"))
+        need("game.json bike_music",
+             (self.manifest.get("settings") or {}).get("bike_music"))
         for mid, tm in self.maps.items():
             need(f"maps/{mid} music", (getattr(tm, "properties", {}) or {}).get("music"))
             for obj in tm.objects:
@@ -615,7 +736,8 @@ class Lint:
                 collect(dict(obj.properties))
         for fn in sorted(os.listdir(self.dir)):
             stem, ext = os.path.splitext(fn)
-            if ext != ".png" or stem in ("player", "npc", "tiles", "elevation"):
+            if ext != ".png" or stem in ("player", "npc", "tiles", "elevation",
+                                           "item", "boulder"):
                 continue
             if stem not in words and fn not in words:
                 self.warn(fn, "not used by any map, script or the manifest")

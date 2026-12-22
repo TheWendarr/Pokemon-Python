@@ -17,7 +17,7 @@ def test_backdrop_palette_table():
         assert key in _BACKDROPS
     for sky, ground in _BACKDROPS.values():
         assert len(sky) == 3 and len(ground) == 3
-    assert set(_WEATHER_SKY) == {"rain", "sun", "sandstorm", "hail"}
+    assert set(_WEATHER_SKY) == {"rain", "sun", "sandstorm", "hail", "fog"}
 
 
 @pytest.mark.skipif(not _REAL, reason="needs full game data + region")

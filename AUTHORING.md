@@ -115,6 +115,7 @@ All optional. Most features default `true`; most settings have sensible defaults
   "pokedex":          true,
   "controls":         true,
   "badges":           false,
+  "region_map":       false,
   "fly":              false
 },
 "settings": {
@@ -130,12 +131,28 @@ All optional. Most features default `true`; most settings have sensible defaults
 ```
 
 `badges: true` adds a Badge screen to the pause menu.
-`fly: true` adds the Fly / Town Map scene (requires `can_fly` flag and `fly_name` on maps).
+`fly: true` adds FLY (requires the `can_fly` flag and `fly_name` on maps).
+`region_map: true` adds MAP; see *Region map*.
+`bike_music`: song that plays while cycling (default: the map's own).
 `daynight`: `"auto"` follows the system clock, `"off"` disables tinting, a phase name pins one phase.
 Override `daynight` at launch: `--time auto|off|morning|day|evening|night|<hour 0-23>`.
 `text_speed`: how fast dialog and battle text appear letter by letter —
 `"slow"`, `"mid"` (default), `"fast"`, or `"instant"`. Holding A or B speeds it up;
 the first press shows the whole page, the next advances.
+`ruleset`: `"gen4"` makes the Diamond/Pearl/Platinum and
+HeartGold/SoulSilver rules the defaults for `exp_formula`, `exp_split`,
+`reusable_tms` and `shiny_odds`; any of them you set yourself wins. Without
+a ruleset each keeps the default given here.
+`exp_formula`: `"scaled"` (default) rewards beating stronger foes;
+`"flat"` doesn't look at the winner's level.
+`exp_split`: `true` shares EXP among everyone who faced the foe; `false`
+(default) gives it all to the battler still standing. A party member holding
+an Exp. Share takes half either way.
+`reusable_tms`: `false` uses a TM up when it is taught (default `true`).
+`shiny_odds`: 1-in-N chance that a generated creature is shiny (default 4096).
+`pc_boxes`: how many PC boxes there are, 30 creatures each (default 18).
+If every slot is taken a box is added, so nothing caught is lost.
+Storing a creature restores it fully.
 `font`: path (inside the game folder) to a `.ttf`/`.otf` to use instead of the
 built-in pixel font. A missing or unreadable file falls back to the pixel font.
 
@@ -208,7 +225,8 @@ evolution item is an error.
 
 | Property | Meaning |
 |----------|---------|
-| `weather` | `"rain"`, `"sun"`, `"sandstorm"`, or `"hail"` — tints the overworld and opens battles under that weather |
+| `weather` | `"rain"`, `"sun"`, `"sandstorm"`, `"hail"` or `"fog"` — shows on the overworld and opens battles under that weather. Fog lowers accuracy and is gone for a player with `can_defog`. `"snow"` is only for show |
+| `bike` | `true` or `false` — whether the player may cycle here (default: yes on seamless maps, no elsewhere) |
 | `encounter_chance` | 1-in-N per grass/surf step (overrides manifest setting) |
 | `music` | track name for this map |
 | `battle_bg` | battle backdrop: `"field"` (default), `"forest"`, `"cave"`, `"water"`, `"sand"`, `"snow"`, `"mountain"`, `"indoor"` |
@@ -217,7 +235,10 @@ evolution item is an error.
 | `cave_encounters` | `true` — every step (not just grass) rolls the map's `cave` table |
 | `escape_point` | JSON `{"map": "id", "tile": [x, y]}` — Escape Rope destination |
 | `dark_cave` | `true` — pitch-black overlay with lit radius; `can_flash` lifts it and halves encounter rate |
-| `fly_name` | Display name in the Fly / Town Map scene. Only maps with this appear as Fly destinations. |
+| `evolution_site` | `"moss"`, `"ice"` or `"magnetic"`: gaining a level on this map evolves the species that need such a place (Eevee, Magneton, Nosepass) |
+| `place` | Name of the place this map belongs to. A sign with it slides in when the player arrives from somewhere else; maps without one (houses, side rooms) count as part of the last place |
+| `elev_base` | Whole number added to this map's heights when they are compared with a neighbour's across a seamless edge (see *Elevation and stairs*) |
+| `fly_name` | Display name on the Fly screen. Only maps with this appear as Fly destinations. |
 
 ---
 
@@ -233,6 +254,10 @@ A tile with no flags is plain walkable ground.
 | `cuttable` | Cleared by Cut (`can_cut`), then walkable for the session |
 | `rock_smash` | Cleared by Rock Smash (`can_rock_smash`), then walkable |
 | `waterfall` | Surf tile that blocks upward movement without `can_waterfall` |
+| `rock_climb` | Rock wall — A with `can_rock_climb` climbs over the whole run of these tiles, up, down or across |
+| `whirlpool` | Goes with `surf` — A with `can_whirlpool` crosses it while surfing |
+| `bike_only` | Rail or cycling road — entered only on the bicycle, and the player can't get off on it |
+| `mud_slope` | Moving up it needs the bicycle in high gear; every other direction is open |
 | `counter` | Solid; pressing A at it talks to the NPC standing on the far side (nurses, clerks) |
 | `headbutt_tree` | Rolls the map's `headbutt` encounter table when A is pressed with `can_headbutt` |
 | `ledge_down / _up / _left / _right` | One-way ledge: hop two tiles in that direction; blocked from any other side |
@@ -292,7 +317,9 @@ Rules:
   can be crossed sideways between its own cells.
 - One-way ledges still hop down across heights.
 - Heights are numbered per map. Steps across a seamless edge between two
-  maps aren't height-checked, so line the edges up in the art.
+  maps are height-checked only when both maps have the `elev_base`
+  property: it is added to a map's own heights, so a map whose ground is
+  0 can sit next to one whose ground is 2 by saying `elev_base: 2`.
 - People on another level can't be talked to, and trainers can't see over
   a cliff (sight follows stairs). There are no wild encounters on stairs.
 - Unpainted cells, and maps without the layer, have no height rules.
@@ -319,10 +346,44 @@ Grant via script (`{"set_flag": "can_surf"}`) or in the manifest's `flags` array
 | `can_headbutt` | A while facing a `headbutt_tree` rolls the map's `headbutt` encounter table |
 | `can_flash` | Halves encounter rate; illuminates `dark_cave` maps |
 | `can_fly` | Opens the Fly / Town Map scene from the pause menu (`"fly": true` in features required) |
-| `can_strength` | Reserved — push-able `strength_block` boulders (forthcoming) |
+| `can_strength` | A at a `boulder` offers to use Strength; boulders on the map can then be pushed until the player leaves it |
+| `can_rock_climb` | A at a `rock_climb` wall climbs it in one go |
+| `can_whirlpool` | A at a `whirlpool` while surfing crosses it |
+| `can_defog` | Fog is lifted on every map with `weather: "fog"` |
+| `can_bike` | Only for `gates.json`: the checker may use `bike_only` tiles and `mud_slope`. In play the player needs the `bicycle` item |
 | `can_dive` | Reserved — underwater dive tiles (forthcoming) |
 
 Ledges need no capability — they are pure tile behavior.
+
+### Bicycle
+
+Give the player the `bicycle` item. Using it from the bag gets on or off;
+Select on it in the bag registers it, and Select in the field then uses it.
+On the bicycle B changes between low gear (running speed) and high gear
+(twice that). Surfing, climbing and maps where `bike` is off end the ride.
+Draw the rider in `player-bike.png` (or `<sheet>-bike.png` next to a sheet
+chosen with `set_player`), laid out like `player.png`; without one a plain
+bicycle is drawn under the walking sprite.
+
+### Region map
+
+The Town Map item and the pause menu's MAP open it, and FLY uses it when
+every place that can be flown to is on it (a list otherwise). It is drawn
+from the seamless maps: visited ones in miniature, the rest as blank
+shapes, with a dot for each map that has a `place` or `fly_name`. Houses
+count as part of the town their door leads to.
+
+To use your own picture, add `region_map.json` to the game folder:
+
+```json
+{"name": "Isle", "image": "region.png", "cell": 8, "places": [
+  {"name": "Port Town", "maps": ["port", "port_house"],
+   "x": 3, "y": 5, "w": 2, "h": 1, "about": "A windy harbour."}]}
+```
+
+`x`, `y`, `w`, `h` count cells of `cell` pixels. `about` shows once the
+player has been there. A list of such objects makes several regions, and
+Select turns the page.
 
 ---
 
@@ -332,14 +393,46 @@ Ledges need no capability — they are pure tile behavior.
 |--------|---------------------|
 | `spawn` | — (default player start position) |
 | `warp` | `to_map`, `to_x`, `to_y`, `facing` |
-| `npc` | `display`, `facing`; one of `dialog` (`"line\|next page"`) or `script`; optional: `heal`, `visible_if`, `visible_unless`, `sprite` |
+| `npc` | `display`, `facing`; one of `dialog` (`"line\|next page"`) or `script`; optional: `heal`, `visible_if`, `visible_unless`, `sprite`, `move`, `range` |
 | `sign` | `dialog` or `script` |
-| `trigger` | `script`, optional: `unless_flag`, `when` (`"step"` or `"enter"`), `time` (phase list e.g. `"night,evening"`) |
-| `trainer` | `display`, `facing`, `sight`, `party` (`"krabby:7\|wingull:7@oran-berry"`), `prize`, `flag`, optional: `before`, `after`, `sprite`, `visible_if`, `visible_unless`, `music` (battle song) |
+| `trigger` | `script`, optional: `unless_flag`, `when` (`"step"`, `"enter"`, `"autorun"`, `"parallel"` or `"boulder"`), `time` (phase list e.g. `"night,evening"`) |
+| `trainer` | `display`, `facing`, `sight`, `party` (`"krabby:7\|wingull:7@oran-berry"`), `prize`, `flag`, optional: `before`, `after`, `sprite`, `visible_if`, `visible_unless`, `music` (battle song), `move`, `range`, `format`, `partner` |
+| `item` | `item`, optional: `qty`, `flag`, `sprite`, `visible_if`, `visible_unless` |
+| `hidden_item` | `item`, optional: `qty`, `flag`, `visible_if`, `visible_unless` |
+| `boulder` | — optional: `display`, `sprite`, `visible_if`, `visible_unless` |
+| `berry_plot` | — optional: `berry`, `visible_if`, `visible_unless` |
+| `honey_tree` | — optional: `sprite`, `visible_if`, `visible_unless`; see *Wild encounters* |
 
 Trainers spot the player along their facing within `sight` tiles, walk over, and battle.
 `flag` is set on defeat to gate rematches. A trainer's `party` may also be
 a JSON list (see *Rich trainer parties*).
+
+`format: "double"` makes it a two-on-two battle. `partner` names another
+trainer on the map (their `display`): seeing or talking to either starts one
+double battle against both, with the prizes added and both flags set.
+Neither starts while the player has only one creature able to fight.
+
+`move` lets an npc or trainer move about: `"look"` turns on the spot,
+`"wander"` walks anywhere within `range` tiles (default 2) of where it was
+placed, `"horizontal"` and `"vertical"` keep to one axis. They stop for
+scripts, never walk onto doorways or off their map, and a trainer who turns
+towards the player starts the battle.
+
+`item` is an item ball. `hidden_item` can't be seen and doesn't block: press
+A facing the tile, or use a Dowsing Machine to find out which way it lies.
+Both are gone for good once taken; `flag` names the flag that records it
+(one is made up from the map and tile if you leave it out, so set it if the
+object may move while people have saves). `item.png` or `boulder.png` in the
+game folder replaces the built-in picture, `sprite` that of one object.
+
+`boulder` rolls one tile when pushed, if Strength is in use, and is back in
+place when the map loads again. A trigger with `when: "boulder"` runs its
+script when one is pushed onto it; `hide_npc` with the boulder's `display`
+name makes it drop out of sight, and `visible_unless` keeps it away.
+
+`berry_plot` is soft soil. The player can plant a berry, water it with a
+watering can, spread mulch and pick what grows; it grows in real hours, also
+while the game is closed. `berry` gives a plot ripe berries to begin with.
 
 `visible_if` / `visible_unless` name a flag: the object only appears while
 that flag is set / unset. Visibility is decided when the map loads, so a
@@ -348,6 +441,37 @@ script that changes it should `hide_npc` (or warp) to update the current view.
 `sprite` (npc and trainer) names a character sheet in the game folder —
 `"npc-nurse"` loads `npc-nurse.png` (sub-folders allowed, `.png` assumed).
 Without it the object uses `npc.png`. `pkmn-lint` errors on a missing sheet.
+
+---
+
+## Evolution and friendship
+
+Every species evolves the way it does in Gen 4/5. The dataset's
+`evolves_to` lists the ways; a game can replace them in `game.json`
+(`species`, see *Types and species patches*). A way has `species`,
+`trigger` and any of these conditions, all of which must hold:
+
+| Condition | Meaning |
+|---|---|
+| `level` | at least this level |
+| `item` | the item used on it (`trigger: "use-item"`) |
+| `friendship`, `beauty` | at least this much |
+| `time` | `"day"` or `"night"` (evening counts as day) |
+| `gender` | `"male"` or `"female"` |
+| `held_item` | holding this item, which is used up |
+| `move` | knowing this move |
+| `party` | a creature of this species is in the party |
+| `site` | the map's `evolution_site` |
+| `stats` | Attack against Defense: `"attack"`, `"defense"` or `"equal"` |
+| `personality` | `0` or `1`, fixed when the creature is created |
+| `trade_for` | traded for this species (`trigger: "trade"`) |
+
+`trigger` is `"level-up"`, `"use-item"`, `"trade"` or `"shed"` (Nincada's
+shell). An Everstone stops level-up and trade evolutions.
+
+Friendship starts at the species' own value and rises with levels, steps,
+vitamins, EV berries and TMs, more with a Soothe Bell or a Luxury Ball. It
+falls when a creature faints or is given bitter medicine.
 
 ---
 
@@ -361,6 +485,12 @@ Maps can be stitched into a continuous scrolling overworld using Tiled map prope
 | `offset_north / south / east / west` | Tile shift aligning the maps (may be negative) |
 | `border` | Tile GID filling any unconnected edge |
 
+Crossing an edge doesn't fade, reload anything or fire `enter` triggers.
+The new map's `music` starts if it differs from the last map's, its
+`battle_bg` and `place` take over, and it joins the Fly list. People on
+the neighbouring map are on screen, in the way and can be talked to
+before you cross, and trainers can see over the edge.
+
 Connections should be reciprocal — the linter warns if they are not.
 Maps with no connections stay discrete and warp-linked. Both topologies coexist freely.
 See `examples/seamless` for a worked example.
@@ -372,7 +502,22 @@ See `examples/seamless` for a worked example.
 Scripts are command lists run by a compiled VM. All state persists in saves.
 
 **Dialogue / UI**
-`say`, `choice {prompt, options: [{label, then}]}`, `shop {items, prices?}`, `pc`, `wait`
+`say`, `choice {prompt, options: [{label, then}]}`, `shop {items, prices?}`, `pc`, `wait`, `trade {want, give, ot?, flag?}`, `trade_machine`,
+`ask_name {for, prompt?, default?, max?, slot?}`
+
+`ask_name` opens the name-entry keyboard. `for` is `"player"` (sets
+`{player}`), `"pokemon"` (nicknames the creature the script just gave, or
+the party member at `slot`), or any other word, such as `"rival"`: the
+answer is saved and `{rival}` stands for it in all dialog. `default` is
+used when the player leaves it blank.
+
+`trade` offers an in-game trade: the player picks a party member of the
+species `want` and gets `give` (`{"species": "gengar", "nickname": "Boo"}`,
+the fields of a rich trainer party; without a `level` it matches the one
+given). `ot` names its first trainer: a traded creature earns half as much
+EXP again. `flag` is set if the player goes through with it, and the script
+carries on either way. `trade_machine` sends one creature away and straight
+back, so species that evolve by trading can evolve in a game with one player.
 
 **State mutation**
 `heal`, `give_item {item, qty}`, `give_money`, `take_money`,
@@ -523,8 +668,61 @@ See `examples/eventlab` for autorun, multi-page NPCs, parallel move-routes, and 
 
 Methods: `land` (walking on grass), `surf` (each step while surfing),
 `old_rod` / `good_rod` / `super_rod` (press A facing water with the rod item),
-plus `rock_smash`, `headbutt`, and `cave`.
-A flat list (no method keys) is treated as `land`.
+plus `rock_smash` (one smashed rock in three), `headbutt`, `cave` and
+`honey` (see below). A flat list (no method keys) is treated as `land`.
+
+A slot can also say when it is open:
+
+| Key | Effect |
+|-----|--------|
+| `time` | Only in these phases: `"morning"`, `"day"`, `"evening"`, `"night"`, comma-separated |
+| `if_flag` / `unless_flag` | Only while the flag is set / not set |
+| `swarm` | `true` — only on the day this map has the swarm |
+| `radar` | `true` — only in grass shaken by the Poké Radar |
+
+**Swarms.** Every day one of the `swarm` slots in the game is chosen. In
+any text `{swarm}` is its species and `{swarm_place}` the map's `place`,
+so someone can announce it. Give the slots an `if_flag` to start swarms
+later in the story; before that the two words are "nothing" and "nowhere".
+
+**Honey trees.** Put a `honey_tree` object on the map and give the player
+`honey`. Six hours after a tree is slathered something from the `honey`
+table is there (one time in ten nothing comes), and it leaves after a day.
+A `"*"` entry holds the table for trees on maps without their own.
+
+**Poké Radar.** Using the `poke-radar` item in tall grass shakes up to
+four patches. Catching or defeating what is inside shakes new ones, and
+meeting the same species again builds a chain that makes shiny patches
+likelier. Running, another wild battle, cycling or walking off ends it.
+It recharges over 50 steps.
+
+**Roaming Pokémon** are listed under `"*"`:
+
+```json
+{"*": {
+  "honey":   [{"species": "burmy", "min": 5, "max": 15, "weight": 20}],
+  "roaming": [{"species": "mesprit", "level": 50, "if_flag": "lake_done",
+               "maps": ["route_1", "route_2", "route_3"]}]
+}}
+```
+
+One is on a single map at a time. Whenever the player changes maps it
+moves to the map before or after in the list (now and then to any of
+them), so list them in the order they lie. On its map it can turn up in
+place of a normal encounter. It flees on its turn unless held, keeps its
+wounds, and shows on the region map once met. `"flees": false` makes it
+stand and fight; `id` tells two of the same species apart.
+
+**One that waits for you** is started by a script:
+
+```json
+{"wild": {"species": "giratina", "level": 47, "flag": "giratina_done",
+          "caught_flag": "caught_giratina", "music": "battle_legend"}}
+```
+
+It takes everything a rich party entry does (below), plus `victory` and
+`flees`. `flag` is set once it is beaten or caught, `caught_flag` only if
+caught. If the player runs or loses, the rest of the script is skipped.
 
 ---
 

@@ -133,5 +133,11 @@
  "evolves_to": [],
  "ev_yield": {
   "special_attack": 3
- }
+ },
+ "egg_groups": [
+  "no-eggs"
+ ],
+ "hatch_cycles": 10,
+ "base_friendship": 100,
+ "is_baby": false
 }

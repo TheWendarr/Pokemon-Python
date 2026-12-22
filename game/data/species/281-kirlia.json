@@ -169,10 +169,18 @@
    "species": "gallade",
    "trigger": "use-item",
    "level": null,
-   "item": "dawn-stone"
+   "item": "dawn-stone",
+   "gender": "male"
   }
  ],
  "ev_yield": {
   "special_attack": 2
- }
+ },
+ "egg_groups": [
+  "humanshape",
+  "indeterminate"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 35,
+ "is_baby": false
 }

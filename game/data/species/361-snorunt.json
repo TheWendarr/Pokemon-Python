@@ -126,10 +126,18 @@
    "species": "froslass",
    "trigger": "use-item",
    "level": null,
-   "item": "dawn-stone"
+   "item": "dawn-stone",
+   "gender": "female"
   }
  ],
  "ev_yield": {
   "hp": 1
- }
+ },
+ "egg_groups": [
+  "fairy",
+  "mineral"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 70,
+ "is_baby": false
 }

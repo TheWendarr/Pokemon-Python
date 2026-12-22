@@ -44,13 +44,16 @@ def species_for_game(game_dir: str) -> set[str]:
         found.add(manifest["starter"]["species"])
 
     for table in (load("encounters.json") or {}).values():
-        found.update(e["species"] for e in table)
+        lists = table.values() if isinstance(table, dict) else [table]
+        found.update(e["species"] for slots in lists for e in slots)
 
     def walk_scripts(steps):
         for step in steps if isinstance(steps, list) else []:
             if "battle" in step:
                 found.update(_species_in_party_spec(
                     step["battle"].get("party", "")))
+            if "wild" in step:
+                found.add(step["wild"]["species"])
             if "give_pokemon" in step:
                 found.add(step["give_pokemon"]["species"])
             if "if_flag" in step:

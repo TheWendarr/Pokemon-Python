@@ -34,6 +34,8 @@ class NpcSpawn:
     visible_unless: str = ""       # hide NPC when this flag is set
     sprite: str = ""               # character sheet file; "" -> npc.png
     visible_if: str = ""           # show NPC only while this flag is set
+    move: str = ""                 # contract.NPC_MOVES; "" stands still
+    range: int = 2                 # tiles from home it may walk
 
 
 @dataclass
@@ -51,6 +53,22 @@ class TrainerSpawn:
     visible_if: str = ""           # stand here only while this flag is set
     visible_unless: str = ""       # ...and not once this flag is set
     music: str = ""                # battle song; "" -> battle_trainer
+    move: str = ""
+    range: int = 2
+    format: str = "single"         # or "double"
+    partner: str = ""              # display name of who fights alongside
+
+
+@dataclass
+class ThingSpawn:
+    """An item, hidden item, boulder or berry plot (pkmn/game/people.py)."""
+    tile: tuple
+    kind: str
+    props: dict
+    name: str = ""
+    flag: str = ""                 # item picked up
+    visible_if: str = ""
+    visible_unless: str = ""
 
 
 @dataclass
@@ -152,6 +170,7 @@ class TileMap:
         self.warps: dict[tuple, Warp] = {}
         self.npcs: list[NpcSpawn] = []
         self.trainers: list[TrainerSpawn] = []
+        self.things: list[ThingSpawn] = []
         self.triggers: list[TriggerSpawn] = []
         self.signs: dict[tuple, SignSpawn] = {}
         self.spawn = (1, 1)
@@ -170,7 +189,8 @@ class TileMap:
                     [s for s in p.get("dialog", "...").split("|")],
                     bool(p.get("heal", False)),
                     p.get("script", ""), p.get("visible_unless", ""),
-                    p.get("sprite", ""), p.get("visible_if", "")))
+                    p.get("sprite", ""), p.get("visible_if", ""),
+                    p.get("move", ""), int(p.get("range", 2))))
             elif obj.name == "trainer":
                 self.trainers.append(TrainerSpawn(
                     t, p.get("display", "Trainer"), p.get("facing", "down"),
@@ -179,7 +199,15 @@ class TileMap:
                     p.get("before", "...").split("|"),
                     p.get("after", "...").split("|"),
                     p.get("sprite", ""), p.get("visible_if", ""),
-                    p.get("visible_unless", ""), p.get("music", "")))
+                    p.get("visible_unless", ""), p.get("music", ""),
+                    p.get("move", ""), int(p.get("range", 2)),
+                    p.get("format", "single"), p.get("partner", "")))
+            elif obj.name in ("item", "hidden_item", "boulder", "berry_plot",
+                              "honey_tree"):
+                self.things.append(ThingSpawn(
+                    t, obj.name, dict(p), p.get("display", ""),
+                    p.get("flag") or f"item:{self.id}:{t[0]},{t[1]}",
+                    p.get("visible_if", ""), p.get("visible_unless", "")))
             elif obj.name == "trigger":
                 self.triggers.append(TriggerSpawn(
                     t, p.get("script", ""), p.get("unless_flag", ""),
@@ -232,7 +260,7 @@ class TileMap:
         if (x, y) in self.smashed:                  # smashed -> walkable
             return False
         p = self._merged(x, y, player_z)
-        if p.get("blocked"):
+        if p.get("blocked") or p.get("rock_climb"):
             return True
         return any(p.get(f) for f in LEDGE_FLAGS.values())   # ledges block
 
@@ -456,6 +484,34 @@ class World:
                                 nb.width, nb.height, offset)
                 return self.resolve(nb_id, nx, ny, depth + 1)
         return None
+
+    def regions(self, map_id: str, rect) -> list[tuple]:
+        """The maps a rectangle of tiles (x0, y0, x1, y1, inclusive, in
+        `map_id`'s frame) can show, as (TileMap, ox, oy): a tile (x, y) of
+        that map sits at (x + ox, y + oy). The map itself comes first."""
+        cur = self._try(map_id)
+        if cur is None:
+            return []
+        x0, y0, x1, y1 = rect
+        out, seen, todo = [], set(), [(cur, 0, 0)]
+        while todo:
+            tm, ox, oy = todo.pop(0)
+            if (tm.id, ox, oy) in seen:
+                continue
+            seen.add((tm.id, ox, oy))
+            if out and (ox > x1 or oy > y1 or ox + tm.width <= x0
+                        or oy + tm.height <= y0):
+                continue
+            out.append((tm, ox, oy))
+            sides = {"north": oy > y0, "south": oy + tm.height <= y1,
+                     "west": ox > x0, "east": ox + tm.width <= x1}
+            for d, (nb_id, offset) in tm.connections.items():
+                nb = self._try(nb_id) if sides[d] else None
+                if nb is not None:
+                    nx, ny = rebase(d, 0, 0, tm.width, tm.height,
+                                    nb.width, nb.height, offset)
+                    todo.append((nb, ox - nx, oy - ny))
+        return out
 
     # collision / encounter queries that respect connections
     def blocked(self, map_id: str, x: int, y: int, player_z: int = 0) -> bool:

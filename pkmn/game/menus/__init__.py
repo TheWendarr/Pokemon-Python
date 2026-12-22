@@ -7,12 +7,15 @@ from .party import PartyScene
 from .summary import SummaryScene
 from .dex import PokedexScene
 from .bag import BagScene
-from .shop import PCScene
+from .pc import PCScene
+from .naming import NameEntryScene
 from .choice import ChoiceScene
 from .shop import ShopScene
 from .pause import ControlsScene
 from .pause import BadgesScene
 from .pause import FlyScene
 from .party import HeldItemPicker
+from .townmap import TownMapScene
 
-__all__ = ["nav_list", "PauseScene", "PartyScene", "SummaryScene", "PokedexScene", "BagScene", "PCScene", "ChoiceScene", "ShopScene", "ControlsScene", "BadgesScene", "FlyScene", "HeldItemPicker"]
+__all__ = ["nav_list", "PauseScene", "PartyScene", "SummaryScene", "PokedexScene", "BagScene", "PCScene", "ChoiceScene", "ShopScene", "ControlsScene", "BadgesScene", "FlyScene", "HeldItemPicker",
+           "NameEntryScene", "TownMapScene"]

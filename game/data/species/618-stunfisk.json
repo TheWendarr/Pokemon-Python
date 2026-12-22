@@ -147,5 +147,12 @@
  "evolves_to": [],
  "ev_yield": {
   "hp": 2
- }
+ },
+ "egg_groups": [
+  "water1",
+  "indeterminate"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 70,
+ "is_baby": false
 }
