@@ -68,6 +68,7 @@ All user-visible changes are documented here.
   command `weather` changes it.
 - Map property `step_damage`: every so many steps cost the party HP, for
   deserts and the like. Pokémon at home in a sandstorm are spared.
+  `step_damage_item` names an item that ends it, such as goggles.
 
 ### Raising
 - Setting `obedience`: traded Pokémon above the level your badges command

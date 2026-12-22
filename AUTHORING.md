@@ -259,6 +259,7 @@ evolution item is an error.
 | `follower` | `false` — nobody walks behind the player here |
 | `bike` | `true` or `false` — whether the player may cycle here (default: yes on seamless maps, no elsewhere) |
 | `step_damage` | whole number N, for deserts and blizzards: every N steps each Pokémon in the party loses 1/16 of its HP (at least 1), but never its last. Rock, Ground and Steel types, Sand Veil, Sand Rush, Sand Force, Overcoat and Magic Guard are spared; where it hails, those that hail doesn't hurt. Works in any weather. `0` or absent: off |
+| `step_damage_item` | item id, such as `"go-goggles"`: no `step_damage` for a player who has it in the bag. Battles don't change |
 | `encounter_chance` | 1-in-N per grass/surf step (overrides manifest setting) |
 | `music` | track name for this map |
 | `battle_bg` | battle backdrop: `"field"` (default), `"forest"`, `"cave"`, `"water"`, `"sand"`, `"snow"`, `"mountain"`, `"indoor"`; Nature Power, Secret Power and Camouflage follow it |

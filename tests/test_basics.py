@@ -183,21 +183,41 @@ def test_a_harsh_map_wears_the_party_down(ow):
     assert rock.current_hp < rock.max_hp
 
 
+def test_the_right_item_ends_the_wear(ow):
+    st = ow.game.state
+    mon = st.party[0]
+    ow.map.props.update(step_damage=1, step_damage_item="go-goggles")
+
+    def step():
+        before, ow.wince_t = mon.current_hp, None
+        ow._on_arrive()
+        return before - mon.current_hp
+    mon.ability = "run-away"
+    assert step() > 0
+    st.bag["go-goggles"] = 1
+    assert step() == 0 and ow.wince_t is None
+    st.bag["go-goggles"] = 0
+    assert step() > 0
+
+
 def test_step_damage_in_the_editor(tmp_path):
     folder = tmp_path / "game"
     shutil.copytree("examples/isleton", folder)
     tmx = next((folder / "maps").glob("*.tmx"))
     text = tmx.read_text()
 
-    def lint(value):
-        prop = f'<property name="step_damage" value="{value}"/>'
+    def lint(value, name="step_damage"):
+        prop = f'<property name="{name}" value="{value}"/>'
         tmx.write_text(re.sub(
             r"<map[^>]*>", lambda m: f"{m[0]}<properties>{prop}</properties>",
             text, count=1))
         got = Lint(str(folder), GameData("game/data"))
         got.run()
-        return [e for e in got.errors + got.warnings if "step_damage" in e]
-    assert not lint(12) and lint("often")
+        return [e for e in got.errors + got.warnings if tmx.stem in e]
+    fine = lint(12)
+    assert len(lint("often")) == len(fine) + 1
+    assert lint("go-goggles", "step_damage_item") == fine
+    assert len(lint("gogles", "step_damage_item")) == len(fine) + 1
 
 
 def test_what_whiting_out_costs(ow):

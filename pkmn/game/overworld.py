@@ -1255,9 +1255,12 @@ class OverworldScene(Scene):
     def _harsh_step(self) -> None:
         """The map property `step_damage`: every so many steps the party
         loses 1/16 of its HP, down to the last one. Whoever a sandstorm
-        leaves alone is spared; where it hails, whoever hail does."""
-        st, every = self.game.state, int(self.map.props.get("step_damage") or 0)
-        if every <= 0 or st.steps % every:
+        leaves alone is spared; where it hails, whoever hail does. Owning
+        the item `step_damage_item` puts an end to it."""
+        st, props = self.game.state, self.map.props
+        every = int(props.get("step_damage") or 0)
+        if every <= 0 or st.steps % every \
+                or st.bag.get(props.get("step_damage_item"), 0) > 0:
             return
         hail = self.battle_weather() == "hail"
         for m in st.party:
