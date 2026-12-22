@@ -17,6 +17,7 @@ from .config import (A, DIRS, DOWN, ENCOUNTER_CHANCE, LEFT,
 from .dialog import TEXT, DialogScene, draw_box
 from .follower import Follower
 from .keybinds import SELECT
+from .contract import SPINS
 from .nav import CROSSINGS, Nav, Pos
 from .people import THINGS, Boulder, HiddenItem, Npc, Thing, Trainer, visible
 from .phone import Phone
@@ -43,6 +44,9 @@ ROD_METHOD = {"old-rod": "old_rod", "good-rod": "good_rod",
 ROD_ORDER = ("super-rod", "good-rod", "old-rod")
 JUMP_H = int(TILE * 0.6)        # ledge-jump arc height in px
 STAIRS_SPEED = 0.75             # walk speed on stairs and ladders (x walk/run)
+POISON_STEPS = 4                # poison hurts every so many steps
+POISON_FLASH = 16               # frames the screen winces for
+SPIN = ("down", "left", "up", "right")
 STAIRS_BOB = S                  # tread bob mid-step on stairs: one art pixel
 # frames at which the place sign is fully in, starts to leave, and is gone
 PLACE_SIGN = (16, 136, 152)
@@ -83,6 +87,8 @@ class OverworldScene(Scene):
         game.assets.use_player(game.state.player_sprite)
         self.surfing = False                # riding water (Surf)
         self.jump = False                   # mid ledge-hop
+        self._glide = None                  # sliding or spinning: see _carry_on
+        self.poison_t = None                # frames since poison last hurt
         self._rise = 0                      # -1 / 1: up / down sideways stairs
         # small motion (docs/ANIMATIONS.md 4.2-4.7, 4.11)
         self.fx_t = 0                       # frame counter for the below
@@ -118,6 +124,7 @@ class OverworldScene(Scene):
         self.moving = False
         self.move_px = 0
         self.jump = False
+        self._glide = None
         self.bump_cool = 0          # throttles the wall-bump sound
         self.game.state.z = 0      # elevation resets on map load (warps land at ground)
         self.script = None
@@ -655,21 +662,48 @@ class OverworldScene(Scene):
             return  # still pivoting; hold to start walking
         step = self.nav.step(self._pos(*st.tile), d, self.surfing)
         if step.ok:
-            self.moving, self.move_px = True, 0
-            self.follower.step()
-            self._dest = step.dest.tile
-            self._step_fx(d, step)
-            self._move_dist, self.jump = step.tiles * TILE, step.kind == "ledge"
-            self._stairs = step.stairs
-            self._rise = 0 if d in (UP, DOWN) else self._dest[1] - st.tile[1]
-            if step.stairs in ("stairs", "ladder"):
-                self.game.audio.play_sfx("stairs")
+            self._set_off(d, step)
         elif step.kind == "bump" and self._push_boulder(d):
             pass
         elif step.kind == "bump" and self.bump_cool == 0:   # walked into something solid
             self.game.audio.play_sfx("bump")
             self.bump_cool = 12
             self.bump_t = 0                 # 4.4: nudge toward the wall
+
+    def _set_off(self, d: str, step) -> None:
+        self.moving, self.move_px = True, 0
+        self.follower.step()
+        self._dest = step.dest.tile
+        self._step_fx(d, step)
+        self._move_dist, self.jump = step.tiles * TILE, step.kind == "ledge"
+        self._stairs = step.stairs
+        self._rise = 0 if d in (UP, DOWN) \
+            else self._dest[1] - self.game.state.tile[1]
+        if step.stairs in ("stairs", "ladder"):
+            self.game.audio.play_sfx("stairs")
+
+    def _carry_on(self) -> None:
+        """Ice and spin tiles: go on without a key held, unless something
+        has happened on the tile just reached. `_glide` remembers the way:
+        a loop of spin tiles lets go after one round."""
+        st, was = self.game.state, self._glide
+        self._glide = None
+        if self.moving or self.fade_out is not None or self.script is not None \
+                or self.cutscene is not None or self.game.top is not self \
+                or self.game.pending_warp:
+            return
+        on = self.nav.carry(self._pos(*st.tile), st.facing,
+                            bool(was and was["spin"]), self.surfing)
+        if on is None:
+            return
+        d, spinning, step = on
+        seen = was["seen"] if was else set()
+        if (self.map.id, st.tile, st.facing) in seen:
+            return
+        seen.add((self.map.id, st.tile, st.facing))
+        self._glide = {"spin": spinning, "seen": seen}
+        st.facing = d
+        self._set_off(d, step)
 
     def _is_grass(self, tile) -> bool:
         try:
@@ -699,6 +733,10 @@ class OverworldScene(Scene):
             self.place_sign["t"] += 1
             if self.place_sign["t"] >= PLACE_SIGN[-1]:
                 self.place_sign = None
+        if self.poison_t is not None:
+            self.poison_t += 1
+            if self.poison_t >= POISON_FLASH:
+                self.poison_t = None
         if self.bump_t is not None:
             self.bump_t += 1
             if self.bump_t >= anim.BUMP_DUR:
@@ -770,7 +808,8 @@ class OverworldScene(Scene):
             if me and here and (me.map_id, me.tile) == (here.map_id, here.tile):
                 return False
         ground = self.nav.tile_flags(to)
-        if ground.get("bike_only") or ground.get("mud_slope"):
+        if any(ground.get(f) for f in ("bike_only", "mud_slope", "ice",
+                                       *SPINS.values())):
             return False
         step = self.nav.step(at, d)
         return step.ok and step.kind == "walk" and not step.stairs
@@ -985,6 +1024,8 @@ class OverworldScene(Scene):
         gear = self.game.state.bike
         if self.crossing:
             pass
+        elif self._glide:
+            speed *= 2
         elif gear:
             speed *= 4 if gear == "high" else 2
         elif self._running and self.game.feature("running"):
@@ -1011,6 +1052,7 @@ class OverworldScene(Scene):
             self.surfing = self._is_surf(*self.game.state.tile)
             if self.surfing:
                 self.get_off()
+            self._carry_on()
 
     def _update_cutscene(self) -> None:
         cs = self.cutscene
@@ -1140,6 +1182,8 @@ class OverworldScene(Scene):
                 return
         if self.game.feature("trainers") and self._check_trainer_los():
             return
+        if self._poison_step():
+            return
         if raising.hatch_ready(self.game) or self.wild.stepped():
             return
         repel = st.repel_steps > 0                  # counts down every step
@@ -1163,6 +1207,30 @@ class OverworldScene(Scene):
                         and self._roll_encounter(method):
                     return
         self.phone.stepped()
+
+    def _poison_step(self) -> bool:
+        """The setting `field_poison`: every fourth step costs the poisoned
+        1 HP. At its last HP a creature shakes the poison off. True: there
+        is something to say about it."""
+        st = self.game.state
+        if st.steps % POISON_STEPS \
+                or not self.game.setting("field_poison", False):
+            return False
+        sick = [m for m in st.party if not m.egg and m.current_hp > 0
+                and m.status in ("poison", "toxic")]
+        if not sick:
+            return False
+        self.poison_t = 0
+        cured = []
+        for m in sick:
+            m.current_hp = max(1, m.current_hp - 1)
+            if m.current_hp == 1:
+                m.status = None
+                cured.append({"say": f"{m.name} survived the poisoning!|"
+                                     "The poison faded away!"})
+        if cured:
+            self.start_script(cured)
+        return bool(cured)
 
     def _enc_table(self, method: str):
         """Encounter slots open right now for the current map and method."""
@@ -1238,6 +1306,8 @@ class OverworldScene(Scene):
             return "up"
         if self._stairs == "ladder":
             return "up"
+        if self._glide and self._glide["spin"] and self.moving:
+            return SPIN[int(self.walk_t) // (TILE // 2) % 4]
         here = self.nav.cell(self._pos(*st.tile))
         if not self.moving and here is not None and here.style == "ladder" \
                 and here.is_stairs:
@@ -1328,6 +1398,7 @@ class OverworldScene(Scene):
         if self.map.props.get("dark_cave") and not self.game.state.can_flash:
             self._draw_dark_cave(surf, px - cam_x, py - cam_y)
         self._draw_place_sign(surf)
+        self._draw_poison(surf)
         self._draw_screen_fx(surf)
         self._draw_fade(surf)
 
@@ -1388,6 +1459,7 @@ class OverworldScene(Scene):
             sheet, sheet_h = own or (sheet, sheet_h)
         pframes = sheet[self._sprite_facing()]
         pimg = pframes[self._frame_idx(self.walk_t, self.moving
+                                       and not self._glide
                                        and not drawn_bike, len(pframes))]
         pyoff = sheet_h - TILE
         if self.jump:                                  # shadow on the ground
@@ -1500,6 +1572,15 @@ class OverworldScene(Scene):
             w, h = img.get_size()
             img = pygame.transform.scale(img, (max(1, w // 2), max(1, h // 2)))
             surf.blit(img, (x - cam_x + ox // 2, y - cam_y + oy // 2))
+
+    def _draw_poison(self, surf) -> None:
+        """A short purple wince of the screen."""
+        if self.poison_t is None:
+            return
+        k = 1 - abs(2 * self.poison_t / POISON_FLASH - 1)
+        veil = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
+        veil.fill((120, 40, 160, int(90 * k)))
+        surf.blit(veil, (0, 0))
 
     def _draw_screen_fx(self, surf) -> None:
         """The `screen` script command's overlay. kind "flash" starts at

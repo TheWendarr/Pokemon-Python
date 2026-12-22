@@ -25,7 +25,7 @@ from typing import Callable, Container, Iterator
 
 from ..core.ids import Capability
 from . import elevation
-from .contract import SIDE_STAIRS
+from .contract import SIDE_STAIRS, SPINS
 from .elevation import Cell
 
 DIRS: dict[str, tuple[int, int]] = {"up": (0, -1), "down": (0, 1),
@@ -274,9 +274,41 @@ class Nav:
                         stairs=self.stairs_style(at, nxt))
         return Step(False, "bump")
 
+    def carry(self, at: Pos, d: str, spinning: bool,
+              surfing: bool = False) -> tuple[str, bool, Step] | None:
+        """What the floor does with a walker who has just come to `at`
+        going `d`: ice slides them on, a spin tile sends them off spinning
+        until a `spin_stop` tile or a wall. (direction, spinning, step), or
+        None where they come to rest."""
+        m = self.tile_flags(at)
+        turn = next((way for way, f in SPINS.items() if m.get(f)), None)
+        if turn:
+            d, spinning = turn, True
+        elif m.get("spin_stop") or not (spinning or m.get("ice")):
+            return None
+        s = self.step(at, d, surfing)
+        return (d, spinning, s) if s.ok and s.kind in ("walk", "surf") \
+            else None
+
+    def _settle(self, at: Pos, d: str) -> Pos:
+        """Where a walker who steps onto `at` going `d` ends up. A warp on
+        the way takes them; a loop of spin tiles lets go after one round."""
+        spinning, seen = False, set()
+        while (at, d) not in seen:
+            seen.add((at, d))
+            r = self.resolve(at)
+            if (r[1], r[2]) in getattr(r[0], "warps", ()):
+                break
+            on = self.carry(at, d, spinning, self.is_surf(at))
+            if on is None:
+                break
+            d, spinning, step = on
+            at = self.canonical(step.dest)
+        return at
+
     def neighbours(self, at: Pos, surfing: bool | None = None) -> Iterator[tuple[str, Step, Pos]]:
         """Every step the walker can take from `at`, as (direction, step,
-        destination on its own map). `surfing` defaults to "on water now"."""
+        destination on its own map, after any sliding). `surfing` defaults to "on water now"."""
         if surfing is None:
             surfing = self.is_surf(at)
         for d in DIRS:
@@ -284,4 +316,5 @@ class Nav:
             if s.ok:
                 dest = self.canonical(s.dest)
                 if dest is not None:
+                    dest = self._settle(dest, d)
                     yield d, s, dest

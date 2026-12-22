@@ -52,6 +52,8 @@ REVERSE_DIR: dict[str, str] = {"up": "down", "down": "up",
 # Stairs seen from the side: walking that way climbs them, one tile up for
 # every tile along, and walking back comes down the same way.
 SIDE_STAIRS: dict[str, str] = {"left": "stairs_left", "right": "stairs_right"}
+# Tiles that keep the walker going without a key held (see Nav.carry).
+SPINS: dict[str, str] = {d: f"spin_{d}" for d in ("up", "down", "left", "right")}
 TILE_FLAGS: set[str] = {
     "blocked",         # solid: cannot be entered from any direction
     "grass",           # tall grass: rolls for a wild encounter on entry
@@ -68,6 +70,9 @@ TILE_FLAGS: set[str] = {
     "z_up",            # integer: absolute Z level the player moves TO (top end of staircase)
     "z_down",          # integer: absolute Z level the player moves TO (bottom end of staircase)
     *LEDGE_FLAGS.values(),   # one-way ledges: jumped over in that direction
+    "ice",             # slides the walker on until something is in the way
+    *SPINS.values(),   # spin tiles: send the walker off that way, spinning
+    "spin_stop",       # where someone who is spinning comes to rest
     *SIDE_STAIRS.values(),   # sideways stairs: carry the walker up and down
     *DIR_BLOCK_FLAGS.values(),   # per-direction (partial) passability
 }
@@ -206,6 +211,7 @@ FEATURES: set[str] = {
     "menu_party", "menu_bag", "saving", "pokedex", "controls",
     "badges",   # badge display in the pause menu
     "region_map",  # MAP in the pause menu (default off)
+    "trainer_card",  # CARD in the pause menu (default off)
     "follower",  # the first Pokemon walks behind the player (default off)
     "phone",    # PHONE in the pause menu, and calls (default off)
     "fly",      # Town Map / Fly scene accessible when can_fly is set
@@ -226,6 +232,8 @@ SETTINGS: set[str] = {
     "exp_split",     # true: EXP is split among those who fought the foe
     "reusable_tms",  # false: a TM is used up by teaching it (default true)
     "shiny_odds",    # 1-in-N chance of a shiny creature (default 4096)
+    "field_poison",  # true: poison hurts as you walk (default false)
+    "whiteout_loss",  # true: whiting out costs money (default false)
     "pc_boxes",      # number of PC boxes, 30 creatures each (default 18)
     "dev",           # true: hot reload (F5, file watcher, console `reload`)
 }
@@ -240,6 +248,8 @@ RULESETS: dict[str, dict] = {
         "exp_split": True,          # shared by everyone who fought the foe
         "reusable_tms": False,
         "shiny_odds": 8192,
+        "field_poison": True,
+        "whiteout_loss": True,
     },
 }
 
