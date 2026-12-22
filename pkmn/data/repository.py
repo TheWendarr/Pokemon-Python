@@ -153,6 +153,13 @@ class GameData:
     def all_species_ids(self) -> list[str]:
         return sorted({k for k in self._index if not k.isdigit()})
 
+    def weight(self, species) -> float:
+        """A species' weight in kg (weights.json, by dex number); 0 when the
+        dataset doesn't say."""
+        if not os.path.isfile(os.path.join(self.data_dir, "weights.json")):
+            return 0.0
+        return float(self._table("weights.json").get(str(species.dex), 0))
+
     # ── moves ────────────────────────────────────────────────────────
     def move(self, move_id: str) -> MoveData:
         key = move_id.strip().lower().replace(" ", "-").replace("'", "")

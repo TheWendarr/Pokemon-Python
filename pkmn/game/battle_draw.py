@@ -363,9 +363,10 @@ class DrawMixin:
         bp = self.display_mon.get(side) or self._mon(side)
         if isinstance(side, tuple):
             return self._doubles_sprite(*side, bp=bp)
-        dex = getattr(self.game.data.species(bp.state.species_id), "dex", None)
+        sid, name = self._identity(side, bp)
+        dex = getattr(self.game.data.species(sid), "dex", None)
         box = PLAYER_BOX if side == P1 else FOE_BOX
-        return self.game.assets.battler_fit(bp.state.species_id, bp.name, box,
+        return self.game.assets.battler_fit(sid, name, box,
                                             dex=dex, back=(side == P1))
 
     def _pos(self, side):
@@ -720,7 +721,8 @@ class DrawMixin:
             draw_status_badge(surf, font, bp.state.status, right,
                               rect.y + 2 * S)
             right -= 3 * S
-        name = fit_text(font, bp.name, right - rect.x - 6 * S)
+        name = fit_text(font, self._identity(side, bp)[1],
+                        right - rect.x - 6 * S)
         surf.blit(font.render(name, True, (250, 252, 255)),
                   (rect.x + 6 * S, rect.y + 3 * S))
         # HP bar

@@ -150,7 +150,9 @@ class TimelineMixin:
                 if side is not None:
                     self.steps.append({"kind": "banner", "side": side,
                                        "ability": d.get("ability"),
-                                       "item": d.get("item")})
+                                       "item": d.get("item"),
+                                       "looks": d.get("looks"),
+                                       "name": d.get("pokemon")})
                 self._say(format_event(ev))
             elif t in (E.WEATHER_START, E.WEATHER_DAMAGE, E.WEATHER_END):
                 if t == E.WEATHER_END:
@@ -208,7 +210,8 @@ class TimelineMixin:
                 mon = (self.eng.parties[side_of(side)][pi]
                        if pi is not None else self._mon(side))
                 step = {"side": side, "mon": mon, "hp": d.get("hp"),
-                        "cry": self._cry_for(mon)}
+                        "cry": self._cry_for(mon, d.get("looks")),
+                        "looks": d.get("looks"), "name": name or mon.name}
                 if side_of(side) == P1:              # player throws a ball
                     who = self.eng.owners.get(P1)
                     self._say(f"{self.partner['name']} sent out {name}!"
@@ -593,9 +596,13 @@ class TimelineMixin:
             return self.anim is None
         return True
 
-    @staticmethod
-    def _cry_for(mon):
-        return getattr(mon.state.species, "dex", 0) or 0
+    def _cry_for(self, mon, looks=None):
+        sp = self.game.data.species(looks) if looks else mon.state.species
+        return getattr(sp, "dex", 0) or 0
+
+    def _identity(self, key, bp) -> tuple[str, str]:
+        """(species id, name) a battler is drawn as."""
+        return self.shown.get(key) or (bp.state.species_id, bp.name)
 
     def _show_battler(self, step) -> None:
         """A send-out puts this battler on show, at the HP it came in at."""
@@ -603,6 +610,8 @@ class TimelineMixin:
         mon = step.get("mon") or self._mon(s)
         self.revealed[s] = True
         self.display_mon[s] = mon
+        self.shown[s] = (step.get("looks") or mon.state.species_id,
+                         step.get("name") or mon.name)
         self.faint[s] = 0.0
         hp = step.get("hp")
         v = float(mon.current_hp if hp is None else hp)
@@ -675,6 +684,8 @@ class TimelineMixin:
                              "from": self.portrait_off, "to": step["to"]}
             elif kind == "banner":
                 self._add_banner(step)
+                if step.get("looks"):
+                    self.shown[step["side"]] = (step["looks"], step["name"])
                 self.cur = None
                 continue
             elif kind == "gust":

@@ -366,9 +366,10 @@ class DoublesMixin:
 
     def _doubles_sprite(self, side, slot, bp=None):
         bp = bp or self.eng.actives(side)[slot]
-        dex = getattr(self.game.data.species(bp.state.species_id), "dex", None)
+        sid, name = self._identity((side, slot), bp)
+        dex = getattr(self.game.data.species(sid), "dex", None)
         box = DOUBLE_PLAYER_BOX if side == P1 else DOUBLE_FOE_BOX
-        return self.game.assets.battler_fit(bp.state.species_id, bp.name, box,
+        return self.game.assets.battler_fit(sid, name, box,
                                             dex=dex, back=(side == P1))
 
     _DOUBLE_BOXES = {
@@ -404,7 +405,8 @@ class DoublesMixin:
                 right -= bw
                 draw_status_badge(surf, font, status, right, rect.y + S)
                 right -= 3 * S
-            name = fit_text(font, bp.name, right - rect.x - 5 * S)
+            name = fit_text(font, self._identity(key, bp)[1],
+                            right - rect.x - 5 * S)
             surf.blit(font.render(name, True, (250, 252, 255)),
                       (rect.x + 5 * S, rect.y + 2 * S))
             hp = self.disp_hp.get(key, bp.current_hp)

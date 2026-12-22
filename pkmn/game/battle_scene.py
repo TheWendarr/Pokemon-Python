@@ -168,6 +168,9 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
         # faint animation always shows the fainted mon's sprite, not the
         # replacement.
         self.display_mon = {k: self._mon(k) for k in keys}
+        # shown[key] is the (species, name) it goes by there: Transform and
+        # Illusion make that somebody else's
+        self.shown: dict = {}
         # revealed[key] gates drawing: info boxes and sprites are hidden
         # until the send-in animation (throw/send step) starts there.
         self.revealed = {k: False for k in keys}

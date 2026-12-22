@@ -355,7 +355,10 @@ def test_self_debuff_moves_hit_user_not_target(data, make_mon, maxroll):
 # ── Gen 5 polish: friendship moves + critical capture ────────────────
 
 def test_return_frustration_scale_with_friendship():
-    from pkmn.battle.damage import _variable_power
+    from pkmn.battle.damage import power_of
+
+    def _variable_power(who, move):
+        return power_of(who, None, move)
 
     class S:
         pass
