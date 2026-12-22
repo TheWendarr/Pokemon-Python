@@ -444,7 +444,14 @@ class TimelineMixin:
         while (self.eng.phase == Phase.WAITING_REPLACEMENT
                and P2 in self.eng.pending_replacements):
             idx = self.ai.choose_replacement(self.eng)
-            self._enqueue(self.eng.submit_replacement(P2, idx))
+            self._replace(P2, idx)
+
+    def _replace(self, side: str, idx: int, slot: int = 0) -> None:
+        """Send someone in. After U-turn or Baton Pass the rest of the
+        turn follows, with whoever falls in it."""
+        ev = self.eng.submit_replacement(side, idx, slot)
+        self._enqueue(ev)
+        self._award_exp(ev)
 
     # ── when the timeline drains ─────────────────────────────────────
     def _decide(self) -> None:
@@ -497,6 +504,9 @@ class TimelineMixin:
                 self._say_page([f"{mon.name} was sent to "
                                 f"{st.pc.boxes[box].name} on the PC."])
         if self.eng.winner == P1:
+            if self.eng.coins:                      # Pay Day
+                st.money += self.eng.coins
+                self._say_page([f"You picked up ${self.eng.coins}!"])
             for m, item in field_abilities.find_items(self.game):
                 self._say_page([f"{m.name} found one "
                                 f"{self.game.data.item(item).name}!"])

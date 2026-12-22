@@ -30,8 +30,7 @@ from .dialog import (BOX_BORDER, draw_panel, draw_status_badge,
                      fit_text, PANEL_DARK, status_badge_width)
 
 # Move targets that let the player pick which foe to aim at.
-_AIMED = {"selected-pokemon", "selected-pokemon-me-first", "all-opponents",
-          "random-opponent"}
+_AIMED = {"selected-pokemon", "selected-pokemon-me-first", "random-opponent"}
 
 
 def side_of(key):
@@ -312,7 +311,7 @@ class DoublesMixin:
                 return
             side, slot, ai = todo[0]
             idx = ai.choose_replacement(eng, slot)
-            self._enqueue(eng.submit_replacement(side, idx, slot=slot))
+            self._replace(side, idx, slot)
 
     def _open_doubles_replacement(self) -> None:
         from .menus import PartyScene
@@ -346,7 +345,7 @@ class DoublesMixin:
         if not slots:
             return
         self.cursors["moves"] = 0
-        self._enqueue(self.eng.submit_replacement(P1, idx, slot=slots[0]))
+        self._replace(P1, idx, slots[0])
         self._auto_replace_foe()
         self.mode = "anim"
         self.cur = None

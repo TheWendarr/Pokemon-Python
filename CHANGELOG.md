@@ -14,6 +14,31 @@ All user-visible changes are documented here.
 - Map object `platform`: lifts and sliding floors that carry the player, by
   themselves, when stepped on, or by the script command `move_platform`.
 
+### Moves
+- Twelve moves that did no damage work: Beat Up, Bide, Endeavor, Final
+  Gambit, Fling, Magnitude, Metal Burst, Natural Gift, Present, Psywave,
+  Spit Up, Trump Card.
+- After U-turn, Volt Switch and Baton Pass the trainer chooses who comes in,
+  in the middle of the turn. Pursuit catches whoever leaves.
+- Power by circumstance: Facade, Payback, Revenge, Avalanche, Brine, Hex,
+  Venoshock, Acrobatics, Eruption, Stored Power, Assurance, Rollout, Fury
+  Cutter, Triple Kick, Echoed Voice and others. Hidden Power has its type
+  and power.
+- Items: Thief, Covet, Knock Off, Pluck, Bug Bite, Incinerate, Pay Day. What
+  a foe takes from the player comes back after the battle.
+- New effects: Future Sight, Doom Desire, Sky Drop, Shadow Force, Mimic, Me
+  First, Smack Down, Roost, Charge, Rage, Uproar, Stockpile, Swallow, the
+  Pledges, and more. Fake Out, Sucker Punch, Dream Eater, Snore, Last Resort
+  and Focus Punch fail when they should; High Jump Kick can crash.
+- Double battles: Helping Hand, Follow Me, Rage Powder, Wide Guard, Quick
+  Guard, After You, Quash and Round. Moves such as Rock Slide and Growl reach
+  both foes, and lose power only when they hit more than one.
+- Nature Power, Secret Power and Camouflage follow the map's `battle_bg`.
+- Trainers judge moves by these rules, and rate Seismic Toss and its like.
+- Fixed: Foresight, Scrappy and Gravity let a move connect for next to no
+  damage; Psyshock used Sp. Def modifiers; the battle text said "Light
+  Screen" for Tailwind, Safeguard and other conditions.
+
 ### Abilities
 - All 164 abilities act, up from 143. New: Air Lock, Bad Dreams, Color
   Change, Defeatist, Flare Boost, Flower Gift, Forecast, Heatproof, Honey

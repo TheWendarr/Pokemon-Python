@@ -10,10 +10,12 @@ crits ignoring helpful stages and screens.
 """
 from __future__ import annotations
 
+from dataclasses import replace
+
 from ..core.stats import accuracy_multiplier, stage_multiplier
 from ..data.models import (ACCURACY, ATTACK, DEFENSE, EVASION, PHYSICAL,
                            SP_ATTACK, SP_DEFENSE)
-from . import passives
+from . import passives, special
 
 TYPELESS = "typeless"  # Struggle / confusion self-hit
 
@@ -56,7 +58,34 @@ def power_of(attacker, defender, move, weather=None) -> int:
         return max(1, fr * 2 // 5)             # up to 102 at max friendship
     if move.id == "frustration":
         return max(1, (255 - fr) * 2 // 5)     # up to 102 at min friendship
-    return move.power or 0
+    return special.power(attacker, defender, move)
+
+
+def matchup(data, user, foe, move) -> float:
+    """How a move's type does against a battler's, with whatever lifts an
+    immunity (Scrappy, Foresight, Miracle Eye, Gravity, Ring Target...)."""
+    kind = move.type
+    if kind == TYPELESS:
+        return 1.0
+    eff = data.effectiveness(kind, foe.types)
+    if eff:
+        return eff
+    lifted = set()
+    if passives.held(foe) == "ring-target":
+        lifted = set(foe.types)
+    elif kind in ("normal", "fighting"):
+        if foe.vol.foresight_active or passives.abil(user) == "scrappy":
+            lifted = {"ghost"}
+    elif kind == "psychic" and foe.vol.miracle_eye_active:
+        lifted = {"dark"}
+    elif kind == "ground":
+        eng = foe.eng
+        if foe.vol.grounded or foe.vol.ingrained \
+                or passives.held(foe) == "iron-ball" \
+                or eng is not None and eng.gravity_turns > 0:
+            lifted = {"flying"}
+    left = [t for t in foe.types if t not in lifted]
+    return data.effectiveness(kind, left) if left else 1.0
 
 
 def calc_damage(data, attacker, defender, move, *, rng, crit: bool = False,
@@ -67,18 +96,24 @@ def calc_damage(data, attacker, defender, move, *, rng, crit: bool = False,
     if power <= 0:
         return 0, {"effectiveness": 1.0, "crit": False}
     power = max(1, int(power * power_mult
-                       * passives.power_mod(attacker, defender, move, weather)))
+                       * passives.power_mod(
+                           attacker, defender, replace(move, power=power),
+                           weather)))
 
     if move.category == PHYSICAL:
         a_key, d_key = ATTACK, DEFENSE
     else:
         a_key, d_key = SP_ATTACK, SP_DEFENSE
+    if move.id in special.ON_DEFENSE:
+        d_key = DEFENSE
     # Wonder Room: swap Defense and Sp.Defense for all Pokémon
     if wonder_room:
         d_key = SP_DEFENSE if d_key == DEFENSE else DEFENSE
 
-    a_stage = attacker.stages[a_key]
-    d_stage = defender.stages[d_key]
+    whose = defender if move.id == "foul-play" else attacker
+    a_stage = whose.stages[a_key]
+    d_stage = 0 if move.id in special.IGNORES_STAGES \
+        else defender.stages[d_key]
     if crit:
         a_stage = max(0, a_stage)
         d_stage = min(0, d_stage)
@@ -87,10 +122,10 @@ def calc_damage(data, attacker, defender, move, *, rng, crit: bool = False,
         d_stage = 0   # ignore defender's defense/sp.defense boost when attacking
     if passives.abil(defender) == "unaware":
         a_stage = 0   # ignore attacker's attack/sp.attack boost when defending
-    A = int(attacker.stats[a_key] * stage_multiplier(a_stage))
+    A = int(whose.stats[a_key] * stage_multiplier(a_stage))
     A = int(A * passives.attack_stat_mod(attacker, move))
     D = max(1, int(defender.stats[d_key] * stage_multiplier(d_stage)))
-    if move.category == PHYSICAL:
+    if move.category == PHYSICAL or move.id in special.ON_DEFENSE:
         D = max(1, int(D * passives.def_mod(defender, move)))
     else:
         D = max(1, int(D * passives.spdef_mod(defender, move, weather)))
@@ -112,7 +147,7 @@ def calc_damage(data, attacker, defender, move, *, rng, crit: bool = False,
         stab_mult = passives.stab_mod(attacker, move)
         dmg = int(dmg * stab_mult)
 
-    eff = 1.0 if move.type == TYPELESS else data.effectiveness(move.type, defender.types)
+    eff = matchup(data, attacker, defender, move)
     dmg = int(dmg * eff)
 
     # Tinted Lens: resisted moves x2
@@ -155,7 +190,8 @@ def accuracy_check(move, attacker, defender, *, rng,
     if passives.abil(defender) == "wonder-skin" and not move.is_damaging:
         acc = min(acc, 50)
     # Keen Eye: ignore foe's positive evasion stages
-    ev_stage = defender.stages[EVASION]
+    ev_stage = 0 if move.id in special.IGNORES_STAGES \
+        else defender.stages[EVASION]
     if passives.abil(attacker) == "keen-eye":
         ev_stage = min(0, ev_stage)   # only negative evasion counts
     # Snow Cloak: +1 effective evasion stage in hail

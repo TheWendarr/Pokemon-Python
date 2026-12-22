@@ -375,12 +375,15 @@ def own_types(bp):
 def weight(bp) -> float:
     """In kg, as Heavy Metal and Light Metal leave it."""
     kg = bp.data.weight(bp.species)
+    kg = max(0.1, kg - bp.vol.lighter)
     return kg * {"heavy-metal": 2, "light-metal": 0.5}.get(abil(bp), 1)
 
 
 def retyped(user, move, weather=None):
-    """`move` with the type it has when `user` uses it."""
-    t = None
+    """`move` with the type (and for some the power) it has when `user`
+    uses it."""
+    from .special import typed
+    move, t = typed(user, move), None
     if move.id == "techno-blast":
         t = techno_blast_type(user)
     elif move.id == "judgment" and held(user).endswith("-plate"):
@@ -559,6 +562,10 @@ def power_mod(attacker, defender, move, weather) -> float:
             m *= 1.5
         elif move.type == "fire":
             m *= 0.5
+    if attacker.vol.charged > 0 and move.type == "electric":
+        m *= 2.0
+    if attacker.vol.helped:
+        m *= 1.5
     if move.id == "solar-beam" and weather in ("rain", "sandstorm", "hail"):
         m *= 0.5
 
@@ -740,7 +747,17 @@ def stab_mod(attacker, move) -> float:
 
 def status_blocked(bp, status: str) -> bool:
     base = "poison" if status == "toxic" else status
+    if base == "sleep" and uproar(bp) and abil(bp) != "soundproof":
+        return True
     return STATUS_BLOCK.get(abil(bp)) == base
+
+
+def uproar(bp) -> bool:
+    """Is someone making too much noise to sleep?"""
+    eng = getattr(bp, "eng", None)
+    return eng is not None and any(
+        b.vol.rampage_move == "uproar"
+        for side in ("p1", "p2") for b in on_field(eng, side))
 
 
 def confusion_blocked(bp) -> bool:
@@ -759,7 +776,8 @@ def immunity_or_absorb(defender, move, attacker=None):
     # Ring Target removes ALL type immunities for this defender
     ring_target = (it == "ring-target")
     # Iron Ball grounds the holder (negates Levitate/Magnet Rise immunity)
-    iron_balled = (it == "iron-ball")
+    iron_balled = (it == "iron-ball" or defender.vol.grounded
+                   or defender.vol.ingrained)
 
     if move.type == "ground":
         # Air Balloon: ground immune while active
@@ -801,7 +819,9 @@ def secondary_mult(attacker, defender_is_target: bool, defender) -> float:
         return 0.0
     if defender_is_target and abil(defender) == "shield-dust":
         return 0.0
-    return 2.0 if abil(attacker) == "serene-grace" else 1.0
+    eng = getattr(attacker, "eng", None)
+    rainbow = eng is not None and eng.sides[eng.side_of(attacker)].rainbow > 0
+    return 2.0 if rainbow or abil(attacker) == "serene-grace" else 1.0
 
 
 def survives_lethal(bp):
@@ -834,7 +854,7 @@ def is_grounded(bp, gravity_turns: int = 0) -> bool:
     """True if bp is grounded (affected by Ground moves and entry hazards)."""
     if getattr(bp.vol, "magnet_rise_turns", 0) > 0 and gravity_turns <= 0:
         return False
-    if held(bp) == "iron-ball":
+    if held(bp) == "iron-ball" or bp.vol.grounded or bp.vol.ingrained:
         return True
     if gravity_turns > 0:
         return True
@@ -1011,8 +1031,12 @@ def check_pinch_berry(eng, bp, events) -> None:
     on_item_consumed(bp, it)
     events.append(eng.event(E.ITEM_HELD, bp,
                             {"item": it, "pokemon": bp.name}))
+    berry_boost(eng, bp, it, events)
 
-    stat, amount = berry_data
+
+def berry_boost(eng, bp, it: str, events) -> None:
+    """What eating one of the PINCH_BERRIES does."""
+    stat, amount = PINCH_BERRIES[it]
     if stat == "crit":
         bp.vol.crit_bonus = min(6, bp.vol.crit_bonus + amount)
         events.append(eng.event(E.STAT_CHANGE, bp,
@@ -1036,10 +1060,6 @@ def check_pinch_berry(eng, bp, events) -> None:
             events.append(eng.event(E.STAT_CHANGE, bp,
                                     {"pokemon": bp.name, "stat": stat,
                                      "change": applied, "stage": bp.stages[stat]}))
-
-    # Micle Berry is handled separately since it's a power-up, not a stat
-    if it == "micle-berry":
-        bp.vol.micle_next = True
 
 
 def check_micle_berry(eng, bp, events) -> None:

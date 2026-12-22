@@ -2,7 +2,7 @@
 the engine itself (it's whole-field)."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 WEATHERS = ("rain", "sun", "sandstorm", "hail", "fog")
 
@@ -22,6 +22,22 @@ class SideState:
     lunar_dance: bool = False
     wish_turns: int = 0
     wish_hp: int = 0
+    rainbow: int = 0           # what two pledges leave behind (Gen 5)
+    sea_of_fire: int = 0
+    swamp: int = 0
+    future: dict = field(default_factory=dict)  # slot -> (turns, user, move)
+    fell_turn: int = -9        # when one of them last fainted (Retaliate)
+    echo: int = 0              # Echoed Voice: turns in a row
+    echo_turn: int = -9
+    # this turn only
+    follow: object = None      # the battler that draws the attacks
+    wide_guard: bool = False
+    quick_guard: bool = False
+    pledge: str = ""           # one that waits for the partner's
+
+    def new_turn(self) -> None:
+        self.follow, self.pledge = None, ""
+        self.wide_guard = self.quick_guard = False
 
     def clear_hazards(self) -> list[str]:
         cleared = []

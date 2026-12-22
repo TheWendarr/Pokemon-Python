@@ -15,7 +15,7 @@ ever looks at damage; `TrainerAI` with `smart=False` is that plus items.
 from __future__ import annotations
 
 from ..data.models import STATUS
-from . import moves as movex, passives
+from . import moves as movex, passives, special
 from .ai import GreedyAI
 from .state import ItemAction, MoveAction, SwitchAction, other
 
@@ -91,9 +91,7 @@ class TrainerAI(GreedyAI):
     # ── what a move is worth ─────────────────────────────────────────
     def _damage_share(self, eng, move, user, foe) -> float:
         """Expected damage as a share of the foe's full HP."""
-        if not move.is_damaging \
-                or move.type != "typeless" \
-                and eng.data.effectiveness(move.type, foe.types) == 0:
+        if not move.is_damaging:
             return 0.0
         return self._move_damage(eng, move.id, user, foe) / foe.max_hp
 
@@ -119,6 +117,10 @@ class TrainerAI(GreedyAI):
     def _status_worth(self, eng, move, user, foe) -> float:
         mine, theirs = eng.sides[self.side], eng.sides[other(self.side)]
         hp, eff, name = user.current_hp / user.max_hp, move.effect, move.id
+        if special.hopeless(user, foe, move):
+            return 0.0
+        if name == "memento" and hp > LOW_HP:
+            return 0.0
         if name in HAZARDS:
             attr, most = HAZARDS[name]
             left = len(eng.bench(other(self.side)))
@@ -195,12 +197,18 @@ class TrainerAI(GreedyAI):
             worth = (KNOCK_OUT + (0.3 if move.priority > 0 else 0)) * sure
         else:
             worth = min(share, left)
-        if move_id in ("explosion", "self-destruct") \
+        if move_id in ("explosion", "self-destruct", "final-gambit") \
                 and user.current_hp > user.max_hp * (
                     0.6 if "risky" in self.style else LOW_HP):
             worth -= 1.0
         if move.effect.drain < 0:
             worth -= 0.1
+        if move_id == "focus-punch":            # likely to be hit first
+            worth *= 0.4
+        elif move_id == "bide":
+            worth = 0.1
+        elif move_id in special.DELAYED:        # it comes, but not yet
+            worth = min(worth, 0.6) * 0.7
         return worth
 
     def _habit(self, move, user, worth: float) -> float:

@@ -65,7 +65,7 @@ is not started.
 | Feature | State | Notes |
 |---|---|---|
 | Single and double battles, items, catching | Done | |
-| Moves | Part | every move can be used, but about 30 only do plain damage: no switch after U-turn or Volt Switch, no item taken by Thief or Knock Off, no bonus for Facade, Payback, Brine, Rollout and others; Hidden Power has no type or power of its own. Twelve do no damage: Beat Up, Bide, Endeavor, Final Gambit, Fling, Magnitude, Metal Burst, Natural Gift, Present, Psywave, Spit Up, Trump Card |
+| Moves | Done | all 559 (Gen 1-5) with their own effects, by Gen 5 rules; only Ally Switch (Gen 5) always fails |
 | Abilities | Done | all 164 (Gen 1-5); outside battle with the setting `field_abilities`, except Compound Eyes (the data has no wild held items) |
 | Trainer AI | Done | status moves, items, switching in single and double battles; `trainer_classes` and `style` |
 | Tag battles with a partner on your side | Done | |

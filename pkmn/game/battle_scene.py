@@ -121,6 +121,7 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
                                 wild=wild, rng=st.rng,
                                 dex_caught=len(st.caught), format=format,
                                 owners=sides)
+        self.eng.terrain = self.backdrop      # for Nature Power
         self.eng.obey_cap = obedience.cap(
             game.setting("obedience", False), len(st.badges))
         self.bursts: dict = {}           # battler key -> seals.Burst
@@ -382,7 +383,7 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
         if eng.phase == Phase.WAITING_REPLACEMENT:
             if idx in eng.bench(P1):
                 self.cursors["moves"] = 0
-                self._enqueue(eng.submit_replacement(P1, idx))
+                self._replace(P1, idx)
                 self._auto_replace_foe()
                 self.mode = "anim"
                 self.cur = None

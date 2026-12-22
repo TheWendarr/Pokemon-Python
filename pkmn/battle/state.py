@@ -128,6 +128,35 @@ class Volatiles:
     slow_start: int = 0                # Slow Start: turns left
     zen: bool = False                  # Zen Mode: in its other form
     form: str = ""                     # Forecast: the type it has now
+    # special.py: this turn
+    hurt: bool = False                 # lost HP, however (Assurance)
+    hit_by: list = field(default_factory=list)   # who hurt it with a move
+    roosting: bool = False             # on the ground, not Flying
+    helped: bool = False               # Helping Hand
+    chasing: bool = False              # Pursuit catches a foe leaving
+    # special.py: the move being used
+    roll: Optional[int] = None         # Magnitude's or Present's power
+    thrown: str = ""                   # Fling's item, Natural Gift's berry
+    hit: int = 0                       # which hit of several
+    landed: bool = False
+    leaves: str = ""                   # what a double pledge leaves behind
+    # special.py: while it stays in
+    turns: int = 0                     # turns it has been out
+    used: set = field(default_factory=set)       # moves (Last Resort)
+    chain: int = 0                     # Rollout, Fury Cutter: hits in a row
+    echo: int = 0
+    stockpile: int = 0
+    charged: int = 0                   # Charge: turns left
+    curled: bool = False               # Defense Curl
+    minimized: bool = False
+    raging: bool = False
+    lighter: int = 0                   # kg lost to Autotomize
+    grounded: bool = False             # Smack Down
+    lifted_by: Optional[object] = None      # Sky Drop: who carries it
+    bide: int = 0                      # turns of waiting left
+    bide_damage: int = 0
+    last_foe: Optional[object] = None       # who hit it last
+    mimicked: Optional[tuple] = None        # (slot, id, pp, pp_max) of Mimic
 
 
 class BattlePokemon:
@@ -166,17 +195,24 @@ class BattlePokemon:
     @property
     def types(self):
         own = passives.own_types(self)       # Multitype, Forecast, Zen Mode
-        if own is not None:
-            return own
-        if self.vol.type_override is not None:
-            return self.vol.type_override
-        return self.species.types
+        if own is None:
+            own = self.vol.type_override
+        if own is None:
+            own = self.species.types
+        if self.vol.roosting and "flying" in own:
+            return tuple(t for t in own if t != "flying") or ("normal",)
+        return own
     @property
     def held_item(self): return self.state.held_item
     @property
     def moves(self): return self.state.moves
 
-    def take_damage(self, n: int) -> int: return self.state.take_damage(n)
+
+    def take_damage(self, n: int) -> int:
+        lost = self.state.take_damage(n)
+        self.vol.hurt = self.vol.hurt or lost > 0
+        return lost
+
     def heal(self, n: int) -> int: return self.state.heal(n)
 
     def effective_speed(self, weather: Optional[str] = None) -> int:
@@ -225,6 +261,10 @@ class BattlePokemon:
     def revert(self) -> None:
         """Back to itself, keeping a move it learned meanwhile."""
         self.vol.stats = None
+        if self.vol.mimicked:
+            slot, *was = self.vol.mimicked
+            slot.move_id, slot.pp, slot.pp_max = was
+            self.vol.mimicked = None
         if self._own is None:
             return
         self.species, moves, copies = self._own

@@ -260,7 +260,7 @@ evolution item is an error.
 | `bike` | `true` or `false` — whether the player may cycle here (default: yes on seamless maps, no elsewhere) |
 | `encounter_chance` | 1-in-N per grass/surf step (overrides manifest setting) |
 | `music` | track name for this map |
-| `battle_bg` | battle backdrop: `"field"` (default), `"forest"`, `"cave"`, `"water"`, `"sand"`, `"snow"`, `"mountain"`, `"indoor"` |
+| `battle_bg` | battle backdrop: `"field"` (default), `"forest"`, `"cave"`, `"water"`, `"sand"`, `"snow"`, `"mountain"`, `"indoor"`; Nature Power, Secret Power and Camouflage follow it |
 | `border` | GID of the tile filling unconnected edges on a seamless map |
 | `heal_point` | JSON `{"map": "id", "tile": [x, y]}` — whiteout respawn for this map (beats the manifest's `whiteout`) |
 | `cave_encounters` | `true` — every step (not just grass) rolls the map's `cave` table |

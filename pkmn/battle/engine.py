@@ -22,7 +22,7 @@ from ..core.pokemon import PokemonState
 from ..core.stats import crit_chance
 from ..data.repository import GameData
 from . import moves as movex
-from . import passives
+from . import passives, special
 from .events import E, Event
 from .field import SideState
 from .state import (BattlePokemon, CatchAction, ItemAction, MoveAction, P1,
@@ -94,6 +94,15 @@ class BattleEngine:
         # The real field while _do_move_doubles points slot 0 at the actor.
         self._true_slots: dict[str, list[int]] = {}
         self._acting_slot: Optional[int] = None
+        self._queue: list = []              # (side, slot, action, battler)
+        self._pivot: Optional[tuple] = None   # who leaves: (battler, carry)
+        self.acting = False                 # in the middle of a turn
+        self.again = self.more = False      # a move on several targets
+        self.used: list = []                # (battler, move id) this turn
+        self.last_used: Optional[str] = None
+        self.terrain = "indoor"             # the backdrop: Nature Power
+        self.coins = 0                      # Pay Day
+        self.taken: list = []               # (battler, item): Knock Off
         ev = [Event(E.BATTLE_START, None, {"wild": wild})]
         for side in SIDES:
             for slot in range(len(self.active_slots[side])):
@@ -189,25 +198,30 @@ class BattleEngine:
         if defender is not None and \
                 passives.abil(defender) in ("battle-armor", "shell-armor"):
             return 0.0
+        if move.id in special.ALWAYS_CRIT:
+            return 2.0
         return crit_chance(move.crit_stage + passives.crit_bonus(user))
 
     def speed_of(self, side: str) -> int:
-        s = self.active(side).effective_speed(self.weather)
+        return self._side_speed(side, self.active(side))
+
+    def _side_speed(self, side: str, bp) -> int:
+        s = bp.effective_speed(self.weather)
         if self.sides[side].tailwind > 0:
             s *= 2
+        if self.sides[side].swamp > 0:
+            s //= 4
         return s
 
     def speed_of_slot(self, side: str, slot: int) -> int:
         bp = self.parties[side][self.active_slots[side][slot]]
-        s = bp.effective_speed(self.weather)
-        if self.sides[side].tailwind > 0:
-            s *= 2
-        return s
+        return self._side_speed(side, bp)
 
     def announce_faint(self, bp: BattlePokemon, events) -> None:
         if bp.fainted and not getattr(bp, "_faint_announced", False):
             bp._faint_announced = True
             events.append(self.event(E.FAINT, bp, {"pokemon": bp.name}))
+            self.sides[self.side_of(bp)].fell_turn = self.turn
 
     def bench(self, side: str, slot: Optional[int] = None) -> list[int]:
         """Who can still come in, into `slot` if given (partners only send
@@ -274,7 +288,9 @@ class BattleEngine:
         # Check ability-based trapping by the foe
         _trapped_by_foe = False
         shed_shell = passives.held(bp) == "shed-shell"
-        if v.trap_turns <= 0 and not v.no_escape and not v.ingrained:
+        if v.lifted_by is not None:
+            pass                            # up in the air: no way out
+        elif v.trap_turns <= 0 and not v.no_escape and not v.ingrained:
             _trapped_by_foe = passives.trapped(self, bp)
             if not _trapped_by_foe:
                 actions += [SwitchAction(i) for i in self.bench(side, slot)]
@@ -319,13 +335,9 @@ class BattleEngine:
         self.turn += 1
         events: list[Event] = [Event(E.TURN_START, None, {"turn": self.turn})]
         for side in SIDES:
-            v = self.active(side).vol
-            v.has_moved = False
-            v.flinched = False
-            v.protected = False
-            v.endured = False
-            v.last_hit = None
-            v.magic_coat_active = False
+            self.sides[side].new_turn()
+            for bp in self.actives(side):
+                self._new_turn(bp)
 
         pairs = [(P1, p1_action), (P2, p2_action)]
         spd_sign = -1 if self.trick_room > 0 else 1
@@ -358,34 +370,126 @@ class BattleEngine:
 
         pairs.sort(key=_sort_key, reverse=True)
 
-        actor = {side: self.active(side) for side, _ in pairs}
-        for side, action in pairs:
-            if self.phase == Phase.OVER:
-                break
-            if self.active(side).fainted:
-                continue  # fainted before acting; replacement at end of turn
-            if self.active(side) is not actor[side]:
-                continue  # dragged out: its replacement has no turn yet
-            self._execute_action(side, action, events)
+        self._queue = [(side, 0, action, self.active(side))
+                       for side, action in pairs]
+        self._run_queue(events)
+        self.log.extend(events)
+        return events
 
+    def _new_turn(self, bp) -> None:
+        v = bp.vol
+        v.has_moved = v.flinched = v.protected = v.endured = False
+        v.last_hit, v.magic_coat_active = None, False
+        v.hurt = v.roosting = v.helped = v.chasing = False
+        v.hit_by, v.turns = [], v.turns + 1
+        by = v.lifted_by
+        if by is not None and (by.fainted or self.slot_of(by) is None
+                               or by.vol.charging != "sky-drop"):
+            v.lifted_by = v.semi_invulnerable = None
+
+    # ── the turn as a queue: moves may reorder it, and it stops while
+    #    someone chooses who comes in for U-turn or Baton Pass ─────────
+    def _run_queue(self, events) -> None:
+        self.acting = True
+        while self._queue and self.phase != Phase.OVER:
+            entry = self._queue.pop(0)
+            side, _slot, action, bp = entry
+            if bp.fainted or bp not in self.actives(side):
+                continue            # down, or dragged out: no turn any more
+            if isinstance(action, SwitchAction):
+                self._pursue(side, bp, events)
+                if bp.fainted or self.phase == Phase.OVER:
+                    continue
+            self._act(entry, events)
+            if self._pivot and self._leave(events):
+                return
+        self.acting, self._queue, self.used = False, [], []
         if self.phase != Phase.OVER:
             self._end_of_turn(events)
         self._resolve_faints(events)
-        self.log.extend(events)
-        return events
+
+    def _act(self, entry, events) -> None:
+        side, slot, action, bp = entry
+        if self.format == "double":
+            self._execute_action_doubles(side, slot, action, bp, events)
+        else:
+            self._execute_action(side, action, events)
+
+    def _pursue(self, side: str, bp, events) -> None:
+        """Pursuit catches `bp` on its way out."""
+        for entry in list(self._queue):
+            foe_side, _slot, action, foe = entry
+            if foe_side == side or foe.fainted or bp.fainted \
+                    or not isinstance(action, MoveAction) \
+                    or action.move_id != "pursuit" \
+                    or foe not in self.actives(foe_side) \
+                    or action.target_slot not in (-1, self.slot_of(bp, side)):
+                continue
+            self._queue.remove(entry)
+            foe.vol.chasing = True
+            self._act(entry, events)
+            foe.vol.chasing = False
+
+    def planned(self, bp):
+        """The move `bp` is still going to use this turn, or None."""
+        for _side, _slot, action, who in self._queue:
+            if who is bp and isinstance(action, MoveAction):
+                return self._resolve_move(action)
+        return None
+
+    def reorder(self, bp, first: bool) -> bool:
+        """Let `bp` act next, or last. False if it has acted."""
+        for entry in self._queue:
+            if entry[3] is bp and isinstance(entry[2], MoveAction):
+                self._queue.remove(entry)
+                self._queue.insert(0 if first else len(self._queue), entry)
+                return True
+        return False
+
+    def pivot(self, bp, carry=None) -> bool:
+        """After this move `bp` makes way for a benched Pokemon its trainer
+        chooses. `carry`: (stages, volatiles) to pass on."""
+        side = self.side_of(bp)
+        slot = self.slot_of(bp, side)
+        if slot is None or not self.bench(side, slot):
+            return False
+        self._pivot = (bp, carry)
+        return True
+
+    def _leave(self, events) -> bool:
+        """Take the pivoting battler back and wait for the choice, as for
+        a fainted one. False if it can't leave any more."""
+        bp, carry = self._pivot
+        side = self.side_of(bp)
+        slot = self.slot_of(bp, side)
+        if carry is None and slot is not None and not bp.fainted \
+                and self.phase != Phase.OVER:
+            self._pursue(side, bp, events)
+        if slot is None or bp.fainted or self.phase == Phase.OVER \
+                or not self.bench(side, slot):
+            self._pivot = None
+            return False
+        passives.on_switch_out(bp, events, side, slot)
+        events.append(self.event(E.SWITCH_OUT, bp, {"pokemon": bp.name}, side=side))
+        self.pending_replacements = {
+            (side, slot) if self.format == "double" else side}
+        self.phase = Phase.WAITING_REPLACEMENT
+        events.append(Event(E.REPLACEMENT_NEEDED, side, {"pivot": True}))
+        return True
+
+    def start_side(self, side: str, name: str, turns: int, events) -> None:
+        """A condition over one side of the field, for so many turns."""
+        setattr(self.sides[side], name, turns)
+        events.append(Event(E.SCREEN_START, side,
+                            {"screen": name.replace("_", "-")}))
 
     def _submit_turn_doubles(self, p1_actions: list, p2_actions: list) -> list[Event]:
         self.turn += 1
         events: list[Event] = [Event(E.TURN_START, None, {"turn": self.turn})]
         for side in SIDES:
+            self.sides[side].new_turn()
             for bp in self.actives(side):
-                v = bp.vol
-                v.has_moved = False
-                v.flinched = False
-                v.protected = False
-                v.endured = False
-                v.last_hit = None
-                v.magic_coat_active = False
+                self._new_turn(bp)
 
         # One actor per (side, slot). Capture the BattlePokemon so a slot's
         # action still resolves against the right mon if active_slots mutate.
@@ -402,16 +506,8 @@ class BattleEngine:
                                    self.rng.random()),
                     reverse=True)
 
-        for side, slot, action, bp in actors:
-            if self.phase == Phase.OVER:
-                break
-            if bp.fainted or bp not in self.actives(side):
-                continue
-            self._execute_action_doubles(side, slot, action, bp, events)
-
-        if self.phase != Phase.OVER:
-            self._end_of_turn(events)
-        self._resolve_faints(events)
+        self._queue = actors
+        self._run_queue(events)
         self.log.extend(events)
         return events
 
@@ -432,13 +528,27 @@ class BattleEngine:
             raise BattleError(f"No replacement pending for {side}")
         if party_index not in self.bench(side, slot):
             raise BattleError("Replacement must be an able, benched Pokemon")
+        pivot, self._pivot = self._pivot, None
+        if pivot:                           # U-turn, Baton Pass: mid-turn
+            pivot[0].on_switch_out()
         self._set_active(side, party_index, slot)
         bp = self.parties[side][party_index]
         bp._faint_announced = False
         bp.on_switch_out()  # fresh volatiles
+        if pivot and pivot[1]:
+            stages, carry = pivot[1]
+            bp.stages.update(stages)
+            for name, value in carry.items():
+                setattr(bp.vol, name, value)
         ev = [self._send_in_event(side, slot)]
         self._switch_in_effects(side, ev, slot)
         self.pending_replacements.discard(token)
+        if pivot:
+            if self.phase != Phase.OVER:
+                self.phase = Phase.WAITING_ACTIONS
+            self._run_queue(ev)
+            self.log.extend(ev)
+            return ev
         if self.format == "double":
             if self.phase != Phase.OVER and bp.fainted:
                 # Re-derive pending from the board (handles a hazard KO on
@@ -576,13 +686,26 @@ class BattleEngine:
                 user.vol.has_moved = True
                 return
 
-        if move.id not in ("protect", "detect"):
+        if move.id not in ("protect", "detect", "endure", "wide-guard",
+                           "quick-guard"):
             user.vol.protect_count = 0
+        if user.vol.last_move != move.id:
+            user.vol.chain = 0
+        user.vol.raging = move.id == "rage"
 
         # Two-turn charge initiation (Solar Beam fires instantly in sun)
         if move.id in movex.CHARGE_MOVES and not releasing \
                 and not (move.id == "solar-beam" and self.weather == "sun"):
             user.state.move_slot(move.id).pp -= 1
+            if move.id == "sky-drop":
+                prey = targets[0][0] if targets else target
+                if prey.vol.semi_invulnerable or prey.vol.substitute_hp > 0 \
+                        or prey.vol.protected or prey.fainted:
+                    user.vol.has_moved = True
+                    events.append(self.event(E.MOVE_FAILED, user,
+                                             {"move": move.name}, side=side))
+                    return
+                prey.vol.lifted_by, prey.vol.semi_invulnerable = user, "fly"
             user.vol.charging = move.id
             user.vol.semi_invulnerable = movex.CHARGE_MOVES[move.id]
             user.vol.has_moved = True
@@ -600,15 +723,28 @@ class BattleEngine:
         if releasing:
             user.vol.charging = None
             user.vol.semi_invulnerable = None
+            if move.id == "sky-drop":           # only where it carried it
+                prey = next((b for b in passives.foes(self, user)
+                             if b.vol.lifted_by is user), None)
+                if prey is None:
+                    user.vol.has_moved = True
+                    events.append(self.event(E.MOVE_FAILED, user,
+                                             {"move": move.name}, side=side))
+                    return
+                prey.vol.lifted_by = prey.vol.semi_invulnerable = None
+                target = prey
+                targets = targets and [(prey, 1.0)]
         elif not rampaging and move.id not in ("struggle", "recharge"):
             slot = user.state.move_slot(move.id)
             if slot is not None:
                 slot.pp -= 1  # PP spent even on a miss
 
-        if move.id in movex.RAMPAGE_MOVES:
+        locks = move.id in movex.RAMPAGE_MOVES or move.id in special.LOCKS
+        if locks:
             if user.vol.rampage_move != move.id:
                 user.vol.rampage_move = move.id
-                user.vol.rampage_turns = self.rng.randint(2, 3)
+                user.vol.rampage_turns = special.LOCKS.get(move.id) \
+                    or self.rng.randint(2, 3)
             user.vol.rampage_turns -= 1
 
         if passives.held(user) in passives.CHOICE_ITEMS \
@@ -640,18 +776,39 @@ class BattleEngine:
         user.vol.has_moved = True
         if move.id not in ("struggle", "recharge"):
             user.vol.last_move = move.id
+            user.vol.used.add(move.id)
+        self.used.append((user, move.id))
+        v = user.vol                    # what it had, if it leaves the field
         # Analytic: set flag if the foe has already moved this turn
         foe_for_analytic = targets[0][0] if targets else self.active(other(side))
         user.vol.analytic_active = foe_for_analytic.vol.has_moved
         if targets is None:
             movex.execute_move(self, side, move, events)
         else:
-            for t, pmult in targets:
+            for n, (t, pmult) in enumerate(targets):
+                rest = [b for b, _ in targets[n + 1:] if not b.fainted]
                 if t.fainted or user.fainted or self.over:
                     continue
+                self.more = bool(rest)
                 movex.execute_move(self, side, move, events,
                                    power_mult=pmult, target=t)
+                self.again = True
+            self.again = self.more = False
+        self.last_used = move.id
         user.vol.micle_next = False  # Micle Berry effect lapses after move
+        if move.id in special.CHAINED:
+            v.chain = v.chain + 1 if v.landed else 0
+        if move.id in special.LOCKS and v.rampage_move == move.id and (
+                v.rampage_turns <= 0
+                or move.id in special.CHAINED and not v.landed):
+            v.rampage_move, v.chain = None, 0
+            if move.id == "uproar" and not user.fainted:
+                special.note(self, user, "{} calmed down.", events)
+        if move.id == "round" and self.format == "double":
+            mate = passives.ally(user)          # the partner joins in at once
+            plan = self.planned(mate) if mate else None
+            if plan is not None and plan.id == "round":
+                self.reorder(mate, first=True)
 
         # Rampage fatigue -> confusion
         if move.id in movex.RAMPAGE_MOVES and user.vol.rampage_move \
@@ -704,6 +861,17 @@ class BattleEngine:
         self.announce_faint(user, events)
 
     def _can_act(self, side, user: BattlePokemon, move, events) -> bool:
+        """Can it move? If not, Rollout and Ice Ball come to an end."""
+        if user.vol.lifted_by is not None:
+            special.note(self, user, "{} can't move in mid-air!", events)
+            return False
+        if self._able(side, user, move, events):
+            return True
+        if user.vol.rampage_move in special.CHAINED:
+            user.vol.rampage_move, user.vol.chain = None, 0
+        return False
+
+    def _able(self, side, user: BattlePokemon, move, events) -> bool:
         """Pre-move incapacity gauntlet: truant -> sleep/freeze -> flinch ->
         confusion -> paralysis."""
         # Truant: loaf every other turn
@@ -728,7 +896,7 @@ class BattleEngine:
             if user.vol.sleep_turns > 0:
                 user.vol.sleep_turns -= 1
                 events.append(self.event(E.ASLEEP, user, {"pokemon": user.name}, side=side))
-                if move.id != "sleep-talk":
+                if move.id not in ("sleep-talk", "snore"):
                     return False
                 # Sleep Talk fires while asleep; fall through to execute
             else:
@@ -814,9 +982,15 @@ class BattleEngine:
         foe = other(side)
         live_foes = [b for b in self.actives(foe) if not b.fainted]
         if move.target == "all-other-pokemon":
-            targets = [(b, 0.75) for b in live_foes]
-            targets += [(b, 0.75) for b in self.actives(side)
-                        if b is not bp and not b.fainted]
+            targets = live_foes + [b for b in self.actives(side)
+                                   if b is not bp and not b.fainted]
+            targets = [(b, 0.75 if len(targets) > 1 else 1.0)
+                       for b in targets]
+        elif move.target == "all-opponents":
+            targets = [(b, 0.75 if len(live_foes) > 1 else 1.0)
+                       for b in live_foes]
+        elif move.target == "all-pokemon":
+            targets = [(bp, 1.0)]
         elif move.targets_user or move.target in ("user", "users-field",
                                                    "user-and-allies",
                                                    "entire-field", "user-side"):
@@ -841,6 +1015,8 @@ class BattleEngine:
                 passives.retyped(bp, move, self.weather).type)
             chosen = next((b for b in live_foes
                            if passives.abil(b) == pull), chosen)
+            if self.sides[foe].follow in live_foes:    # Follow Me
+                chosen = self.sides[foe].follow
             targets = [(chosen, 1.0)]
 
         # Point slot 0 at this actor so the existing _do_move bookkeeping
@@ -1055,6 +1231,19 @@ class BattleEngine:
                                                      {"pokemon": bp.name, "amount": healed,
                                                       "remaining_hp": bp.current_hp,
                                                       "wish": True}, side=side))
+        # 1c. Future Sight and Doom Desire arrive; the sea of fire burns
+        special.strike_later(self, events)
+        for side in order:
+            for bp in self.actives(side):
+                if self.sides[side].sea_of_fire > 0 and not bp.fainted \
+                        and "fire" not in bp.types \
+                        and not passives.magic_guard(bp):
+                    dmg = max(1, bp.max_hp // 8)
+                    bp.take_damage(dmg)
+                    events.append(self.event(E.STATUS_DAMAGE, bp, {
+                        "pokemon": bp.name, "status": "sea of fire",
+                        "amount": dmg, "remaining_hp": bp.current_hp}))
+                    self.announce_faint(bp, events)
         # 2. item/ability residuals (Leftovers, berries, Speed Boost)
         for side in order:
             for bp in self.actives(side):
@@ -1136,7 +1325,8 @@ class BattleEngine:
         for side in SIDES:
             ss = self.sides[side]
             for attr in ("reflect", "light_screen", "safeguard", "mist",
-                         "lucky_chant", "tailwind"):
+                         "lucky_chant", "tailwind", "rainbow", "sea_of_fire",
+                         "swamp"):
                 turns = getattr(ss, attr)
                 if turns > 0:
                     setattr(ss, attr, turns - 1)
@@ -1147,6 +1337,8 @@ class BattleEngine:
                 v = bp.vol
                 if v.taunt_turns > 0:
                     v.taunt_turns -= 1
+                if v.charged > 0:
+                    v.charged -= 1
                 if v.telekinesis_turns > 0:
                     v.telekinesis_turns -= 1
                 if v.heal_block_turns > 0:
@@ -1268,6 +1460,15 @@ class BattleEngine:
     def _end_battle(self, winner: str, events) -> None:
         self.phase = Phase.OVER
         self.winner = winner
+        self._queue, self._pivot = [], None
+        self.acting = False
+        for bp, item in self.taken:      # what foes took from the player
+            if winner == "caught" and self.caught_pokemon is not None \
+                    and self.caught_pokemon.held_item == item:
+                self.caught_pokemon.held_item = None
+            if not bp.state.held_item:
+                bp.state.held_item = item
+        self.taken = []
         # Gen 5: badly poisoned reverts to regular poison after battle.
         for side in SIDES:
             for bp in self.parties[side]:
