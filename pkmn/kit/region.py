@@ -76,6 +76,31 @@ class Look:
     wall_cap / uncapped_walls  the tile drawn on top of interior walls,
               and wall tiles that never get it
     tint      painter(s, level): lights higher terraces
+    edges     (inner, outer) ground/water names -> painter(s, mask8,
+              phase): sheet autotiles for path edges and shores (see
+              pkmn/kit/sheets.py); pairs not listed are blended in code
+    trees     big-tree style -> art with sprite(tall) and small()
+              (sheets.TreeArt), drawn instead of the code-painted style
+    autotiles tile or ground name -> painter(s, ground_painter, mask8):
+              tiles that join up with neighbours of the same name (rock
+              ranges, sand patches on grass); flags still come from
+              `tiles`; a painter's `joins` attribute names other tiles
+              that count as the same (e.g. water for a beach); with
+              `wet` set, bits 8-15 (same order) mark open-water
+              neighbours (docks: posts and see-through gaps over water)
+    side_walls  a terrace that juts out past the cliff beside it gets a
+              rock side wall (rims beside a face), and rim sides are
+              drawn as short walls instead of thin lips
+    props_on_path  a one-cell prop (lamp, sign, barrel) with road on
+              three sides, or two opposite ones, stands on the road
+              surface and the road autotiles straight past it
+    elev_art  optional painter(s, key, ground_painter) -> bool tried
+              before the kit's cliffs: key is the elevation key
+              (kind, ground, style, ...) as paint_elev gets it; return
+              True when it painted the tile (e.g. from a sheet)
+    sized_buildings  styles whose parts are named by cell with the
+              footprint's size and door column, r{row}c{col}w{w}h{h}d{door},
+              so one painter can fit sheet art to any footprint
     """
     grounds: dict
     waters: dict
@@ -93,10 +118,13 @@ class Look:
     wall_cap: str = "wall_cap"
     uncapped_walls: set = field(default_factory=set)
     tint: Callable = VT.tint
-    # a one-cell prop (lamp, sign, barrel) with road on three sides, or
-    # two opposite ones, stands on the road surface and the road
-    # autotiles straight past it
+    edges: dict = field(default_factory=dict)
+    trees: dict = field(default_factory=dict)
+    autotiles: dict = field(default_factory=dict)
+    side_walls: bool = False
     props_on_path: bool = False
+    elev_art: Callable | None = None
+    sized_buildings: set = field(default_factory=set)
 
     def __post_init__(self):
         for legend in (self.outdoor, self.room):
@@ -123,8 +151,10 @@ class Look:
     def paint_elev(self, s, key):
         kind, gname, style = key[0], key[1], key[2]
         g = self.ground_painter(gname)
+        if self.elev_art is not None and self.elev_art(s, key, g):
+            return
         if kind == "rim":
-            VT.rim(s, g, style, *key[3:])
+            VT.rim(s, g, style, *key[3:], walls=self.side_walls)
         elif kind == "notch":
             VT.notch(s, g, style, key[3])
         elif kind == "shadow":
@@ -140,6 +170,24 @@ class Look:
             VT.ledge_lip(s, style)
         else:
             raise ValueError(key)
+
+
+def _wide(art) -> bool:
+    """Is this Look.trees art bigger than the kit's 2x2 box allows for
+    (wider than 32px, or reaching more than 8px into the row behind)?"""
+    return art is not None and (getattr(art, "dx", 0) < 0
+                                or art.sprite(True).get_height() > 40)
+
+
+def _wide_cells(art, ax, ay, tall):
+    """The cells a wide tree anchored at (ax, ay) draws over."""
+    img = art.sprite(tall)
+    left = ax * T + getattr(art, "dx", 0)
+    bottom = (ay + 2) * T
+    top = bottom - img.get_height()
+    return {(cx, cy)
+            for cy in range(top // T, (bottom - 1) // T + 1)
+            for cx in range(left // T, (left + img.get_width() - 1) // T + 1)}
 
 
 def is_marker(ch: str) -> bool:
@@ -208,6 +256,15 @@ class Tileset:
         elif kind == "edge":
             _, inner_kind, inner, outer, mask = key[:5]
             phase = key[5] if len(key) > 5 else 0
+            ibase, _, ilvl = inner.partition("^")
+            obase, _, olvl = outer.partition("^")
+            sheet_edge = look.edges.get((ibase, obase))
+            if sheet_edge is not None:
+                from .sheets import from_kit_mask
+                sheet_edge(s, from_kit_mask(mask), phase)
+                if olvl and olvl != "0":
+                    look.tint(s, int(olvl))
+                return
             a = pygame.Surface((T, T))
             if inner_kind == "water":
                 look.waters[inner](a, phase)
@@ -221,11 +278,21 @@ class Tileset:
             else:
                 art.blend_edges(s, a, b, mask, depth=(1, 3),
                                 rim=art.shade(a.get_at((8, 8))[:3], -0.22))
+        elif kind == "auto":
+            _, name, ground, m8 = key
+            look.autotiles[name](s, look.ground_painter(ground), m8)
         elif kind == "canopy":
-            VF.canopy(s, key[1])
+            VF.canopy(s, key[1], look.trees.get(key[1]))
         elif kind == "forest":
-            _, style, ground, single, own, others = key
+            _, style, ground, single, own, others = key[:6]
+            behind = key[6] if len(key) > 6 else ()
             gp = look.ground_painter(ground)
+            if own is None and behind:
+                # wide sheet trees further back reach over this cell:
+                # they stand behind its one-tile tree
+                VF.paint_cell(s, gp, style, None, behind, look.trees.get(style))
+                gp = lambda surf: surf.blit(s, (0, 0))       # noqa: E731
+                behind = ()
             if own is None:
                 # no big tree here: a one-tile tree of the same kind,
                 # with a soft shadow under it
@@ -233,9 +300,11 @@ class Tileset:
                 shd = pygame.Surface((T, 5), pygame.SRCALPHA)
                 pygame.draw.ellipse(shd, (0, 0, 0, 60), (1, 0, 14, 5))
                 s.blit(shd, (0, 11))
-                s.blit(VF.small(style), (0, 0))
+                tree = look.trees.get(style)
+                s.blit(tree.small() if tree else VF.small(style), (0, 0))
                 gp = lambda surf: surf.blit(s, (0, 0))       # noqa: E731
-            VF.paint_cell(s, gp, style, own, others)
+            VF.paint_cell(s, gp, style, own, others, look.trees.get(style),
+                          behind=behind)
         elif kind == "bldg":
             _, style, part, ground = key
             look.ground_painter(ground)(s)
@@ -335,6 +404,12 @@ class Map:
         self.buildings: dict = {}           # (x, y) -> (style, part)
         self.pieces: dict = {}              # (x, y) -> (style, part), extra
         self.doors: set = set()
+        # seamless joins (see Region.connect callers): where this map
+        # sits in the stitched region, for the big-tree grid, and road
+        # cells drawn in another surface (a road taking the next map's
+        # surface as it nears the edge)
+        self.tree_phase = (0, 0)
+        self.path_cells: dict = {}          # (x, y) -> ground name
 
     def bind(self, look: Look) -> None:
         """Use `look`'s legends and painters (Region.add does this)."""
@@ -355,6 +430,14 @@ class Map:
         if ch not in self.legend:
             raise ValueError(f"{self.name}: unknown char {ch!r} at {x},{y}")
         return self.legend[ch]
+
+    def on_water(self, x, y) -> bool:
+        """A boardwalk drawn by a `wet` autotile (Look.autotiles): it
+        stands in the water, so shores don't wrap round it."""
+        name = self.tile_name(x, y)
+        if name not in self.look.autotiles:
+            name = self.patch_at(x, y)
+        return getattr(self.look.autotiles.get(name), "wet", False)
 
     def kind(self, x, y) -> str:
         """Terrain class used for autotiling: 'water', 'path' or 'other'."""
@@ -380,17 +463,17 @@ class Map:
 
     def on_path(self, x, y) -> bool:
         """A one-cell prop (a lamp, a sign, a barrel) standing in a road:
-        road on three sides, or on two opposite sides. With
-        Look.props_on_path it stands on the road surface and the road
-        autotiles straight past it, instead of the ground bulging into
-        the road round it."""
+        road on three sides, or on two opposite sides. It stands on the
+        road surface and the road autotiles straight past it, instead of
+        the ground bulging into the road round it."""
         if (not self.look.props_on_path or self.room
                 or not (0 <= x < self.w and 0 <= y < self.h)):
             return False
         look = self.look
         c = self.cell(x, y)
-        if (c not in look.tiles or c in look.watery or c in look.path_like
-                or c in look.upper or (x, y) in self.buildings):
+        if (c not in look.tiles or c in look.autotiles or c in look.watery
+                or c in look.path_like or c in look.upper
+                or (x, y) in self.buildings):
             return False
         ev = self.elev(x, y)
         if ev and ev[0] in ("face", "rim"):
@@ -448,6 +531,17 @@ class Map:
         if (y + 2 < self.h and self.L(x, y + 1) == h0
                 and self.L(x, y + 2) <= h0 - 2):
             return ("face", "face_top", side, True)
+        # the side of a terrace that juts out past the cliff beside it:
+        # the neighbour is that cliff's face (same level, dropping just
+        # below), so this edge gets a side wall like a rim
+        def face_beside(dx):
+            return (self.L(x + dx, y) == h0 and 0 <= x + dx < self.w
+                    and (self.L(x + dx, y + 1) < h0
+                         or (y + 2 < self.h and self.L(x + dx, y + 1) == h0
+                             and self.L(x + dx, y + 2) <= h0 - 2)))
+        if self.look.side_walls:
+            w = w or face_beside(-1)
+            e = e or face_beside(1)
         if n or w or e:
             return ("rim", n, w, e)
         for corner, dx, dy in (("nw", -1, -1), ("ne", 1, -1),
@@ -458,9 +552,70 @@ class Map:
             return ("shadow",)
         return None
 
+    def tile_name(self, x, y):
+        """The tile name a cell resolves to through the simple roles
+        (@crag, @cliff, @tree, @tall, @deco); other roles as they are."""
+        c = self.cell(x, y)
+        return {"@crag": self.crag, "@cliff": self.cliff, "@tree": self.tree,
+                "@tall": self.tall, "@deco": self.deco}.get(c, c)
+
+    def patch_at(self, x, y):
+        """The ground-patch autotile (Look.autotiles naming a ground,
+        e.g. sand on a grass map) this cell stands in: one that holds at
+        least three of its four sides. People, lamps and single ground
+        cells inside a beach then stand on sand, not on grass islands.
+        Also a boardwalk autotile (path_like) that runs on through a
+        plain cell on both opposite sides: someone standing on a dock."""
+        here = self.tile_name(x, y)
+
+        def is_(dx, dy, name):
+            return 0 <= x + dx < self.w and 0 <= y + dy < self.h \
+                and self.tile_name(x + dx, y + dy) == name
+
+        for name in self.look.autotiles:
+            if here == name:
+                continue
+            if name in self.look.path_like:
+                # a boardwalk running through a marker cell (someone
+                # standing on the dock): planks on both opposite sides
+                if here == "@ground" and (is_(-1, 0, name) and is_(1, 0, name)
+                                          or is_(0, -1, name) and is_(0, 1, name)):
+                    return name
+                continue
+            if name not in self.look.grounds:
+                continue
+            n = sum(1 for dx, dy in ((0, -1), (1, 0), (0, 1), (-1, 0))
+                    if is_(dx, dy, name))
+            if n >= 3:
+                return name
+        return None
+
+    def tile_mask(self, x, y, name) -> int:
+        """mask8 (pkmn/kit/sheets.py order: TL T TR L R BL B BR, bit set
+        where the neighbour is the same tile) for Look.autotiles; past
+        the map edge counts as the same, so ranges run off the map.
+        Painters with `wet` also get water neighbours in bits 8-15."""
+        art_ = self.look.autotiles.get(name)
+        joins = {name, *getattr(art_, "joins", ())}
+        wet = getattr(art_, "wet", False)
+        water = {"@water"} | (self.look.watery - self.look.path_like)
+        m = 0
+        for bit, (dx, dy) in enumerate(((-1, -1), (0, -1), (1, -1), (-1, 0),
+                                        (1, 0), (-1, 1), (0, 1), (1, 1))):
+            xx, yy = x + dx, y + dy
+            if not (0 <= xx < self.w and 0 <= yy < self.h) \
+                    or self.tile_name(xx, yy) in joins \
+                    or self.patch_at(xx, yy) == name:
+                m |= 1 << bit
+            elif wet and self.tile_name(xx, yy) in water:
+                m |= 1 << (bit + 8)
+        return m
+
     def mask(self, x, y, kind) -> int:
         def out(xx, yy):
             k = self.kind(xx, yy)
+            if kind == "water" and k is not None and self.on_water(xx, yy):
+                return False
             return k is not None and k != kind
 
         m = 0
@@ -496,6 +651,9 @@ class Map:
                         side = "l" if x == x0 else "r" if x == x1 else ""
                         if style in self.look.grid_buildings:
                             part = f"r{y - y0}c{x - x0}"
+                        elif style in self.look.sized_buildings:
+                            part = (f"r{y - y0}c{x - x0}w{x1 - x0 + 1}"
+                                    f"h{y1 - y0 + 1}d{dx - x0}")
                         elif y == y0:
                             part = f"roof_t{side}"
                         elif y == y0 + 1:
@@ -540,18 +698,22 @@ class Map:
         ev = self.elev(x, y)
         return ev is None or ev[0] == "shadow"
 
-    @staticmethod
-    def _anchor(x, y):
+    def _anchor(self, x, y):
         """Top-left cell of the 2x2 box holding (x, y): boxes in
-        alternate rows are shifted one tile."""
+        alternate rows are shifted one tile. `tree_phase` (the map's
+        place in a stitched region) lines the boxes up with the maps
+        it joins, so trees carry on across the seam."""
+        px, py = self.tree_phase
+        x, y = x + px, y + py
         ay = y - (y % 2)
         shift = (ay // 2) % 2
-        return x - ((x - shift) % 2), ay
+        return x - ((x - shift) % 2) - px, ay - py
 
     def _tree_at(self, ax, ay):
         """(present?, tall?) for the box anchored at (ax, ay); the crown
         only reaches into the row behind when that row is forest too and
-        on the same level."""
+        on the same level. A Look.trees tree taller than its box needs
+        that row, or the box gets one-tile trees."""
         lv = self.L(ax, ay)
         cells = ((ax, ay), (ax + 1, ay), (ax, ay + 1), (ax + 1, ay + 1))
         if not all(self._woody(*c) for c in cells):
@@ -560,21 +722,62 @@ class Map:
             return False, False
         behind = ((ax, ay - 1), (ax + 1, ay - 1))
         tall = all(self._woody(*c) and self.L(*c) == lv for c in behind)
+        art = self.look.trees.get(self.forest)
+        if _wide(art):
+            # a sheet tree wider or taller than the kit's: every cell it
+            # reaches over must be forest on the same level, or the box
+            # gets one-tile trees
+            for t in (True, False):
+                if all(self._woody(*c) and self.L(*c) == lv
+                       for c in _wide_cells(art, ax, ay, t)):
+                    return True, t
+            return False, False
+        if not tall and art is not None and art.sprite(False).get_height() > 2 * T:
+            # a sheet tree too tall for its box would be cut off by the
+            # row behind: one-tile trees stand here instead
+            return False, False
         return True, tall
 
     def forest_key(self, x, y, g):
         ax, ay = self._anchor(x, y)
+        art = self.look.trees.get(self.forest)
+        if _wide(art):
+            return self._wide_forest_key(x, y, g, ax, ay, art)
         present, tall = self._tree_at(ax, ay)
         own = None
         if present:
             own = ((ax - x) * T, (ay - y) * T - (8 if tall else 0), tall)
         others = []
-        if y % 2 == 1:                       # the crown of the tree in front
+        if (y + self.tree_phase[1]) % 2 == 1:   # the crown of the tree in front
             bx, by = self._anchor(x, y + 1)
             p2, t2 = self._tree_at(bx, by)
             if p2 and t2:
                 others.append(((bx - x) * T, (by - y) * T - 8, True))
         return ("forest", self.forest, g, self.tree, own, tuple(others))
+
+    def _wide_forest_key(self, x, y, g, ax, ay, art):
+        """forest_key for wide sheet trees: every tree whose sprite covers
+        this cell, the ones further back (or beside it) drawn under the
+        cell's own tree and the ones in front over it."""
+        H = max(art.sprite(True).get_height(), art.sprite(False).get_height())
+        own, behind, front = None, [], []
+        for by in range(y - 2, y + H // T + 2):
+            for bx in range(x - 4, x + 3):
+                if self._anchor(bx, by) != (bx, by):
+                    continue
+                present, tall = self._tree_at(bx, by)
+                if not present or (x, y) not in _wide_cells(art, bx, by, tall):
+                    continue
+                spot = ((bx - x) * T, (by - y) * T - (8 if tall else 0), tall)
+                if (bx, by) == (ax, ay):
+                    own = spot
+                elif by > ay:
+                    front.append((by, bx, spot))
+                else:
+                    behind.append((by, bx, spot))
+        return ("forest", self.forest, g, self.tree, own,
+                tuple(s for *_, s in sorted(front)),
+                tuple(s for *_, s in sorted(behind)))
 
     def _is_wall(self, x, y) -> bool:
         """Is (x, y) wall or void (the edge of an interior)?"""
@@ -629,12 +832,24 @@ class Map:
         elif ev and ev[0] == "shadow" and c in ("@ground", "@tall"):
             g = ("shadow", g, style)
         if self.on_path(x, y):                  # a lamp standing in a road
-            g = pathg
+            mat = next((self.path_cells[q] for q in ((x, y), (x, y + 1),
+                        (x, y - 1), (x - 1, y), (x + 1, y))
+                        if q in self.path_cells), self.path)
+            g = mat if not self.heights else f"{mat}^{lv}"
+        patch = None if ev or self.room or self.on_path(x, y) \
+            else self.patch_at(x, y)
+        if patch and c == "@ground":            # a hole in a sand patch
+            c = patch
+        elif patch in look.grounds and isinstance(g, str):  # a prop in one
+            g = patch
         if c == "@ground":
             return ts.get(("ground", g), edge_flags or None), None
         if c == "@path":
             gplain = g if isinstance(g, str) else g[1]
-            if self.path != self.ground and not self.room:
+            mat = self.path_cells.get((x, y))
+            if mat:
+                pathg = mat if self.room or not self.heights else f"{mat}^{lv}"
+            if (mat or self.path) != self.ground and not self.room:
                 m = self.mask(x, y, "path")
                 if m:
                     return ts.get(("edge", "ground", pathg, gplain, m)), None
@@ -668,6 +883,10 @@ class Map:
             c = look.roles[c](self, x, y)
         elif c == "@bldg":
             raise ValueError(f"{self.name}: building cell {x},{y} has no door")
+        if c in look.autotiles and c in look.grounds:
+            # a ground patch inside another ground (sand on grass)
+            flags = look.tiles.get(c, (None, {}, False))[1]
+            return ts.get(("auto", c, g, self.tile_mask(x, y, c)), flags or None), None
         if c in look.grounds:
             return ts.get(("ground", c)), None
         if c not in look.tiles:
@@ -675,7 +894,11 @@ class Map:
         paint, flags, anim = look.tiles[c]
         if edge_flags:
             flags = dict(flags, **edge_flags)
-        tid = ts.get(("tile", c, g), flags, anim)
+        if c in look.autotiles and not anim:
+            m8 = self.tile_mask(x, y, c)
+            tid = ts.get(("auto", c, g, m8), flags)
+        else:
+            tid = ts.get(("tile", c, g), flags, anim)
         if c in look.upper:
             return ts.get(("ground", g), edge_flags or None), tid
         return tid, None

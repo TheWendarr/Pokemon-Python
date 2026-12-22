@@ -351,9 +351,11 @@ def face(s, ground, style="granite", part="face", side="", lip=True,
             b.pset(T - 2, y, edge_dark)
 
 
-def rim(s, ground, style="granite", n=False, w=False, e=False, seed=36):
+def rim(s, ground, style="granite", n=False, w=False, e=False, seed=36,
+        walls=False):
     """A terrace's back/side edge seen from above: ground with a rock
-    lip on each side that drops away (blocked)."""
+    lip on each side that drops away (blocked). `walls`: the sides get a
+    short rock wall in the face's colours instead of a thin lip."""
     ground(s)
     ramp = ROCK[style]
     b = _buf(s)
@@ -364,6 +366,9 @@ def rim(s, ground, style="granite", n=False, w=False, e=False, seed=36):
             b.pset(x, 0, lo)
             b.pset(x, 1, mid)
             b.pset(x, 2 + j, hi)
+    if walls:
+        _side_walls(b, ramp, w, e, seed)
+        return
     if w:
         for y in range(T):
             j = round(C.noise(1.5, y * 4 / T, seed + 1, 4))
@@ -376,6 +381,24 @@ def rim(s, ground, style="granite", n=False, w=False, e=False, seed=36):
             b.pset(T - 1, y, lo)
             b.pset(T - 2, y, mid)
             b.pset(T - 3 - j, y, OUTLINE if y % 4 == 0 else lo)
+
+
+def _side_walls(b, ramp, w, e, seed):
+    """A terrace's side drop as a short rock wall (outline, slab, seams,
+    lit lip), for Look.side_walls."""
+    hi, mid, lo = C.col(ramp[4]), C.col(ramp[2]), C.col(ramp[0])
+    for on, east, xs in ((w, 0, range(5)), (e, 1, range(T - 1, T - 6, -1))):
+        if not on:
+            continue
+        xs = list(xs)                    # outermost first
+        for y in range(T):
+            j = round(C.noise(1.5 + east, y * 4 / T, seed + 1, 4))
+            seam = (y + 3 * east) % 6 == 0
+            b.pset(xs[0], y, OUTLINE)
+            b.pset(xs[1], y, lo if seam else C.col(ramp[1]))
+            b.pset(xs[2], y, lo if seam else mid)
+            b.pset(xs[3], y, C.col(ramp[3]) if not seam else mid)
+            b.pset(xs[4], y, hi if j >= 0 else C.col(ramp[3]))
 
 
 def notch(s, ground, style="granite", corner="nw"):

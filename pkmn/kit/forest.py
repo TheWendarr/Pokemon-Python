@@ -131,30 +131,39 @@ def sprite(style: str, tall: bool = True) -> pygame.Surface:
     return s
 
 
-def paint_cell(s, ground, style, own, others):
+def paint_cell(s, ground, style, own, others, art=None, behind=()):
     """One forest tile. `own` is the (ox, oy, tall) of the tree whose box
     holds this cell, or None when that box has no big tree (a one-tile
     tree stands here instead, painted by the caller); `others` lists the
-    overlapping trees from the row in front, drawn last."""
+    overlapping trees from the row in front, drawn last. `art` (e.g. a
+    sheets.TreeArt) replaces the code-painted style's sprites."""
+    spr = art.sprite if art is not None else (lambda tall: sprite(style, tall))
+    dx = getattr(art, "dx", 0)
     ground(s)
+    for ox, oy, tall in behind:          # wide trees further back
+        img = spr(tall)
+        s.blit(img, (ox + dx, oy + (40 if tall else 32) - img.get_height()))
     if own is not None:
-        # the forest floor is in deep shade
-        dark = pygame.Surface((T, T), pygame.SRCALPHA)
-        dark.fill((8, 20, 24, 60))
-        s.blit(dark, (0, 0))
+        if getattr(art, "shade", True):
+            # the forest floor is in deep shade
+            dark = pygame.Surface((T, T), pygame.SRCALPHA)
+            dark.fill((8, 20, 24, 60))
+            s.blit(dark, (0, 0))
         ox, oy, tall = own
-        s.blit(sprite(style, tall), (ox, oy))
+        img = spr(tall)
+        s.blit(img, (ox + dx, oy + (40 if tall else 32) - img.get_height()))
     for ox, oy, tall in others:
-        s.blit(sprite(style, tall), (ox, oy))
+        img = spr(tall)
+        s.blit(img, (ox + dx, oy + (40 if tall else 32) - img.get_height()))
 
 
-def canopy(s, style):
+def canopy(s, style, art=None):
     """A seamless tile of unbroken treetops: what a wood looks like past
     the edge of the map (the map's border tile). Crowns repeat every
     16px in both directions, so the tile wraps cleanly."""
     s.fill((8, 20, 24))
-    spr = sprite(style, True)
-    crown = spr.subsurface((0, 0, 32, 30))
+    spr = art.sprite(True) if art is not None else sprite(style, True)
+    crown = spr.subsurface((-getattr(art, "dx", 0), 0, 32, 30))
     for oy in (-22, -6, 10):
         for ox in (-24, -8, 8):
             s.blit(crown, (ox, oy))

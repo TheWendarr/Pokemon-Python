@@ -4,6 +4,16 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Sheet art fits more of the kit
+- `Look.elev_art`: a painter tried before the kit's cliffs, so terrace
+  rims, inner corners and faces can come from a sheet.
+- `Look.sized_buildings`: styles whose parts carry the footprint's size
+  and door column (`r{row}c{col}w{w}h{h}d{door}`), so one sheet building
+  can be fitted to every footprint.
+- Sheet trees (`sheets.TreeArt`) may be wider than their 2x2 box and
+  reach more than one row behind it; forests draw them over every cell
+  they cover and fall back to one-tile trees where they would be cut.
+
 ### Cutscenes
 - New `cutscene` script command: full-screen shots built from
   title-scene layers, with fades, letterbox bars, screen shake, lines
