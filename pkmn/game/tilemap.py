@@ -147,7 +147,7 @@ class TileMap:
                                        int(self.props.get(f"offset_{d}") or 0))
         self.is_seamless = bool(self.connections)
         self.border = self.props.get("border")     # gid filling open edges
-        self._border_img = None
+        self._border = None                        # (own gid, image) of it
         self.cut: set[tuple] = set()                # tiles cleared by Cut
         self.smashed: set[tuple] = set()            # tiles cleared by Rock Smash
         # All tile layers, in draw order (bottom -> top). pytmx indexes
@@ -359,10 +359,32 @@ class TileMap:
         None to leave them empty (the GB 'creepy tall grass' effect)."""
         if self.border is None:
             return None
-        if self._border_img is None:
-            img = self.tmx.get_tile_image_by_gid(int(self.border))
-            self._border_img = self._scaled(img) if img else None
-        return self._border_img
+        if self._border is None:
+            self._border = self._find_border(int(self.border))
+        gid, img = self._border
+        if gid in self.anim:
+            img = self.tmx.get_tile_image_by_gid(self._anim_gid(gid))
+        return self._scaled(img) if img else None
+
+    def _find_border(self, number: int) -> tuple:
+        """(gid, image) of a tile by its number in the .tmx. pytmx numbers
+        tiles anew as it loads a map, and leaves out those it doesn't use."""
+        tmx = self.tmx
+        for gid, flags in tmx.gidmap.get(number, ()):
+            if not any(flags or ()):                # not a turned copy
+                return gid, tmx.images[gid]
+        for ts in tmx.tilesets:
+            i = number - ts.firstgid
+            if ts.source and 0 <= i < ts.tilecount:
+                row, col = divmod(i, ts.columns)
+                cut = tmx.image_loader(
+                    os.path.join(os.path.dirname(tmx.filename), ts.source),
+                    getattr(ts, "trans", None), tileset=ts)
+                return None, cut((
+                    ts.margin + col * (ts.tilewidth + ts.spacing),
+                    ts.margin + row * (ts.tileheight + ts.spacing),
+                    ts.tilewidth, ts.tileheight), None)
+        return None, None
 
     def _is_over(self, x: int, y: int, li: int, player_z: int = 0) -> bool:
         """Should this layer/tile render in the "over" (above-player) pass?

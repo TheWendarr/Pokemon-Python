@@ -3,6 +3,8 @@ World.resolve() primitive stitch separate maps into one continuous world
 (the headline lift from the Gen 1 map-data video). Driven on the 'Vale'
 demo region, whose maps have open grass seams."""
 import os
+import re
+import shutil
 from types import SimpleNamespace
 
 os.environ["SDL_VIDEODRIVER"] = "dummy"
@@ -213,3 +215,53 @@ def test_regions_agree_with_resolve(ow):
                 if r:
                     assert any(tm is r[0] and (x - ox, y - oy) == r[1:]
                                for tm, ox, oy in regions), (mid, x, y)
+
+
+def _pixels(img):
+    size = img.get_width()
+    return [img.get_at((x, y)) for x in range(0, size, 3)
+            for y in range(0, size, 3)]
+
+
+def test_the_border_is_the_tile_the_map_file_names(ow, tmp_path):
+    """pytmx numbers tiles anew, so the number in the file is not its own."""
+    import pygame
+
+    from pkmn.game.tilemap import World
+    folder = tmp_path / "game"
+    shutil.copytree(GAME, folder)
+    path = folder / "maps" / "meadow.tmx"
+    text = path.read_text()
+
+    def border(number):
+        path.write_text(re.sub(
+            r'(name="border"[^/]*value=")\d+', rf"\g<1>{number}", text))
+        m = World(str(folder)).get("meadow")
+        assert int(m.border) == number
+        return m, m.border_image()
+
+    m, _ = border(1)
+    ts = next(t for t in m.tmx.tilesets if t.firstgid == 1)
+    sheet = pygame.image.load(os.path.join(folder, "maps", ts.source))
+    for number in range(1, ts.tilecount + 1):
+        m, got = border(number)
+        row, col = divmod(number - 1, ts.columns)
+        tile = pygame.Surface((ts.tilewidth, ts.tileheight), pygame.SRCALPHA)
+        tile.blit(sheet, (0, 0), (
+            ts.margin + col * (ts.tilewidth + ts.spacing),
+            ts.margin + row * (ts.tileheight + ts.spacing),
+            ts.tilewidth, ts.tileheight))
+        want = pygame.transform.scale(tile, got.get_size())
+        assert _pixels(got) == _pixels(want)
+        m.tmx.gidmap[number], m._border = [], None     # used nowhere else
+        assert _pixels(m.border_image()) == _pixels(want)
+    assert border(9999)[1] is None
+
+
+def test_the_border_moves_with_its_tile(ow):
+    m = ow[1].map
+    m.border_image()
+    gid, _ = m._border
+    other = next(g for g, im in enumerate(m.tmx.images) if im and g != gid)
+    m.anim[gid] = [(other, 100)]
+    assert m.border_image() is m._scaled(m.tmx.images[other])
