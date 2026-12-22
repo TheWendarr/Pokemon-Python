@@ -4,6 +4,16 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Cutscenes
+- New `cutscene` script command: full-screen shots built from
+  title-scene layers, with fades, letterbox bars, screen shake, lines
+  spoken over the moving picture, START to skip, and `hold` to keep a
+  shot behind the choices and battles that follow it.
+- Title-scene layers gain `from` / `until` / `fade_out` / `move`, and
+  one-shot flashes (`at`).
+- The codixel port (`pkmn/kit/pixel.py`) gains `selout`, `rim_light`
+  and `hue_ramp`.
+
 ### Animations
 - Battles: a reworked intro (two flashes, shutters that slam shut or an
   iris that closes on the player, platforms that glide in), wild
@@ -11,6 +21,11 @@ All user-visible changes are documented here.
   ones sparkle), idle breathing, hit stop, knockback, super-effective
   tints, a screen shake and flash on critical hits, recall beams,
   level-up arrows and a popping level number, and a low-HP warning.
+- Trainer art: a trainer battle shows the opponent's art on the foe's
+  platform for "wants to battle!", slides it off before the first
+  send-out and back on when they lose. Art is looked up from the
+  trainer's `sprite` (`npc-john` -> `trainers/john.png`) or named with
+  the `battle` command's `portrait`; trainers with none battle as before.
 - Moves: status moves show what they do (stat arrows, clouds, a heal
   spiral, Protect's bubble, the sky fading to a new weather);
   multi-hit moves land each hit; misses burst past a dodging target;

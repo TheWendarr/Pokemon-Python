@@ -91,6 +91,9 @@ An image layer with `frames` is a horizontal strip of equal frames played at
 `fps`; `scroll` (pixels per frame) wraps the image; `blend: "add"` lightens
 (for light beams and glows); `fade_in` (frames) and `bob` (amplitude,
 period) animate a logo. `rain` and `flash` (lightning) are procedural.
+For cutscene shots, `from` / `until` show a layer only between those
+frames (`fade_out` fades it before `until`), `move` [vx, vy] slides it
+without wrapping, and a `flash` with `at` fires once.
 
 ---
 
@@ -412,6 +415,15 @@ sheet (`"hero-wren"` loads `hero-wren.png`; a missing sheet falls back to
 
 Steps after a `battle` command run only on victory. `format: "double"`
 starts a double battle (the player needs two able Pokémon).
+
+**Cutscenes**
+`cutscene {layers, frames, say?, fade_in?, fade_out?, shake?, bars?, hold?, skip?}`
+plays a full-screen shot built from title-scene layers (below), then
+shows `say` over the still-moving picture. `bars` adds letterbox bars,
+`shake` is `{at, frames, amp}`, START skips to the end of the shot. With
+`hold` the shot stays behind the next `say` / `choice` / `battle` steps
+until another shot, a warp or the script's end. A run of shots plays as
+one film.
 
 `screen` kinds: `flash` starts at full colour and fades out (lightning, a
 bell), `fade` dims to the colour and back (time passing), `tint` holds it

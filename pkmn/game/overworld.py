@@ -134,6 +134,7 @@ class OverworldScene(Scene):
         self.parallel: list = []      # parallel-process event runners
         self.screen_fx = None
         self.cutscene = None
+        self.backdrop = None
         self.surfing = self.map.is_surf(*self.game.state.tile)
         self.fade_out = None
         self.fade_in = FADE_IN
@@ -324,6 +325,7 @@ class OverworldScene(Scene):
         already started its own entry event in its place."""
         if self.script is runner:
             self.script = None
+            self.backdrop = None           # a held shot ends with its script
 
     def start_npc_route(self, npc, route) -> None:
         """Walk an NPC through a sequence of direction steps (a move route).
@@ -845,6 +847,9 @@ class OverworldScene(Scene):
         return self._snap(x), self._snap(y)
 
     def draw(self, surf) -> None:
+        if self.backdrop is not None:      # a held cutscene shot (cutscene.py)
+            self.backdrop.draw(surf)
+            return
         px, py = self._player_px()
         cx = px - LOGICAL_W // 2 + TILE // 2
         cy = py - LOGICAL_H // 2 + TILE // 2

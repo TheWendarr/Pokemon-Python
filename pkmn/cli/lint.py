@@ -292,6 +292,8 @@ class Lint:
                 if "warp" in step and step["warp"].get("map") not in self.maps:
                     self.err(where, f"warp to unknown map "
                                     f"{step['warp'].get('map')!r}")
+                if "cutscene" in step:
+                    self.check_cutscene(where, step["cutscene"])
                 if "choice" in step and not step["choice"].get("options"):
                     self.err(where, "choice with no options")
                 if "shop" in step:
@@ -530,6 +532,17 @@ class Lint:
                 self.err(where, "unknown move")
             for msg in move_fx_problems(v, sheets):
                 self.err(where, msg)
+
+    def check_cutscene(self, where, spec):
+        """A cutscene shot's images must exist (a missing one would be
+        skipped silently at run time)."""
+        if not isinstance(spec, dict):
+            self.err(where, "cutscene is not an object")
+            return
+        for i, ly in enumerate(spec.get("layers") or []):
+            img = ly.get("image") if isinstance(ly, dict) else None
+            if img and not os.path.exists(os.path.join(self.dir, img)):
+                self.err(f"{where} layer {i}", f"missing image {img!r}")
 
     def check_songs(self):
         known = self.song_names()

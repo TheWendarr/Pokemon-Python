@@ -262,3 +262,81 @@ class Buf:
             for x in range(self.w):
                 if bt(x + self.ox, y + self.oy) < k:
                     self.put(x, y, color)
+
+
+# ── outlines and light (codixel's selout / rimLight / hue shifting) ──
+# Added for sprites painted on their own surface (SRCALPHA): a one-pixel
+# outline in two colours taken from the sprite's own ramp, rim light on
+# the edges that face the light, and hue-shifted ramps (darker steps
+# lean cool, lighter steps lean warm) instead of plain lighten/darken.
+
+_N4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
+
+
+def _solid(s, x, y):
+    w, h = s.get_size()
+    return 0 <= x < w and 0 <= y < h and s.get_at((x, y))[3] > 0
+
+
+def selout(surf, lit, shade, light=(-1, -1)):
+    """codixel's P.selout: a new surface 2px wider and taller with a
+    one-pixel outline, `lit` on the side the light comes from and
+    `shade` elsewhere. The sprite moves 1px right and down."""
+    w, h = surf.get_size()
+    out = pygame.Surface((w + 2, h + 2), pygame.SRCALPHA)
+    out.fill((0, 0, 0, 0))
+    out.blit(surf, (1, 1))
+    for y in range(h + 2):
+        for x in range(w + 2):
+            if _solid(surf, x - 1, y - 1):
+                continue
+            best = None
+            for dx, dy in _N4:
+                if _solid(surf, x - 1 + dx, y - 1 + dy):
+                    d = dx * light[0] + dy * light[1]
+                    best = d if best is None else max(best, d)
+            if best is not None:
+                out.set_at((x, y), (*col(lit if best < 0 else shade), 255))
+    return out
+
+
+def rim_light(surf, ramp_cols, light=(-1, -1)):
+    """codixel's P.rimLight: edge pixels facing the light step one colour
+    lighter along `ramp_cols` (dark to light). Call before selout."""
+    w, h = surf.get_size()
+    out = surf.copy()
+    ramp_cols = [col(c) for c in ramp_cols]
+    for y in range(h):
+        for x in range(w):
+            if not _solid(surf, x, y):
+                continue
+            if _solid(surf, x + light[0], y) and _solid(surf, x, y + light[1]):
+                continue
+            c = tuple(surf.get_at((x, y)))
+            i = min(range(len(ramp_cols)), key=lambda k: sum(
+                (a - b) ** 2 for a, b in zip(ramp_cols[k], c[:3])))
+            if i + 1 < len(ramp_cols):
+                out.set_at((x, y), (*ramp_cols[i + 1], c[3]))
+    return out
+
+
+def hue_ramp(c, n=5, shift=0.06, light=0.55, sat=0.08):
+    """A ramp of `n` colours dark to light around `c`, hue-shifted: each
+    darker step turns toward blue (240 deg), each lighter one toward
+    yellow (60 deg), by up to `shift` of the colour wheel."""
+    import colorsys
+    r, g, b = (v / 255 for v in col(c))
+    h, l0, s0 = colorsys.rgb_to_hls(r, g, b)
+
+    def toward(h, target, amt):
+        d = (target - h + 0.5) % 1.0 - 0.5          # shortest way round
+        return (h + max(-amt, min(amt, d))) % 1.0
+    out = []
+    for i in range(n):
+        u = i / (n - 1) - 0.5                       # -0.5 dark .. 0.5 light
+        hh = toward(h, 1 / 6 if u > 0 else 2 / 3, shift * abs(u) * 2)
+        ll = clamp(l0 + light * u)
+        ss = clamp(s0 + sat * (0.5 - abs(u)) * 2)
+        rr, gg, bb = colorsys.hls_to_rgb(hh, ll, ss)
+        out.append(col((rr * 255, gg * 255, bb * 255)))
+    return out
