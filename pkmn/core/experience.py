@@ -64,7 +64,7 @@ def battle_exp(base_experience: int, foe_level: int, *,
     flat award, so callers that don't know the winner still work."""
     b, L = base_experience, foe_level
     if winner_level is None:
-        exp = b * L // 7
+        exp = b * L // 7 // max(1, participants)
         if trainer:
             exp = exp * 3 // 2
         return max(1, exp)

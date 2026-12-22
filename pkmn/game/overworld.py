@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import pygame
 
+from ..core import friendship
 from ..core.pokemon import PokemonState
 from . import anim, battle_fx, daytime
 from .battle_scene import BattleScene
@@ -775,6 +776,10 @@ class OverworldScene(Scene):
 
     def _on_arrive(self) -> None:
         st = self.game.state
+        st.steps += 1
+        if st.steps % friendship.STEPS == 0:
+            for mon in st.party:
+                friendship.change(mon, "walk")
         if self.map.is_seamless and not self.map.in_bounds(*st.tile):
             r = self.world.resolve(self.map.id, *st.tile)
             if r:

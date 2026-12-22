@@ -136,6 +136,17 @@ Override `daynight` at launch: `--time auto|off|morning|day|evening|night|<hour 
 `text_speed`: how fast dialog and battle text appear letter by letter —
 `"slow"`, `"mid"` (default), `"fast"`, or `"instant"`. Holding A or B speeds it up;
 the first press shows the whole page, the next advances.
+`ruleset`: `"gen4"` makes the Diamond/Pearl/Platinum and
+HeartGold/SoulSilver rules the defaults for `exp_formula`, `exp_split`,
+`reusable_tms` and `shiny_odds`; any of them you set yourself wins. Without
+a ruleset each keeps the default given here.
+`exp_formula`: `"scaled"` (default) rewards beating stronger foes;
+`"flat"` doesn't look at the winner's level.
+`exp_split`: `true` shares EXP among everyone who faced the foe; `false`
+(default) gives it all to the battler still standing. A party member holding
+an Exp. Share takes half either way.
+`reusable_tms`: `false` uses a TM up when it is taught (default `true`).
+`shiny_odds`: 1-in-N chance that a generated creature is shiny (default 4096).
 `pc_boxes`: how many PC boxes there are, 30 creatures each (default 18).
 If every slot is taken a box is added, so nothing caught is lost.
 Storing a creature restores it fully.
@@ -220,6 +231,7 @@ evolution item is an error.
 | `cave_encounters` | `true` — every step (not just grass) rolls the map's `cave` table |
 | `escape_point` | JSON `{"map": "id", "tile": [x, y]}` — Escape Rope destination |
 | `dark_cave` | `true` — pitch-black overlay with lit radius; `can_flash` lifts it and halves encounter rate |
+| `evolution_site` | `"moss"`, `"ice"` or `"magnetic"`: gaining a level on this map evolves the species that need such a place (Eevee, Magneton, Nosepass) |
 | `place` | Name of the place this map belongs to. A sign with it slides in when the player arrives from somewhere else; maps without one (houses, side rooms) count as part of the last place |
 | `elev_base` | Whole number added to this map's heights when they are compared with a neighbour's across a seamless edge (see *Elevation and stairs*) |
 | `fly_name` | Display name in the Fly / Town Map scene. Only maps with this appear as Fly destinations. |
@@ -358,6 +370,37 @@ Without it the object uses `npc.png`. `pkmn-lint` errors on a missing sheet.
 
 ---
 
+## Evolution and friendship
+
+Every species evolves the way it does in Gen 4/5. The dataset's
+`evolves_to` lists the ways; a game can replace them in `game.json`
+(`species`, see *Types and species patches*). A way has `species`,
+`trigger` and any of these conditions, all of which must hold:
+
+| Condition | Meaning |
+|---|---|
+| `level` | at least this level |
+| `item` | the item used on it (`trigger: "use-item"`) |
+| `friendship`, `beauty` | at least this much |
+| `time` | `"day"` or `"night"` (evening counts as day) |
+| `gender` | `"male"` or `"female"` |
+| `held_item` | holding this item, which is used up |
+| `move` | knowing this move |
+| `party` | a creature of this species is in the party |
+| `site` | the map's `evolution_site` |
+| `stats` | Attack against Defense: `"attack"`, `"defense"` or `"equal"` |
+| `personality` | `0` or `1`, fixed when the creature is created |
+| `trade_for` | traded for this species (`trigger: "trade"`) |
+
+`trigger` is `"level-up"`, `"use-item"`, `"trade"` or `"shed"` (Nincada's
+shell). An Everstone stops level-up and trade evolutions.
+
+Friendship starts at the species' own value and rises with levels, steps,
+vitamins, EV berries and TMs, more with a Soothe Bell or a Luxury Ball. It
+falls when a creature faints or is given bitter medicine.
+
+---
+
 ## Seamless overworld (map connections)
 
 Maps can be stitched into a continuous scrolling overworld using Tiled map properties:
@@ -385,7 +428,7 @@ See `examples/seamless` for a worked example.
 Scripts are command lists run by a compiled VM. All state persists in saves.
 
 **Dialogue / UI**
-`say`, `choice {prompt, options: [{label, then}]}`, `shop {items, prices?}`, `pc`, `wait`,
+`say`, `choice {prompt, options: [{label, then}]}`, `shop {items, prices?}`, `pc`, `wait`, `trade {want, give, ot?, flag?}`, `trade_machine`,
 `ask_name {for, prompt?, default?, max?, slot?}`
 
 `ask_name` opens the name-entry keyboard. `for` is `"player"` (sets
@@ -393,6 +436,14 @@ Scripts are command lists run by a compiled VM. All state persists in saves.
 the party member at `slot`), or any other word, such as `"rival"`: the
 answer is saved and `{rival}` stands for it in all dialog. `default` is
 used when the player leaves it blank.
+
+`trade` offers an in-game trade: the player picks a party member of the
+species `want` and gets `give` (`{"species": "gengar", "nickname": "Boo"}`,
+the fields of a rich trainer party; without a `level` it matches the one
+given). `ot` names its first trainer: a traded creature earns half as much
+EXP again. `flag` is set if the player goes through with it, and the script
+carries on either way. `trade_machine` sends one creature away and straight
+back, so species that evolve by trading can evolve in a game with one player.
 
 **State mutation**
 `heal`, `give_item {item, qty}`, `give_money`, `take_money`,

@@ -6,6 +6,7 @@ from ..battle.engine import Phase
 from ..battle.events import E
 from ..battle.state import P1, P2
 from ..cli.battle_demo import format_event
+from ..core import friendship
 from ..core.ids import Status, Volatile
 from ..core.experience import battle_exp, exp_total
 from ..core.pokemon import gain_exp
@@ -86,6 +87,12 @@ def _status_kind(ev, k, me):
     if t == E.WEATHER_START:
         return "weather"
     return None
+
+
+# Held items that add 4 effort values to one stat per foe defeated.
+POWER_ITEMS = {"power-weight": "hp", "power-bracer": "attack",
+               "power-belt": "defense", "power-lens": "special_attack",
+               "power-band": "special_defense", "power-anklet": "speed"}
 
 
 class TimelineMixin:
@@ -267,6 +274,7 @@ class TimelineMixin:
 
     # ── turn submission ──────────────────────────────────────────────
     def _submit(self, action) -> None:
+        self._note_matchup()
         ev = self.eng.submit_turn(action, self.ai.choose_action(self.eng))
         self._gusted = False
         self._enqueue(ev)
@@ -276,37 +284,86 @@ class TimelineMixin:
         self.cur = None
         self.cursor = 0
 
+    def _note_matchup(self) -> None:
+        """Remember who has faced each foe: they share its EXP."""
+        mine = [bp.state for bp in self.eng.actives(P1) if not bp.fainted]
+        for foe in self.eng.actives(P2):
+            seen = self._faced.setdefault(id(foe.state), [])
+            seen += [m for m in mine if not any(m is s for s in seen)]
+
     def _award_exp(self, events) -> None:
+        self._note_matchup()
+        for ev in events:
+            if ev.type == E.FAINT and ev.side == P1:
+                self._own_faint(self._mon(self._ev_keys.get(id(ev), P1)).state)
         if not self.game.feature("experience"):
             return
         for ev in events:
-            if ev.type != E.FAINT or ev.side != P2:
-                continue
-            key = self._ev_keys.get(id(ev), P2)
-            foe = self._mon(key)
-            if not self.doubles:
-                self._award_exp_to(self.eng.active(P1), foe, P1)
-                continue
-            # doubles: every battler of yours still standing shares in it
-            for slot, bp in enumerate(self.eng.actives(P1)):
-                self._award_exp_to(bp, foe, (P1, slot))
+            if ev.type == E.FAINT and ev.side == P2:
+                foe = self._mon(self._ev_keys.get(id(ev), P2))
+                for mon, amount in self._exp_shares(foe.state):
+                    self._give_exp(mon, amount, foe.state)
 
-    def _award_exp_to(self, winner, foe, key) -> None:
-        if winner.fainted:
-            return
-        amount = battle_exp(foe.state.species.base_experience,
-                            foe.level, trainer=not self.wild,
-                            winner_level=winner.level)
-        self._award_evs(winner.state, foe.state.species.ev_yield)
-        st = winner.state
+    def _own_faint(self, mon) -> None:
+        top = max(bp.level for bp in self.eng.actives(P2))
+        friendship.change(mon, "faint_outclassed" if top - mon.level >= 30
+                          else "faint")
+
+    def _exp_shares(self, foe) -> list[tuple]:
+        """(creature, EXP) for everyone a fallen foe rewards. The battlers
+        still standing earn it, or with `exp_split` everyone who faced the
+        foe, sharing it out; Exp. Share holders take half between them."""
+        game, party = self.game, self.game.state.party
+        up = [bp.state for bp in self.eng.actives(P1) if not bp.fainted]
+        split = bool(game.setting("exp_split", False))
+        if split:
+            faced = self._faced.get(id(foe), up)
+            fought = [m for m in party if m.current_hp > 0
+                      and any(m is f for f in faced)]
+        else:
+            fought = up
+        holders = [m for m in party
+                   if m.held_item == "exp-share" and m.current_hp > 0]
+        out = []
+        for m in party:
+            fights = any(m is f for f in fought)
+            holds = any(m is h for h in holders)
+            if not (fights or holds) or m.current_hp <= 0:
+                continue
+            full = battle_exp(
+                foe.species.base_experience, foe.level, trainer=not self.wild,
+                winner_level=(None if game.setting("exp_formula", "scaled")
+                              == "flat" else m.level))
+            half = 2 if holders else 1
+            got = 0
+            if fights:
+                got += full // half // (len(fought) if split else 1)
+            if holds:
+                got += full // 2 // len(holders)
+            if m.ot:                               # traded: learns faster
+                got = got * 3 // 2
+            if m.held_item == "lucky-egg":
+                got = got * 3 // 2
+            out.append((m, max(1, got)))
+        # whoever is out on the field first, then the rest in party order
+        return sorted(out, key=lambda p: not any(p[0] is u for u in up))
+
+    def _give_exp(self, st, amount: int, foe) -> None:
+        """One creature's EXP: the message, the bar if it is on the field
+        in a single battle, its level-ups, new moves and evolution."""
+        key = next(((P1, i) if self.doubles else P1
+                    for i, bp in enumerate(self.eng.actives(P1))
+                    if bp.state is st), None)
+        self._award_evs(st, foe.species.ev_yield)
         pre_frac = self._exp_frac(st)           # bar position before gain
-        res = gain_exp(st, self.game.data, amount)
-        self._say_page([f"{winner.name} gained {amount} EXP!"])
-        if self.doubles:
-            # no EXP bar in the compact doubles boxes: glow and text
+        res = gain_exp(st, self.game.data, amount, self.game.surroundings())
+        self._say_page([f"{st.name} gained {amount} EXP!"])
+        if self.doubles or key is None:
+            # no EXP bar for the bench or in the compact doubles boxes
             for lvl in res["levels"]:
-                self.steps.append({"kind": "levelup", "key": key})
-                self._say_page([f"{winner.name} grew to Lv{lvl}!"])
+                if key is not None:
+                    self.steps.append({"kind": "levelup", "key": key})
+                self._say_page([f"{st.name} grew to Lv{lvl}!"])
         elif not res["levels"]:
             # No level-up: bar drifts from old position to new position.
             self.steps.append({"kind": "exp", "from": pre_frac,
@@ -318,34 +375,38 @@ class TimelineMixin:
             self.steps.append({"kind": "exp", "from": pre_frac, "to": 1.0})
             for i, lvl in enumerate(res["levels"]):
                 self.steps.append({"kind": "levelup", "key": key})
-                self._say_page([f"{winner.name} grew to Lv{lvl}!"])
+                self._say_page([f"{st.name} grew to Lv{lvl}!"])
                 last = i == len(res["levels"]) - 1
                 self.steps.append({"kind": "exp", "from": 0.0,
                                    "to": self._exp_frac(st) if last else 1.0})
         for mid in res["moves"]:
-            self._say_page([f"{winner.name} learned "
+            self._say_page([f"{st.name} learned "
                             f"{self.game.data.move(mid).name}!"])
         for mid in res.get("full_moves", []):
             if self.game.feature("move_replacement"):
-                self.pending_learns.append((winner.state, mid))
-                self._say_page([f"{winner.name} wants to learn "
+                self.pending_learns.append((st, mid))
+                self._say_page([f"{st.name} wants to learn "
                                 f"{self.game.data.move(mid).name}!"])
             else:
-                self._say_page([f"{winner.name} couldn't learn "
+                self._say_page([f"{st.name} couldn't learn "
                                 f"{self.game.data.move(mid).name}..."])
         if res["evolution"] and self.game.feature("evolution"):
-            self._pending_evos.append((winner.state, res["evolution"]))
+            self._pending_evos.append((st, res["evolution"]))
 
     @staticmethod
     def _award_evs(ps, ev_yield: dict) -> None:
-        """Award effort values from ev_yield, capping 252/stat and 510 total."""
-        if not ev_yield:
-            return
+        """Award effort values from ev_yield, capping 252/stat and 510
+        total. Macho Brace doubles them; a Power item adds 4 of its own."""
+        gains = {k.replace("-", "_"): v for k, v in (ev_yield or {}).items()}
+        power = POWER_ITEMS.get(ps.held_item)
+        if power:
+            gains[power] = gains.get(power, 0) + 4
+        if ps.held_item == "macho-brace":
+            gains = {k: v * 2 for k, v in gains.items()}
         total = sum(ps.evs.values())
-        for stat, amount in ev_yield.items():
+        for stat, amount in gains.items():
             if total >= 510:
                 break
-            stat = stat.replace("-", "_")
             current = ps.evs.get(stat, 0)
             gain = min(amount, 252 - current, 510 - total)
             if gain > 0:
@@ -403,6 +464,8 @@ class TimelineMixin:
         if self.eng.winner == "caught" and self.eng.caught_pokemon is not None:
             mon = self.eng.caught_pokemon
             st.register_caught(mon.species_id)
+            mon.ball = self.ball_used or "poke-ball"
+            mon.met = {"place": self.game.place_name(), "level": mon.level}
             if len(st.party) < 6:
                 st.party.append(mon)
             else:

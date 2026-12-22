@@ -4,6 +4,24 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Growing up
+- Every evolution works: friendship, time of day, held items, known
+  moves, gender, party members, special places (map property
+  `evolution_site`), Attack against Defense, Beauty and trades. Before,
+  only plain levels and stones did.
+- Fixed: Sandshrew, Vulpix, Slowpoke, Meowth, Voltorb, Cyndaquil and
+  Darumaka evolved the way a later game's regional form does.
+- Species data gains egg groups, hatch time and starting friendship.
+- Friendship changes with levels, steps, items and fainting.
+- Exp. Share, Lucky Egg, Macho Brace and the Power items work.
+- Setting `ruleset: "gen4"`: flat EXP shared among those who fought,
+  single-use TMs and 1/8192 shinies. Each can also be set alone.
+- Evolving keeps the ability slot, uses up a needed held item, and
+  teaches moves learned at that level. Nincada leaves Shedinja behind.
+- Rare Candy works. TMs fill a free move slot before asking what to
+  forget, on a new move-learning screen.
+- Script commands `trade` and `trade_machine`.
+
 ### Storage and names
 - PC storage has 18 boxes of 30 (setting `pc_boxes`) on a new screen:
   move and swap creatures, give and take items, release, rename boxes

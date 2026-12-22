@@ -35,6 +35,7 @@ class GameState:
     visited_maps: set = field(default_factory=set)  # map ids seen (for Fly)
     player_name: str = ""     # chosen with set_player; fills {player} in text
     player_sprite: str = ""   # character sheet; "" -> the game's player.png
+    steps: int = 0            # tiles walked, ever
     names: dict = field(default_factory=dict)  # ask_name answers: {rival} in text
     playtime: float = 0.0     # seconds played (counted while not on the title)
 
@@ -140,6 +141,7 @@ class GameState:
                 "player_name": self.player_name,
                 "player_sprite": self.player_sprite,
                 "names": dict(self.names),
+                "steps": self.steps,
                 "playtime": round(self.playtime, 1)}
 
     @classmethod
@@ -167,6 +169,7 @@ class GameState:
         st.visited_maps = set(d.get("visited_maps", []))
         st.player_name = d.get("player_name", "")
         st.player_sprite = d.get("player_sprite", "")
+        st.steps = int(d.get("steps", 0))
         st.names = {str(k): str(v) for k, v in d.get("names", {}).items()}
         st.playtime = float(d.get("playtime", 0) or 0)
         return st

@@ -118,6 +118,14 @@ class Bot:
         else:
             self.press_a()
 
+    def _script_pick(self, picker) -> None:
+        """Answer a script's party picker with the first member it takes."""
+        for i in range(len(self.st.party)):
+            picker._pick(i)
+            if self.g.top is not picker:
+                return
+        self.g.pop()
+
     def idle(self) -> bool:
         ow = self.ow
         return (self.g.top is ow and ow.script is None and not ow.moving
@@ -129,7 +137,7 @@ class Bot:
         playing whatever comes up on the way."""
         from ..game.battle_scene import BattleScene
         from ..game.dialog import DialogScene
-        from ..game.menus import NameEntryScene, PCScene
+        from ..game.menus import NameEntryScene, PartyScene, PCScene
         from ..game.menus.choice import ChoiceScene
         g, ow = self.g, self.ow
         for _ in range(limit):
@@ -165,6 +173,9 @@ class Bot:
                 continue
             if isinstance(top, NameEntryScene):  # take the default name
                 top._key("OK")
+                continue
+            if isinstance(top, PartyScene) and top.purpose == "item":
+                self._script_pick(top)           # a trade: whoever fits
                 continue
             if isinstance(top, PCScene):
                 g.pop()

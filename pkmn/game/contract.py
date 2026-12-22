@@ -103,6 +103,8 @@ MAP_PROPS: set[str] = (
      "dark_cave",       # bool: cave is pitch-black without Flash
      "fly_name",        # display name shown in the Town Map / Fly list
      "cave_encounters",  # bool: every step rolls the map's `cave` table
+     "evolution_site",  # "moss", "ice" or "magnetic": levelling up here
+                        # evolves the species that need such a place
      "place",           # name on the sign that slides in when you arrive
      "elev_base",       # int added to this map's heights when they are
                         # compared across a seamless edge (both maps need it)
@@ -159,6 +161,8 @@ SCRIPT_COMMANDS: set[str] = {
     "warp", "move_npc", "move_route", "face_npc", "hide_npc", "screen",
     # player
     "set_player", "ask_name",
+    # trades
+    "trade", "trade_machine",
 }
 
 # ── manifest features / settings ─────────────────────────────────────
@@ -180,8 +184,25 @@ SETTINGS: set[str] = {
     "font",          # TTF/OTF path in the game folder; default: built-in pixel font
     "text_speed",    # "slow" | "mid" | "fast" | "instant" (dialog reveal)
     "stairs_speed",  # walk speed on stairs and ladders, x normal (default 0.75)
+    "ruleset",       # "gen4": see RULESETS below
+    "exp_formula",   # "scaled" (default, by level difference) or "flat"
+    "exp_split",     # true: EXP is split among those who fought the foe
+    "reusable_tms",  # false: a TM is used up by teaching it (default true)
+    "shiny_odds",    # 1-in-N chance of a shiny creature (default 4096)
     "pc_boxes",      # number of PC boxes, 30 creatures each (default 18)
     "dev",           # true: hot reload (F5, file watcher, console `reload`)
+}
+
+# `settings.ruleset` picks a set of defaults for the settings below it; a
+# setting the game gives itself always wins. Without one, a game keeps the
+# behaviour every 1.x game has had.
+RULESETS: dict[str, dict] = {
+    "gen4": {
+        "exp_formula": "flat",      # EXP doesn't depend on the winner's level
+        "exp_split": True,          # shared by everyone who fought the foe
+        "reusable_tms": False,
+        "shiny_odds": 8192,
+    },
 }
 
 # ── helpers ──────────────────────────────────────────────────────────

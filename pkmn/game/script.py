@@ -335,6 +335,53 @@ class ScriptRunner:
                                       max_len=int(spec.get("max", 10))))
         return WAIT
 
+    def _trade(self, spec, *, machine: bool):
+        """`trade`: swap a party member of the species `want` for `give`.
+        `trade_machine`: a party member goes through and comes back. Either
+        way it counts as a trade, so it can evolve. The script goes on
+        whether or not the player went through with it; `flag` is set if
+        they did."""
+        from ..core import evolution
+        from .evolution import EvolutionScene
+        from .menus import PartyScene
+        game, st = self.game, self.game.state
+        want = spec.get("want")
+        if self.parallel or not st.party:
+            return None
+
+        def pick(idx):
+            mine = st.party[idx]
+            if want and mine.species_id != want:
+                return f"That isn't {st.data.species(want).name}."
+            got, target = mine, None
+            if machine:
+                target = evolution.by_trade(mine)
+                if target is None:
+                    return f"{mine.name} came back just the same."
+            else:
+                got = parse_party([{"level": mine.level, **spec["give"]}],
+                                  st.data, st.rng)[0]
+                got.ot = str(spec.get("ot") or "someone")
+                got.met = {"place": game.place_name(), "level": got.level}
+                target = evolution.by_trade(got, mine.species_id)
+                st.party[idx] = got
+                st.register_caught(got.species_id)
+            if spec.get("flag"):
+                st.flags.add(spec["flag"])
+            game.pop_quietly()                      # the party screen
+            if target and game.feature("evolution"):
+                game.push(EvolutionScene(game, got, target, can_cancel=False))
+            if not machine:
+                game.audio.play_sfx("confirm")
+                game.push(DialogScene(game, [
+                    f"{{player}} traded {mine.name} for {got.name}!"]))
+            return ""                               # it is closed already
+
+        prompt = (f"Trade away which {st.data.species(want).name}?" if want
+                  else "Which POKEMON?")
+        game.push(PartyScene(game, purpose="item", prompt=prompt, on_pick=pick))
+        return WAIT
+
     # ── leaf command execution ───────────────────────────────────────
     def exec_op(self, step):
         st = self.game.state
@@ -415,6 +462,9 @@ class ScriptRunner:
             return WAIT
         if key == "ask_name":
             return self._ask_name(step["ask_name"])
+        if key in ("trade", "trade_machine"):
+            return self._trade(step[key] if isinstance(step[key], dict) else {},
+                               machine=key == "trade_machine")
         if key == "pc":
             if self.parallel:
                 return None

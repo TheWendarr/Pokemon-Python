@@ -121,6 +121,8 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
         self.mode = "anim"
         self.cursor = 0
         self.cursors = {"menu": 0, "moves": 0, "bag": 0}   # remembered per mode
+        self._faced: dict = {}           # id(foe) -> those who fought it
+        self.ball_used = ""              # the last ball thrown
         self._pending_evos: list = []
         self.pending_learns: list = []   # (PokemonState, move_id)
 
@@ -322,6 +324,7 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
         item = self.game.data.item(item_id)
         self.game.state.bag[item_id] -= 1
         if item is not None and item.is_ball:
+            self.ball_used = item_id
             self._submit(CatchAction(item_id))
         else:
             self._submit(ItemAction(item_id, target))
@@ -330,6 +333,7 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
         item = self.game.data.item(item_id)
         self.game.state.bag[item_id] -= 1
         if item is not None and item.is_ball:
+            self.ball_used = item_id
             self._submit(CatchAction(item_id))
         else:
             self._submit(ItemAction(item_id))

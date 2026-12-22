@@ -15,7 +15,8 @@ from __future__ import annotations
 
 import pygame
 
-from ..core.pokemon import evolve
+from ..core import evolution
+from ..core.pokemon import PokemonState, evolve
 import math
 
 from . import anim
@@ -42,9 +43,21 @@ def _white_surface(surf: pygame.Surface) -> pygame.Surface:
     return white
 
 
+def left_behind(mon, shell: str, data) -> PokemonState:
+    """The shell of a creature that evolved: the same creature otherwise."""
+    d = mon.to_dict()
+    species = data.species(shell)
+    d.update(species=shell, nickname=None, held_item=None, status=None,
+             current_hp=-1, gender="genderless", ball="poke-ball",
+             ability=species.abilities[0] if species.abilities else "")
+    return PokemonState.from_dict(d, data)
+
+
 class EvolutionScene(Scene):
-    def __init__(self, game, state, target_species: str):
+    def __init__(self, game, state, target_species: str, *,
+                 can_cancel: bool = True):
         super().__init__(game)
+        self._can_cancel = can_cancel          # a stone or trade can't be stopped
         self._state  = state
         self._target = target_species
         self._old_name = state.nickname or state.species_id.replace("-", " ").title()
@@ -77,7 +90,7 @@ class EvolutionScene(Scene):
     def handle(self, inp) -> None:
         if self._phase == "text1" and A in inp.pressed:
             self._go("flash")                     # skip the motes
-        elif self._phase == "flash" and B in inp.pressed:
+        elif self._phase == "flash" and B in inp.pressed and self._can_cancel:
             self._cancelled = True
             self._go("text2")
         elif self._phase == "text2" and A in inp.pressed:
@@ -102,14 +115,37 @@ class EvolutionScene(Scene):
                 self._go("text2")
         elif self._phase == "done":
             self.game.pop()
+            if self._evolved:
+                self._learn_new_moves()
 
     def _commit_evolve(self) -> None:
         if self._evolved or self._cancelled:
             return
-        evolve(self._state, self.game.data, self._target)
+        st, mon = self.game.state, self._state
+        shell = evolution.shed(mon)
+        evolve(mon, self.game.data, self._target)
+        st.register_caught(mon.species_id)
+        # Nincada leaves its shell behind if there is a ball to keep it in
+        if shell and len(st.party) < 6 and st.bag.get("poke-ball", 0) > 0:
+            st.bag["poke-ball"] -= 1
+            st.party.append(left_behind(mon, shell, self.game.data))
+            st.register_caught(shell)
         self._evolved  = True
         self._new_name = (self._state.nickname
                           or self._state.species_id.replace("-", " ").title())
+
+    def _learn_new_moves(self) -> None:
+        """Moves the new species learns at this very level."""
+        from .menus.learn import teach
+        mon, data = self._state, self.game.data
+        due = [e.move for e in mon.species.learnset.get("level_up", [])
+               if e.level == mon.level and data.has_move(e.move)
+               and mon.move_slot(e.move) is None]
+
+        def ask(_=None):
+            if due:
+                teach(self.game, mon, due.pop(0), ask)
+        ask()
 
     def _go(self, phase: str) -> None:
         self._phase = phase
@@ -134,7 +170,7 @@ class EvolutionScene(Scene):
                 else self._old_sprite
             surf.blit(sp, self._at(sp))
             self._draw_motes(surf, c)
-            if self._phase == "flash":
+            if self._phase == "flash" and self._can_cancel:
                 hint = self.game.assets.font.render("(B) Cancel", True,
                                                     (140, 140, 140))
                 surf.blit(hint, (LOGICAL_W - hint.get_width() - 8 * S, 8 * S))

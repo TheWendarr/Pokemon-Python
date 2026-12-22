@@ -12,6 +12,7 @@ import os
 
 import pygame
 
+from ..core.evolution import Surroundings
 from ..data.repository import GameData
 from .assets import Assets
 from .audio import AudioManager
@@ -115,6 +116,7 @@ class Game:
         # (pkmn/data/typepack.py); a game without them gets plain Gen 5
         self.data = GameData.for_game(data_dir or self.manifest.get("data_dir")
                                       or DATA_DIR, self.manifest, game_dir)
+        self.data.shiny_odds = int(self.setting("shiny_odds", 4096))
         from .dialog import register_type_colors
         register_type_colors(self.data.type_colors)
         from . import theme, ui
@@ -176,7 +178,28 @@ class Game:
         return bool(self.manifest.get("features", {}).get(name, default))
 
     def setting(self, name: str, default):
-        return self.manifest.get("settings", {}).get(name, default)
+        """A manifest setting; else its value in the game's `ruleset`
+        (contract.RULESETS); else `default`."""
+        own = self.manifest.get("settings", {})
+        if name in own:
+            return own[name]
+        return contract.RULESETS.get(own.get("ruleset"), {}).get(name, default)
+
+    def current_map(self):
+        """The map the player is on, or None outside the overworld."""
+        for sc in reversed(self.scenes):
+            tm = getattr(sc, "map", None)
+            if tm is not None and getattr(tm, "props", None) is not None:
+                return tm
+        return None
+
+    def surroundings(self) -> Surroundings:
+        """The time, place and company an evolution can depend on."""
+        tm = self.current_map()
+        return Surroundings(
+            time="night" if daytime.is_night(self.time_phase()) else "day",
+            site=str(tm.props.get("evolution_site") or "") if tm else "",
+            party=tuple(p.species_id for p in self.state.party))
 
     def apply_bindings(self, bindings: dict) -> None:
         """Adopt a new key->action mapping and persist it to controls_path."""
@@ -244,15 +267,10 @@ class Game:
     def place_name(self) -> str:
         """Where the player is, for the slot picker: the current map's place or
         fly_name, else its id made readable."""
-        for sc in reversed(self.scenes):
-            tm = getattr(sc, "map", None)
-            if tm is not None and getattr(tm, "props", None) is not None:
-                name = (tm.props.get("place") or tm.props.get("fly_name")
-                        or tm.props.get("name"))
-                if name:
-                    return str(name)
-                break
-        return ""
+        tm = self.current_map()
+        name = tm and (tm.props.get("place") or tm.props.get("fly_name")
+                       or tm.props.get("name"))
+        return str(name or "")
 
     def _has_map(self, map_id) -> bool:
         return self.fs.exists(f"maps/{map_id}.tmx")
@@ -288,6 +306,11 @@ class Game:
             self.scenes[-1].on_resume()
         else:
             self.running = False
+
+    def pop_quietly(self) -> None:
+        """Take the top scene off to put another in its place: the scene
+        below isn't told it has resumed, since it hasn't."""
+        self.scenes.pop()
 
     def settle_focus(self) -> None:
         """Call on_focus on the top scene if it changed since last time.

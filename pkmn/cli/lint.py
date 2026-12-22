@@ -20,13 +20,14 @@ import re
 
 import pytmx
 
+from ..core.evolution import KEYS as EVOLUTION_KEYS, SITES as EVOLUTION_SITES
 from ..core.ids import Capability, status_id
 from ..data.repository import GameData
 from ..game import elevation, theme
 from ..game.assets import Assets
 from ..game.contract import (BASE_LAYER, DIRECTIONS, ELEVATION_LAYER,
                              ELEVATION_PROPS, ENGINE_VERSION, FEATURES, MAP_PROPS, OBJECT_TYPES, OPPOSITE,
-                             RENDER_FLAGS, SCRIPT_COMMANDS, SETTINGS,
+                             RENDER_FLAGS, RULESETS, SCRIPT_COMMANDS, SETTINGS,
                              TILE_FLAGS, TILE_META, TRIGGER_WHEN, WEATHERS,
                              compatible)
 
@@ -142,6 +143,10 @@ class Lint:
             for key in props:
                 if key not in MAP_PROPS:
                     self.warn(f"maps/{mid}", f"unknown map property {key!r}")
+            site = tm.properties.get("evolution_site")
+            if site and site not in EVOLUTION_SITES:
+                self.err(f"maps/{mid}", f"evolution_site {site!r} is not one "
+                                        f"of {', '.join(EVOLUTION_SITES)}")
             # tile flags: typos here silently disable collision/grass
             allowed = TILE_FLAGS | RENDER_FLAGS | ELEVATION_PROPS | TILE_META
             for tp in getattr(tm, "tile_properties", {}).values():
@@ -292,6 +297,15 @@ class Lint:
                 if "warp" in step and step["warp"].get("map") not in self.maps:
                     self.err(where, f"warp to unknown map "
                                     f"{step['warp'].get('map')!r}")
+                if "trade" in step:
+                    t = step["trade"]
+                    if not isinstance(t, dict) or not isinstance(
+                            t.get("give"), dict) or not t["give"].get("species"):
+                        self.err(where, "trade needs give: {species, ...}")
+                    else:
+                        self.check_party_spec(where, [t["give"]])
+                        if t.get("want"):
+                            self.check_species(where, t["want"])
                 if "ask_name" in step:
                     a = step["ask_name"]
                     if not isinstance(a, dict) or set(a) - {
@@ -387,6 +401,10 @@ class Lint:
                 self.err("game.json features",
                          f"unknown feature toggle {key!r} "
                          f"(known: {sorted(FEATURES)})")
+        ruleset = m.get("settings", {}).get("ruleset")
+        if ruleset is not None and ruleset not in RULESETS:
+            self.err("game.json settings", f"unknown ruleset {ruleset!r} "
+                                           f"(known: {sorted(RULESETS)})")
         for key in m.get("settings", {}):
             if key not in SETTINGS:
                 self.err("game.json settings",
@@ -438,6 +456,10 @@ class Lint:
                 except Exception:
                     self.err(f"game.json species.{sid}",
                              f"evolves_to names unknown species {tgt!r}")
+                if isinstance(evo, dict) and set(evo) - EVOLUTION_KEYS:
+                    self.err(f"game.json species.{sid}",
+                             "unknown evolution condition "
+                             f"{sorted(set(evo) - EVOLUTION_KEYS)}")
                 if isinstance(evo, dict) and evo.get("item") \
                         and self.data.item(evo["item"]) is None:
                     self.err(f"game.json species.{sid}",
