@@ -51,7 +51,6 @@ Known simplifications (documented as decisions, not surprises):
 - Modifier rounding uses plain floors rather than round-half-down; damage can differ by 1 in rare rolls.
 - Sleep counter semantics: counter = failed turns; Rest = exactly 2.
 - Capture uses 4 shake checks; no critical-capture mechanic.
-- Attract ignores gender (not modeled) and always takes.
 - Baton Pass sends a random able bench member; stages and passable volatiles carry over.
 
 ---
@@ -110,7 +109,8 @@ Grid movement with pixel interpolation (so motion looks smooth at any frame rate
 | `battle_fx.py` | painted backdrops, platforms, and the effect-sheet player (`fx/` sheets, with procedural fallbacks, per-move overrides) |
 | `battle_effects.py` | `EffectsMixin`: banners, weather and sky, low-HP warning, wild appearance, recall, level-up arrows |
 | `anim.py` | pure timing curves for every entry in `docs/ANIMATIONS.md` |
-| `weather_fx.py` | rain, hail, sandstorm and sun particles (battles and the overworld) |
+| `weather_fx.py` | rain, hail, sandstorm, sun and other particles (battles and the overworld) |
+| `weather.py` | what the weather on a map is today, and fading between two |
 
 It is a state machine (msg / menu / moves / bag / party) over the pure engine. The engine resolves a whole turn and returns an ordered Event list; `_enqueue` translates events into timed steps:
 - `text` — message page, auto-advances; A/B skips

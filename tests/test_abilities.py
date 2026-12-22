@@ -427,3 +427,30 @@ def test_telepathy_and_intimidate_in_doubles(full):
     quake = full.move("earthquake")
     assert passives.immunity_or_absorb(a, quake, b) == "immune"
     assert passives.immunity_or_absorb(a, quake, eng.actives("p2")[0]) is None
+
+
+# ── found by random battles ──────────────────────────────────────────
+def test_dragged_in_has_no_turn_yet(full):
+    eng = fight(full, mon(full, "ninjask", None, ["whirlwind"]),
+                [mon(full, "slowpoke", None, ["whirlwind"]),
+                 mon(full, "gigalith")])
+    turn(eng, "whirlwind", "whirlwind")
+    assert eng.active("p2").name == "Gigalith"
+    assert not eng.active("p2").vol.has_moved
+
+
+def test_spite_on_the_last_pp(full):
+    p = mon(full, "ambipom", None, ["tackle", "splash"])
+    eng = fight(full, mon(full, "ninjask", None, ["spite", "splash"]), p)
+    eng.active("p2").vol.last_move = "tackle"
+    p.moves[0].pp = 1
+    events = turn(eng, "spite", "tackle")
+    assert any(e.type == E.MOVE_FAILED for e in events)
+
+
+def test_power_trick_reads(full):
+    from pkmn.cli.battle_demo import format_event
+    eng = fight(full, mon(full, "shuckle", None, ["power-trick"]),
+                mon(full, "machamp"))
+    assert any("switched its Attack" in (format_event(e) or "")
+               for e in turn(eng, "power-trick"))

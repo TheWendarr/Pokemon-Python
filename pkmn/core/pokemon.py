@@ -58,6 +58,9 @@ class PokemonState:
     ot: str = ""                     # original trainer; "" is the player
     met: dict = field(default_factory=dict)      # {"place", "level"}
     contest: dict = field(default_factory=dict)  # condition: beauty, cool, ...
+    pokerus: list = field(default_factory=list)  # [strain, days left]
+    ribbons: list = field(default_factory=list)  # ids (pkmn/game/ribbons.py)
+    capsule: int = 0                 # the Ball Capsule its ball wears, 1-12
     egg: int = 0                     # steps until it hatches; 0: not an egg
 
     # Derived (filled by bind()):
@@ -177,6 +180,9 @@ class PokemonState:
             "ot": self.ot,
             "met": dict(self.met),
             "contest": dict(self.contest),
+            **({"pokerus": list(self.pokerus)} if self.pokerus else {}),
+            **({"ribbons": list(self.ribbons)} if self.ribbons else {}),
+            **({"capsule": self.capsule} if self.capsule else {}),
             **({"egg": self.egg} if self.egg else {}),
         }
 
@@ -209,6 +215,9 @@ class PokemonState:
             ot=d.get("ot") or "",
             met=dict(d.get("met") or {}),
             contest=dict(d.get("contest") or {}),
+            pokerus=[int(v) for v in d.get("pokerus") or []],
+            ribbons=[str(r) for r in d.get("ribbons") or []],
+            capsule=int(d.get("capsule") or 0),
             egg=int(d.get("egg") or 0),
         )
         # Fill missing IV/EV keys so partial save data can't KeyError.

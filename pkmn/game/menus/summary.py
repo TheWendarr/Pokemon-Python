@@ -1,9 +1,11 @@
-"""The three-page creature summary (info, stats, moves)."""
+"""The creature summary: info, stats, moves, and its ribbons if any."""
 from __future__ import annotations
 
 import pygame
 
-from ..config import A, B, LEFT, LOGICAL_H, LOGICAL_W, RIGHT, SCALE as S
+from .. import ribbons
+from ..config import (A, B, DOWN, LEFT, LOGICAL_H, LOGICAL_W, RIGHT,
+                      SCALE as S, UP)
 from ..dialog import (BOX_BORDER, draw_hp_bar, draw_panel, draw_stat_bar,
                       draw_type_badge, wrap_text,
                       PANEL_DARK, PANEL_MID, TYPE_PALETTE)
@@ -29,6 +31,9 @@ _NATURE_MODS: dict[str, tuple] = {
 }
 
 
+RIBBON_COLS = 11
+
+
 class SummaryScene(Scene):
     translucent = True
     _PAGES = ("INFO", "STATS", "MOVES")
@@ -37,6 +42,9 @@ class SummaryScene(Scene):
         super().__init__(game)
         self.mon = mon
         self.page = 0
+        self.ribbon = 0                      # the one its page describes
+        if mon.ribbons:
+            self._PAGES = (*self._PAGES, "RIBBONS")
 
     def handle(self, inp) -> None:
         if LEFT in inp.pressed:
@@ -45,6 +53,10 @@ class SummaryScene(Scene):
         elif RIGHT in inp.pressed:
             self.page = (self.page + 1) % len(self._PAGES)
             self.game.audio.play_sfx("menu_move")
+        if self.page == 3 and inp.pressed & {UP, DOWN}:
+            self.ribbon = (self.ribbon + (1 if DOWN in inp.pressed else -1)) \
+                % len(self.mon.ribbons)
+            self.game.audio.play_sfx("menu_move")
         if A in inp.pressed or B in inp.pressed:
             self.game.pop()
 
@@ -52,9 +64,9 @@ class SummaryScene(Scene):
     def _draw_header(self, surf, font, big, m, sp, rect) -> None:
         draw_panel(surf, rect, PANEL_DARK, BOX_BORDER, radius=6 * S)
         # page tabs
-        tab_w = 38 * S
+        tx = rect.x + 6 * S
         for ti, tab in enumerate(self._PAGES):
-            tx = rect.x + 6 * S + ti * (tab_w + 2 * S)
+            tab_w = max(38 * S, font.size(tab)[0] + 6 * S)
             ty = rect.y + 3 * S
             bg = (60, 90, 150) if ti == self.page else (30, 38, 58)
             draw_panel(surf, pygame.Rect(tx, ty, tab_w, 14 * S), bg, None, radius=3 * S)
@@ -63,6 +75,7 @@ class SummaryScene(Scene):
                                   else (120, 140, 170)),
                       (tx + (tab_w - font.size(tab)[0]) // 2,
                        ty + (14 * S - font.get_height()) // 2))
+            tx += tab_w + 2 * S
         # name + level
         name = m.nickname or sp.name
         surf.blit(big.render(f"{name}  Lv{m.level}", True, (255, 255, 255)),
@@ -86,6 +99,9 @@ class SummaryScene(Scene):
             sc = STATUS_COLORS.get(sk, (128, 128, 128))
             if sl:
                 extras.append((sl, sc))
+        if m.pokerus:                    # bright while it lasts, then grey
+            extras.append(("PKRS", (240, 120, 200) if m.pokerus[1] > 0
+                           else (140, 150, 176)))
         ex = rect.right - 6 * S
         for lbl, col in reversed(extras):
             w = font.size(lbl)[0] + 6 * S
@@ -210,6 +226,26 @@ class SummaryScene(Scene):
                                   else (216, 72, 64)),
                       (cell.x + 5 * S, cell.bottom - font.get_height() - 4 * S))
 
+    # ── page 3 : RIBBONS ───────────────────────────────────────────────
+    def _draw_ribbons(self, surf, font, big, m, body) -> None:
+        table = ribbons.known(self.game.manifest)
+        top = max(0, self.ribbon // RIBBON_COLS - 2) * RIBBON_COLS
+        for i, rid in enumerate(m.ribbons[top:top + RIBBON_COLS * 3], top):
+            cx = body.x + (14 + i % RIBBON_COLS * 21) * S
+            cy = body.y + (14 + (i - top) // RIBBON_COLS * 22) * S
+            if i == self.ribbon:
+                pygame.draw.circle(surf, (255, 255, 255), (cx, cy), 9 * S, S)
+            ribbons.draw(surf, cx, cy, table.get(rid, {}).get(
+                "color", ribbons.PLAIN))
+        one = table.get(m.ribbons[self.ribbon], {})
+        y = body.y + 78 * S
+        surf.blit(font.render(one.get("name", m.ribbons[self.ribbon]), True,
+                              (255, 255, 255)), (body.x + 8 * S, y))
+        for i, ln in enumerate(wrap_text(font, one.get("text", ""),
+                                         body.width - 16 * S)[:2]):
+            surf.blit(font.render(ln, True, (210, 228, 252)),
+                      (body.x + 8 * S, y + (13 + 11 * i) * S))
+
     def _draw_egg(self, surf, font, big, m) -> None:
         from ..raising import egg_image, egg_words
         rect = pygame.Rect(6 * S, 6 * S, LOGICAL_W - 12 * S, LOGICAL_H - 12 * S)
@@ -240,8 +276,10 @@ class SummaryScene(Scene):
             self._draw_info(surf, font, big, m, sp, body)
         elif self.page == 1:
             self._draw_stats(surf, font, big, m, sp, body)
-        else:
+        elif self.page == 2:
             self._draw_moves(surf, font, big, m, sp, body)
+        else:
+            self._draw_ribbons(surf, font, big, m, body)
         # navigation hint
         hint = "< / > to switch pages   A/B: back"
         hw = font.size(hint)[0] + 12 * S

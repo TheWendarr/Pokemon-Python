@@ -25,6 +25,7 @@ from ..battle.tactics import TrainerAI
 from ..battle.engine import BattleEngine, Phase
 from ..battle.state import (CatchAction, ItemAction, MoveAction, P1, P2,
                             RunAction, SwitchAction)
+from ..core import obedience
 from . import partners
 from .battle_doubles import DoublesMixin
 from .battle_draw import DrawMixin
@@ -118,6 +119,9 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
                                 wild=wild, rng=st.rng,
                                 dex_caught=len(st.caught), format=format,
                                 owners=sides)
+        self.eng.obey_cap = obedience.cap(
+            game.setting("obedience", False), len(st.badges))
+        self.bursts: dict = {}           # battler key -> seals.Burst
         self.partner_ai = self.partner and self._trainer_ai(
             P1, self.partner.get("items"), self.partner.get("ai", ""))
         # Doubles UI: collected per-slot move choices, and which slot we are

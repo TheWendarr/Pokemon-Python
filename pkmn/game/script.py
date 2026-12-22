@@ -35,9 +35,9 @@ import json
 
 import operator
 
-from ..core import breeding
+from ..core import breeding, pokerus
 from ..core.pokemon import PokemonState
-from . import partners, poketch, raising, safari
+from . import partners, poketch, raising, ribbons, safari, seals, weather
 from .contract import SCRIPT_COMMANDS
 from .dialog import DialogScene
 
@@ -56,6 +56,17 @@ def register_command(name: str, fn) -> None:
 # ── conditions ───────────────────────────────────────────────────────
 _CMP = {"==": operator.eq, "!=": operator.ne, "<": operator.lt,
         "<=": operator.le, ">": operator.gt, ">=": operator.ge}
+
+
+def _lead_is(mon, need: dict) -> bool:
+    """The `lead` condition, on the first in the party: at least this
+    level, friendship or sum of effort values, this species or ribbon."""
+    have = {"level": mon.level, "friendship": mon.friendship,
+            "evs": sum(mon.evs.values())}
+    return not mon.egg and all(
+        v in mon.ribbons if k == "ribbon" else mon.species_id == v
+        if k == "species" else have.get(k, -1) >= int(v)
+        for k, v in need.items())
 
 
 def eval_condition(cond, st, event_key: str = "") -> bool:
@@ -87,6 +98,11 @@ def eval_condition(cond, st, event_key: str = "") -> bool:
         cur = len(st.badges)
         return _CMP.get(cond.get("op", ">="), operator.ge)(
             cur, int(cond.get("value", 0)))
+    if "lead" in cond:
+        return bool(st.party) and _lead_is(st.party[0], cond["lead"])
+    if "pokerus" in cond:                       # someone has it now
+        return any(pokerus.contagious(m) for m in st.party) \
+            == bool(cond["pokerus"])
     if "visited" in cond:
         return cond["visited"] in st.visited_maps
     return False
@@ -405,6 +421,10 @@ class ScriptRunner:
         game.push(PartyScene(game, purpose="item", prompt=prompt, on_pick=pick))
         return WAIT
 
+    def _battle_weather(self):
+        return self.ow.battle_weather() \
+            if getattr(self.ow, "map", None) is not None else None
+
     # ── leaf command execution ───────────────────────────────────────
     def exec_op(self, step):
         st = self.game.state
@@ -445,11 +465,9 @@ class ScriptRunner:
             party = parse_party(b["party"], st.data, st.rng)
             self.pending_battle = b
             partner = partners.of_step(b, st)
-            weather = (self.ow.weather()
-                       if getattr(self.ow, "map", None) is not None else None)
             self.game.push(BattleScene(self.game, party, wild=False,
                                        trainer_name=b.get("trainer"),
-                                       weather=weather,
+                                       weather=self._battle_weather(),
                                        format="double" if partner else
                                        b.get("format", "single"),
                                        partner=partner,
@@ -469,8 +487,7 @@ class ScriptRunner:
             self.pending_battle = b
             self.game.push(BattleScene(
                 self.game, parse_party([b], st.data, st.rng), wild=True,
-                weather=self.ow.weather() if getattr(self.ow, "map", None)
-                else None, music=b.get("music") or None,
+                weather=self._battle_weather(), music=b.get("music") or None,
                 victory=b.get("victory") or None,
                 flees=bool(b.get("flees"))))
             return WAIT
@@ -486,6 +503,22 @@ class ScriptRunner:
         if key == "poketch":
             if poketch.give(st, step["poketch"]):
                 self.game.audio.play_sfx("confirm")
+            return None
+        if key == "ribbon":
+            if ribbons.give(self.game, step["ribbon"]):
+                self.game.audio.play_sfx("confirm")
+            return None
+        if key == "give_seals":
+            seals.give(st, step["give_seals"])
+            self.game.audio.play_sfx("confirm")
+            return None
+        if key == "seals":
+            if self.parallel:
+                return None
+            self.game.push(seals.SealScene(self.game))
+            return WAIT
+        if key == "weather":
+            weather.set_by_script(self.ow, step["weather"])
             return None
         if key == "phone":
             p, phone = step["phone"], self.ow.phone
@@ -586,6 +619,7 @@ class ScriptRunner:
                 mon.held_item = g["item"]
             if g.get("nickname"):
                 mon.nickname = g["nickname"]
+            mon.ribbons = list(g.get("ribbons") or [])
             if g.get("egg"):
                 breeding.as_egg(mon)
             (st.party if len(st.party) < 6 else st.pc).append(mon)

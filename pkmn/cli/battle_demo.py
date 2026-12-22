@@ -104,6 +104,8 @@ def format_event(ev: Event) -> str | None:
         return f"{s}{d['pokemon']} is tormented! ({d['amount']})"
     if t == E.STATUS_DAMAGE:
         return f"{s}{d['pokemon']} is hurt by its {d['status']}! ({d['amount']})"
+    if t == E.STAT_CHANGE and d.get("power_trick"):
+        return f"{s}{d['pokemon']} switched its Attack and Defense!"
     if t == E.STAT_CHANGE:
         direction = "rose" if d["change"] > 0 else "fell"
         mag = {1: "", 2: " sharply", -1: "", -2: " harshly"}.get(d["change"], "")
@@ -123,6 +125,8 @@ def format_event(ev: Event) -> str | None:
         return f"{s}{d['pokemon']} thawed out!"
     if t == E.FLINCHED:
         return f"{s}{d['pokemon']} flinched and couldn't move!"
+    if t == E.DISOBEYED:
+        return s + d["text"].format(d["pokemon"])
     if t == E.CONFUSED:
         return (f"{s}{d['pokemon']} became confused!" if d.get("start")
                 else f"{s}{d['pokemon']} is confused!")

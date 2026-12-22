@@ -618,6 +618,8 @@ class DrawMixin:
         if levelup:                                  # 1.12 arrows rise past
             self._draw_level_arrows(surf, side, x, y, sw, sh, a["t"])
         self._draw_shiny(surf, side)
+        if side in self.bursts:
+            self.bursts[side].draw(surf, self._battler_center(side))
 
     def _draw_outline_pulse(self, surf, side, img, x, y) -> None:
         """2.3: a boosting or healing user glows (two pulses over 30 f)."""

@@ -17,6 +17,7 @@ import random
 from enum import Enum
 from typing import Optional
 
+from ..core import obedience
 from ..core.pokemon import PokemonState
 from ..core.stats import crit_chance
 from ..data.repository import GameData
@@ -80,6 +81,7 @@ class BattleEngine:
         self.run_attempts = 0
         self.caught_pokemon: Optional[PokemonState] = None
         self.dex_caught = dex_caught         # species owned -> critical-capture rate
+        self.obey_cap: Optional[int] = None    # see core/obedience.py
         self.raw_weather: Optional[str] = None  # rain, sun, sandstorm, hail
         self.weather_turns = 0              # -1 == ability weather (no expiry)
         self.sides = {P1: SideState(), P2: SideState()}
@@ -356,11 +358,14 @@ class BattleEngine:
 
         pairs.sort(key=_sort_key, reverse=True)
 
+        actor = {side: self.active(side) for side, _ in pairs}
         for side, action in pairs:
             if self.phase == Phase.OVER:
                 break
             if self.active(side).fainted:
                 continue  # fainted before acting; replacement at end of turn
+            if self.active(side) is not actor[side]:
+                continue  # dragged out: its replacement has no turn yet
             self._execute_action(side, action, events)
 
         if self.phase != Phase.OVER:
@@ -400,7 +405,7 @@ class BattleEngine:
         for side, slot, action, bp in actors:
             if self.phase == Phase.OVER:
                 break
-            if bp.fainted:
+            if bp.fainted or bp not in self.actives(side):
                 continue
             self._execute_action_doubles(side, slot, action, bp, events)
 
@@ -553,13 +558,23 @@ class BattleEngine:
             if slot is None:
                 raise BattleError(f"{user.name} does not know {move.id}")
             if slot.pp <= 0 and not (releasing or rampaging):
-                if user.usable_moves():
-                    raise BattleError(f"No PP left for {move.id}")
+                if user.usable_moves():     # Spite took the last of it
+                    user.vol.has_moved = True
+                    events.append(self.event(E.MOVE_FAILED, user,
+                                             {"move": move.name}, side=side))
+                    return
                 move = movex.STRUGGLE
 
         if not self._can_act(side, user, move, events):
             user.vol.has_moved = True
             return
+
+        if self.obey_cap is not None and not (releasing or rampaging) \
+                and move.id not in ("struggle", "recharge"):
+            move = self._obeyed(side, user, move, events)
+            if move is None:
+                user.vol.has_moved = True
+                return
 
         if move.id not in ("protect", "detect"):
             user.vol.protect_count = 0
@@ -649,6 +664,45 @@ class BattleEngine:
                                                             "start": True,
                                                             "fatigue": True}, side=side))
 
+    def _obeyed(self, side, user: BattlePokemon, move, events):
+        """The move a creature from another trainer really uses: the one
+        it was told to, another it knows, or None."""
+        who = self.owners.get(side)
+        if side != P1 or not user.state.ot \
+                or who and who[self.parties[side].index(user)]:
+            return move                      # the player's alone may refuse
+        how = obedience.decide(
+            user.level, self.obey_cap, self.rng,
+            can_sleep=user.status is None
+            and not passives.status_blocked(user, "sleep"))
+        if how == "obey":
+            return move
+        others = [s.move_id for s in user.usable_moves()
+                  if s.move_id != move.id]
+        if how == "other" and others:
+            events.append(self.event(E.DISOBEYED, user, {
+                "pokemon": user.name, "text": "{} ignored orders!"}, side=side))
+            return self.data.move(self.rng.choice(others))
+        text = {"nap": "{} began to nap!", "hurt": "{} won't obey!"}.get(
+            how) or self.rng.choice(obedience.LOAFING)
+        events.append(self.event(E.DISOBEYED, user, {
+            "pokemon": user.name, "text": text}, side=side))
+        if how == "nap":
+            movex.apply_status(self, user, "sleep", events)
+        elif how == "hurt":
+            self._hit_itself(side, user, events)
+        return None
+
+    def _hit_itself(self, side, user: BattlePokemon, events) -> None:
+        from .damage import calc_damage
+        dmg, _ = calc_damage(self.data, user, user, movex.CONFUSION_HIT,
+                             rng=self.rng, crit=False)
+        user.take_damage(dmg)
+        events.append(self.event(E.CONFUSION_SELF_HIT, user,
+                                 {"pokemon": user.name, "amount": dmg,
+                                  "remaining_hp": user.current_hp}, side=side))
+        self.announce_faint(user, events)
+
     def _can_act(self, side, user: BattlePokemon, move, events) -> bool:
         """Pre-move incapacity gauntlet: truant -> sleep/freeze -> flinch ->
         confusion -> paralysis."""
@@ -709,14 +763,7 @@ class BattleEngine:
             else:
                 events.append(self.event(E.CONFUSED, user, {"pokemon": user.name, "start": False}, side=side))
                 if self.rng.random() < 0.5:  # Gen 5: 50% self-hit
-                    from .damage import calc_damage
-                    dmg, _ = calc_damage(self.data, user, user, movex.CONFUSION_HIT,
-                                         rng=self.rng, crit=False)
-                    user.take_damage(dmg)
-                    events.append(self.event(E.CONFUSION_SELF_HIT, user,
-                                             {"pokemon": user.name, "amount": dmg,
-                                              "remaining_hp": user.current_hp}, side=side))
-                    self.announce_faint(user, events)
+                    self._hit_itself(side, user, events)
                     return False
 
         if user.vol.infatuated and self.rng.random() < 0.5:
