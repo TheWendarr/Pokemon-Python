@@ -25,6 +25,7 @@ from ..battle.tactics import TrainerAI
 from ..battle.engine import BattleEngine, Phase
 from ..battle.state import (CatchAction, ItemAction, MoveAction, P1, P2,
                             RunAction, SwitchAction)
+from ..core import obedience
 from . import partners
 from .battle_doubles import DoublesMixin
 from .battle_draw import DrawMixin
@@ -118,6 +119,9 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
                                 wild=wild, rng=st.rng,
                                 dex_caught=len(st.caught), format=format,
                                 owners=sides)
+        self.eng.obey_cap = obedience.cap(
+            game.setting("obedience", False), len(st.badges))
+        self.bursts: dict = {}           # battler key -> seals.Burst
         self.partner_ai = self.partner and self._trainer_ai(
             P1, self.partner.get("items"), self.partner.get("ai", ""))
         # Doubles UI: collected per-slot move choices, and which slot we are
@@ -168,6 +172,9 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
         # faint animation always shows the fainted mon's sprite, not the
         # replacement.
         self.display_mon = {k: self._mon(k) for k in keys}
+        # shown[key] is the (species, name) it goes by there: Transform and
+        # Illusion make that somebody else's
+        self.shown: dict = {}
         # revealed[key] gates drawing: info boxes and sprites are hidden
         # until the send-in animation (throw/send step) starts there.
         self.revealed = {k: False for k in keys}

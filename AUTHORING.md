@@ -152,9 +152,9 @@ Override `daynight` at launch: `--time auto|off|morning|day|evening|night|<hour 
 the first press shows the whole page, the next advances.
 `ruleset`: `"gen4"` makes the Diamond/Pearl/Platinum and
 HeartGold/SoulSilver rules the defaults for `exp_formula`, `exp_split`,
-`trainer_ai`, `reusable_tms`, `shiny_odds`, `field_poison` and
-`whiteout_loss`; any of them you set yourself wins. Without
-a ruleset each keeps the default given here.
+`trainer_ai`, `reusable_tms`, `shiny_odds`, `field_poison`,
+`whiteout_loss`, `obedience`, `pokerus` and `field_abilities`; any of them
+you set yourself wins. Without a ruleset each keeps the default given here.
 `exp_formula`: `"scaled"` (default) rewards beating stronger foes;
 `"flat"` doesn't look at the winner's level.
 `exp_split`: `true` shares EXP among everyone who faced the foe; `false`
@@ -165,6 +165,16 @@ an Exp. Share takes half either way.
 battles, switches out of a bad match. A trainer's own `ai` wins.
 `reusable_tms`: `false` uses a TM up when it is taught (default `true`).
 `shiny_odds`: 1-in-N chance that a generated creature is shiny (default 4096).
+`obedience`: `true` makes Pokémon from another trainer (those got in a trade)
+refuse orders now and then if their level is above what your badges command:
+10, then 30 with two badges, 50 with four, 70 with six, and no limit with
+eight. A list such as `[15, 30, 45]` gives your own levels by number of
+badges; with more badges than entries everyone obeys.
+`pokerus`: `true` lets the virus appear after a battle (3 in 65,536), spread
+to neighbours in the party and double the effort values of whoever had it.
+`field_abilities`: `true` lets the first Pokémon's ability act on the map
+(Illuminate, Static, Synchronize, Suction Cups and so on), and Pickup and
+Honey Gather find things after a battle.
 `field_poison`: `true` makes poison cost 1 HP every four steps. At its last
 HP a Pokémon shakes it off, so nobody faints on the way (default `false`).
 `whiteout_loss`: `true` makes whiting out cost money: the highest level in
@@ -244,7 +254,7 @@ evolution item is an error.
 
 | Property | Meaning |
 |----------|---------|
-| `weather` | `"rain"`, `"sun"`, `"sandstorm"`, `"hail"` or `"fog"` — shows on the overworld and opens battles under that weather. Fog lowers accuracy and is gone for a player with `can_defog`. `"snow"` is only for show |
+| `weather` | `"rain"`, `"sun"`, `"sandstorm"`, `"hail"` or `"fog"` — shows on the overworld and opens battles under that weather. `"thunderstorm"` is rain in battle, `"blizzard"` is hail. Fog lowers accuracy and is gone for a player with `can_defog`. `"snow"`, `"diamond-dust"`, `"ash"` and `"cloudy"` are only for show. Weights draw a new one each day: `"rain:30, fog:10, none:60"`. The script command `weather` overrules it |
 | `safari` | `true` — during a visit, wild Pokémon here are met the Safari Zone's way |
 | `follower` | `false` — nobody walks behind the player here |
 | `bike` | `true` or `false` — whether the player may cycle here (default: yes on seamless maps, no elsewhere) |
@@ -589,6 +599,38 @@ has tended), `daycare`, `history` (the last twelve species obtained),
 `kitchen-timer`, `color-changer`, `matchup`, `stopwatch`, `alarm-clock`.
 The timer and the alarm also ring while the watch is put away.
 
+**Weather**
+`{"weather": "thunderstorm"}` changes the weather on this map and keeps it
+that way; `{"weather": {"kind": "rain", "map": "route_2"}}` does it
+elsewhere. `"none"` clears the sky and `"default"` goes back to what the
+map's property says.
+
+**Ribbons**
+`{"ribbon": "effort"}` gives one to the first Pokémon in the party,
+`{"ribbon": {"id": "champion", "who": "party"}}` to all of them. The summary
+shows them on a page of their own. Ribbons: `champion`, `effort`,
+`footprint`, `legend`, `record`, `gorgeous`, `royal`, `gorgeous-royal`, one
+for each day of the week (`alert`, `shock`, `downcast`, `careless`, `relax`,
+`snooze`, `smile`) and `cool-normal` to `tough-master` for contests. Add your
+own in `game.json`: `"ribbons": {"harbor": {"name": "Harbor Ribbon", "text":
+"...", "color": "#4080c0"}}`. The condition `lead` checks who earned one.
+
+**Seals**
+`{"give_seals": {"star-yellow": 3, "letter-a": 1}}` gives seals, and the case
+with twelve Ball Capsules the first time. SEALS then appears in the pause
+menu, and `{"seals": true}` opens the same screen from a script. Up to eight
+go on a capsule, and they burst out when the Pokémon wearing it is sent out.
+A `shop` can list seal ids among its items. Seals are a shape and a colour:
+
+| Shape | Colours |
+|---|---|
+| `heart`, `note` | `heart`: `red`, `pink`, `blue`, `black`; `note`: `red`, `blue`, `green`, `black` |
+| `star`, `line` | `star`: `yellow`, `blue`, `red`, `white`; `line`: `yellow`, `blue`, `red`, `green` |
+| `smoke`, `bubble` | `smoke`: `white`, `black`, `blue`, `pink`; `bubble`: `blue`, `pink`, `white` |
+| `spark`, `flame` | `spark`: `yellow`, `blue`, `purple`; `flame`: `red`, `blue`, `purple` |
+| `confetti`, `petal` | `confetti`: `red`, `blue`, `yellow`, `green`; `petal`: `pink`, `yellow`, `white`, `red` |
+| `letter` | `letter-a` to `letter-z`, `letter-exclamation`, `letter-question` |
+
 **Safari Zone**
 `safari {balls?, steps?}` starts a visit (30 balls and 500 steps; `steps: 0`
 is no limit) and `safari: null` ends one. Give every map of the zone,
@@ -634,7 +676,7 @@ move for free.
 
 **State mutation**
 `heal`, `give_item {item, qty}`, `give_money`, `take_money`,
-`give_pokemon {species, level, moves?, item?, nature?, ability?, ivs?, evs?, gender?, shiny?, nickname?, egg?}`,
+`give_pokemon {species, level, moves?, item?, nature?, ability?, ivs?, evs?, gender?, shiny?, nickname?, ribbons?, egg?}`,
 `set_flag`, `clear_flag`, `give_badge`, `set_var`, `add_var`, `set_self_switch`, `clear_self_switch`
 
 **Control flow**
@@ -723,10 +765,17 @@ for the duration. The script waits `frames` frames (default 12).
 {"badge": "boulder"}
 {"badge_count": 1, "op": ">=", "value": 4}
 {"visited": "map_id"}
+{"lead": {"evs": 510}}
+{"pokerus": true}
 {"not": {"flag": "x"}}
 {"all": [...]}
 {"any": [...]}
 ```
+
+`lead` looks at the first Pokémon in the party. It may ask for a `level`,
+`friendship` or `evs` (all effort values together) of at least that much, and
+for a `species` or a `ribbon`. `pokerus` holds while someone in the party has
+the virus, so a nurse can remark on it.
 
 ---
 

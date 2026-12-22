@@ -27,7 +27,7 @@ is not started.
 | Bicycle | Done | two gears, slopes, cycling-only tiles; no ramps to jump |
 | Region map | Done | drawn from the maps, or from the game's own picture |
 | Day and night by the clock | Done | |
-| Weather on maps | Part | rain, sand, fog and snow drawn; hail and sun only tint |
+| Weather on maps | Done | eleven kinds, daily draws, script command `weather` |
 | Field poison | Done | setting `field_poison` |
 | Money loss on whiting out | Done | setting `whiteout_loss` |
 | Gym and gimmick maps | Part | ice, spin tiles and boulder triggers; no moving platforms, no Distortion World |
@@ -55,15 +55,18 @@ is not started.
 | In-game trades | Done | |
 | Breeding, eggs, Day Care | Done | script command `daycare`; no better shiny odds for parents from different countries |
 | Move relearner, deleter, tutors | Done | who can learn what comes from the data, which has later tutors too |
-| Pokérus, ribbons, Seals, obedience | None | |
+| Obedience | Done | setting `obedience`; a sleeping Pokémon never ignores orders |
+| Pokérus | Done | setting `pokerus` |
+| Ribbons | Done | script command `ribbon`; the game decides who earns them |
+| Seals and Ball Capsules | Part | the player's only; trainers' Pokémon have none |
 
 ## Battle
 
 | Feature | State | Notes |
 |---|---|---|
 | Single and double battles, items, catching | Done | |
-| Moves | Done | none skipped in 200 coverage battles |
-| Abilities | Part | 143 of 164 (Gen 1-5) |
+| Moves | Part | every move can be used, but about 30 only do plain damage: no switch after U-turn or Volt Switch, no item taken by Thief or Knock Off, no bonus for Facade, Payback, Brine, Rollout and others; Hidden Power has no type or power of its own. Twelve do no damage: Beat Up, Bide, Endeavor, Final Gambit, Fling, Magnitude, Metal Burst, Natural Gift, Present, Psywave, Spit Up, Trump Card |
+| Abilities | Done | all 164 (Gen 1-5); outside battle with the setting `field_abilities`, except Compound Eyes (the data has no wild held items) |
 | Trainer AI | Part | status moves, items, switching; no switching in double battles, no per-class behaviour |
 | Tag battles with a partner on your side | Done | |
 | Vs. Seeker, phone rematches | Done | |

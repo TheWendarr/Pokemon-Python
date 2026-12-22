@@ -87,6 +87,12 @@ def item(item_id: str, qty: int = 1) -> Cond:
     return Cond({"item": item_id, "qty": qty})
 
 
+def lead(**need) -> Cond:
+    """The first in the party: level, friendship, evs (at least), species
+    or ribbon."""
+    return Cond({"lead": need})
+
+
 def money(amount: int) -> Cond:
     return Cond({"money": amount})
 
@@ -119,6 +125,16 @@ class Event:
         return self._add({"safari": {"balls": balls, "steps": steps}})
     def end_safari(self): return self._add({"safari": None})
     def poketch(self, *apps): return self._add({"poketch": list(apps)})
+    def ribbon(self, rid, who="lead"):
+        return self._add({"ribbon": {"id": rid, "who": who}})
+    def give_seals(self, **counts):
+        """star_yellow=3 gives three `star-yellow`."""
+        return self._add({"give_seals": {k.replace("_", "-"): n
+                                         for k, n in counts.items()}})
+    def seals(self): return self._add({"seals": True})
+    def weather(self, kind, map=None):
+        return self._add({"weather": {"kind": kind, "map": map} if map
+                          else kind})
     def daycare(self): return self._add({"daycare": True})
     def relearn_move(self, **fee):
         return self._add({"relearn_move": fee or True})

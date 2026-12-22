@@ -15,7 +15,7 @@ import pygame
 
 from ..core.pokemon import PokemonState
 from .config import SCALE as S, TILE
-from . import safari
+from . import field_abilities, safari
 
 ANYWHERE = "*"                  # encounters.json: tables for the whole game
 HONEY_WAIT, HONEY_GONE = 6, 24  # hours until something comes, and leaves
@@ -84,14 +84,17 @@ class WildLife:
 
     def pick(self, table: list) -> tuple:
         """(species, level) drawn from the slots by weight."""
-        rng = self.st.rng
+        rng, table = self.st.rng, field_abilities.narrow(self.game, table)
         slot = rng.choices(table, weights=[e.get("weight", 1) for e in table],
                            k=1)[0]
-        return slot["species"], rng.randint(slot["min"], slot["max"])
+        return slot["species"], field_abilities.level(
+            self.game, slot, rng.randint(slot["min"], slot["max"]))
 
     def make(self, species: str, level: int, shiny=None) -> PokemonState:
         return PokemonState.generate(self.st.data, species, level,
-                                     shiny=shiny, rng=self.st.rng)
+                                     shiny=shiny, rng=self.st.rng,
+                                     **field_abilities.traits(self.game,
+                                                              species))
 
     # ── battles ──────────────────────────────────────────────────────
     def meet(self, mon, about: dict | None = None, flees: bool = False) -> None:
@@ -108,7 +111,7 @@ class WildLife:
         pair = {"format": "double", "partner": self.st.partner} \
             if len(mons) > 1 else {}
         self.game.push(BattleScene(self.game, mons, wild=True, flees=flees,
-                                   weather=self.ow.weather(), **pair))
+                                   weather=self.ow.battle_weather(), **pair))
 
     def roll(self, method: str) -> bool:
         """An encounter happens: with what? False if nothing lives here."""
@@ -123,8 +126,11 @@ class WildLife:
             self.meet(self.make(*self.pick(table)))
             return True
         # with someone along, they come in pairs
-        self.meet([self.make(*self.pick(table))
-                   for _ in range(2 if self.st.partner else 1)])
+        who = [self.pick(table) for _ in range(2 if self.st.partner else 1)]
+        if method in ("land", "surf", "cave") \
+                and field_abilities.scared_off(self.game, who[0][1]):
+            return False
+        self.meet([self.make(*w) for w in who])
         return True
 
     def _flee_rate(self, species: str) -> int:

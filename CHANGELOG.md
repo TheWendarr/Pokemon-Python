@@ -4,6 +4,43 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Abilities
+- All 164 abilities act, up from 143. New: Air Lock, Bad Dreams, Color
+  Change, Defeatist, Flare Boost, Flower Gift, Forecast, Heatproof, Honey
+  Gather, Illusion, Imposter, Multitype, Normalize, Slow Start, Stall,
+  Teravolt, Toxic Boost, Turboblaze, Victory Star, Wonder Guard, Zen Mode.
+- Others were listed but did nothing or the wrong thing: Cloud Nine, Solar
+  Power, Rivalry, Plus, Minus, Healer, Friend Guard, Telepathy, Harvest,
+  Heavy Metal, Light Metal, Poison Touch, Stench, Cursed Body and Run Away.
+  Lightning Rod and Storm Drain draw moves in double battles, Intimidate
+  reaches both foes and can be blocked, and Volt Absorb and its like also
+  take in status moves such as Thunder Wave.
+- Fixed: Transform, Power Split, Guard Split and Power Trick changed a
+  creature's own moves and stats, even after the battle.
+- Fixed: Low Kick, Grass Knot, Heavy Slam, Heat Crash, Flail, Reversal,
+  Gyro Ball, Electro Ball, Wring Out, Crush Grip and Punishment did no
+  damage.
+- Fixed: a battle stopped with an error when a Pokémon dragged in by
+  Whirlwind or Roar was given its predecessor's turn, or when Spite took the
+  last PP of the move about to be used.
+- Attract and Cute Charm need opposite genders.
+- Setting `field_abilities`: abilities act on the map too.
+
+### Weather on maps
+- Hail and sun are drawn, with `thunderstorm`, `blizzard`, `diamond-dust`,
+  `ash` and `cloudy` as new kinds. Weather fades from map to map.
+- The property `weather` can hold weights for a daily draw, and the script
+  command `weather` changes it.
+
+### Raising
+- Setting `obedience`: traded Pokémon above the level your badges command
+  may not obey. Setting `pokerus`: the virus that doubles effort values.
+  Both are on in the `gen4` ruleset, and so is `field_abilities`.
+- Ribbons (script command `ribbon`, `ribbons` in game.json) with a page in
+  the summary, and the conditions `lead` and `pokerus`.
+- Seals and Ball Capsules: script commands `give_seals` and `seals`, a
+  screen to decorate them, and shops that sell them.
+
 ### Pokétch
 - Script command `poketch` gives the watch and its apps: 24 of them, from
   the clock and the pedometer to the Marking Map and the Dowsing Machine.

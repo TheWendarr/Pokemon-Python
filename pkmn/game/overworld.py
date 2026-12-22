@@ -9,8 +9,9 @@ import random
 import pygame
 
 from ..battle.tactics import parse_items
-from ..core import friendship
-from . import anim, battle_fx, daytime, poketch, raising, safari
+from ..core import friendship, pokerus
+from . import (anim, battle_fx, daytime, field_abilities, poketch, raising,
+               safari, weather)
 from .config import (A, DIRS, DOWN, ENCOUNTER_CHANCE, LEFT,
                      LOGICAL_H, LOGICAL_W, RIGHT, START, TILE, TURN_FRAMES,
                      UP, WALK_SPEED, SCALE as S)
@@ -97,7 +98,7 @@ class OverworldScene(Scene):
         self.rustles: dict = {}             # grass tile -> (frame, dir)
         self.dust: list = []                # [x, y, frame] puffs in map px
         self._run_steps = 0                 # every second running step puffs
-        self.weather_fx = None              # weather_fx.Weather (rain, sand)
+        self.sky = weather.Sky((LOGICAL_W, LOGICAL_H))
         self._screen_pos = None             # player's centre on screen
         self._stairs = None                 # style of the stairs mid-step on
         self._move_dist = TILE              # px for the current step (2x on a jump)
@@ -133,6 +134,7 @@ class OverworldScene(Scene):
         self.cutscene = None
         self.backdrop = None
         self.surfing = self.map.is_surf(*self.game.state.tile)
+        self.sky.at_once = True
         self.fade_out = None
         self.fade_in = FADE_IN
         self.game.state.visited_maps.add(map_id)
@@ -262,8 +264,17 @@ class OverworldScene(Scene):
 
     def weather(self) -> str | None:
         """The map's weather, as the player finds it: Defog lifts fog."""
-        w = self.map.props.get("weather") if self.map else None
+        w = weather.on_map(self, self.map) if self.map else None
         return None if w == "fog" and self.game.state.can_defog else w
+
+    @property
+    def weather_fx(self):
+        """The particles on show (weather_fx.Weather), if any."""
+        return self.sky.fx
+
+    def battle_weather(self) -> str | None:
+        """The same as a battle starting here has it."""
+        return weather.BATTLE.get(self.weather())
 
     # ── people ───────────────────────────────────────────────────────
     @property
@@ -753,15 +764,7 @@ class OverworldScene(Scene):
         for p in self.dust:
             p[2] += 1
         self.dust = [p for p in self.dust if p[2] < self._dust_len()]
-        kind = self.weather()
-        if kind in ("rain", "sandstorm", "fog", "snow"):      # 4.11: particles at 60 %
-            if self.weather_fx is None or self.weather_fx.kind != kind:
-                from .weather_fx import Weather
-                self.weather_fx = Weather(kind, (LOGICAL_W, LOGICAL_H),
-                                          density=0.6)
-            self.weather_fx.update()
-        else:
-            self.weather_fx = None
+        self.sky.update(self.weather())
 
     @staticmethod
     def _dust_len() -> int:
@@ -1025,6 +1028,7 @@ class OverworldScene(Scene):
             if self.fx_t % 30 == 0 and self.script is None \
                     and self.cutscene is None and self.game.top is self:
                 poketch.tick(self)
+                self._new_day()
             return
         speed = WALK_SPEED
         gear = self.game.state.bike
@@ -1209,10 +1213,19 @@ class OverworldScene(Scene):
                     self.game.setting("encounter_chance", ENCOUNTER_CHANCE)))
                 if st.can_flash:                     # Flash halves encounter rate
                     chance *= 2
+                chance = field_abilities.steps_per_encounter(
+                    self.game, chance, self.weather())
                 if st.rng.randint(1, max(1, chance)) == 1 \
                         and self._roll_encounter(method):
                     return
         self.phone.stepped()
+
+    def _new_day(self) -> None:
+        """Pokerus runs its course by the calendar."""
+        st, today = self.game.state, self.game.today()
+        if any(pokerus.contagious(m) for m in st.party):
+            pokerus.days_passed(st.party, today - st.wild.get("day", today))
+        st.wild["day"] = today
 
     def _poison_step(self) -> bool:
         """The setting `field_poison`: every fourth step costs the poisoned
@@ -1277,8 +1290,8 @@ class OverworldScene(Scene):
         if rod is None or not self._enc_table(ROD_METHOD[rod]):
             return False
         self.game.audio.play_sfx("confirm")
-        if st.first_able() and st.rng.random() < 0.5 \
-                and self._roll_encounter(ROD_METHOD[rod]):
+        if st.first_able() and st.rng.random() < field_abilities.bite_chance(
+                self.game, 0.5) and self._roll_encounter(ROD_METHOD[rod]):
             return True
         self.game.push(DialogScene(self.game, ["Not even a nibble..."]))
         return True
@@ -1387,15 +1400,7 @@ class OverworldScene(Scene):
                             player_z=player_z)
         else:
             self.map.draw(surf, cam_x, cam_y, over=True, player_z=player_z)
-        tint = {"rain": (40, 70, 130, 60), "sandstorm": (180, 150, 70, 60),
-                "hail": (200, 220, 240, 55), "sun": (255, 220, 120, 35)}.get(
-                    self.weather())
-        if tint:
-            overlay = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
-            overlay.fill(tint)
-            surf.blit(overlay, (0, 0))
-        if self.weather_fx is not None:
-            self.weather_fx.draw(surf)
+        self.sky.draw(surf)
         day = daytime.tint(self.game.time_phase())
         if day[3]:
             dov = pygame.Surface(surf.get_size(), pygame.SRCALPHA)

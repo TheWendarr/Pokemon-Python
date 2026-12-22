@@ -2,23 +2,25 @@
 timed text, HP, faint, throw, catch, EXP and level-up steps."""
 from __future__ import annotations
 
+import random
+
 from ..battle.engine import Phase
 from ..battle.events import E
 from ..battle.state import P1, P2
 from ..cli.battle_demo import format_event
-from ..core import friendship
+from ..core import friendship, pokerus
 from ..core.breeding import POWER_ITEMS
 from ..core.ids import Status, Volatile
 from ..core.experience import battle_exp, exp_total
 from ..core.pokemon import gain_exp
-from . import anim
+from . import anim, field_abilities, seals
 from .battle_doubles import side_of
 from .battle_fx import fx_timing
 from .battle_timing import (CATCH_BREAK_DUR, CATCH_CLICK_DUR,
                             CATCH_SHAKE_DUR, CATCH_THROW_DUR, EXP_FILL_DUR,
                             FAINT_DUR, FLASH_DUR, FX_STEP_DUR, HP_LERP,
                             HP_SNAP, INTRO_DUR, LEVELUP_DUR, LUNGE_DUR,
-                            LUNGE_HIT, THROW_DUR)
+                            LUNGE_HIT, THROW_ARC, THROW_DUR)
 from .config import LOGICAL_W, SCALE as S
 
 TRAINER_SLIDE_DUR = 16   # frames for trainer art to leave / come back
@@ -150,7 +152,9 @@ class TimelineMixin:
                 if side is not None:
                     self.steps.append({"kind": "banner", "side": side,
                                        "ability": d.get("ability"),
-                                       "item": d.get("item")})
+                                       "item": d.get("item"),
+                                       "looks": d.get("looks"),
+                                       "name": d.get("pokemon")})
                 self._say(format_event(ev))
             elif t in (E.WEATHER_START, E.WEATHER_DAMAGE, E.WEATHER_END):
                 if t == E.WEATHER_END:
@@ -208,7 +212,8 @@ class TimelineMixin:
                 mon = (self.eng.parties[side_of(side)][pi]
                        if pi is not None else self._mon(side))
                 step = {"side": side, "mon": mon, "hp": d.get("hp"),
-                        "cry": self._cry_for(mon)}
+                        "cry": self._cry_for(mon, d.get("looks")),
+                        "looks": d.get("looks"), "name": name or mon.name}
                 if side_of(side) == P1:              # player throws a ball
                     who = self.eng.owners.get(P1)
                     self._say(f"{self.partner['name']} sent out {name}!"
@@ -415,6 +420,8 @@ class TimelineMixin:
             gains[power] = gains.get(power, 0) + 4
         if ps.held_item == "macho-brace":
             gains = {k: v * 2 for k, v in gains.items()}
+        if ps.pokerus:                      # even once it is over
+            gains = {k: v * 2 for k, v in gains.items()}
         total = sum(ps.evs.values())
         for stat, amount in gains.items():
             if total >= 510:
@@ -484,6 +491,13 @@ class TimelineMixin:
                 box, _ = st.pc.append(mon)
                 self._say_page([f"{mon.name} was sent to "
                                 f"{st.pc.boxes[box].name} on the PC."])
+        if self.eng.winner == P1:
+            for m, item in field_abilities.find_items(self.game):
+                self._say_page([f"{m.name} found one "
+                                f"{self.game.data.item(item).name}!"])
+        if self.eng.winner != P2 and self.game.setting("pokerus", False):
+            pokerus.after_battle(st.party, random.Random(
+                f"{st.trainer_id}:{st.steps}:{st.playtime}"))
         # Filter to valid evos (P1 won, mon still conscious).
         # The cutscene (EvolutionScene) handles the evolve() call and text.
         self._pending_evos = [
@@ -526,6 +540,10 @@ class TimelineMixin:
     def update(self) -> None:
         self.t += 1                              # frame counter (cursor bob)
         self._tick_effects()                     # banners, weather, low HP
+        for key, burst in list(self.bursts.items()):
+            burst.update()
+            if burst.done:
+                del self.bursts[key]
         if self.intro_t < INTRO_DUR:
             self.intro_t += 1                    # timeline starts after it
             return
@@ -593,9 +611,13 @@ class TimelineMixin:
             return self.anim is None
         return True
 
-    @staticmethod
-    def _cry_for(mon):
-        return getattr(mon.state.species, "dex", 0) or 0
+    def _cry_for(self, mon, looks=None):
+        sp = self.game.data.species(looks) if looks else mon.state.species
+        return getattr(sp, "dex", 0) or 0
+
+    def _identity(self, key, bp) -> tuple[str, str]:
+        """(species id, name) a battler is drawn as."""
+        return self.shown.get(key) or (bp.state.species_id, bp.name)
 
     def _show_battler(self, step) -> None:
         """A send-out puts this battler on show, at the HP it came in at."""
@@ -603,6 +625,8 @@ class TimelineMixin:
         mon = step.get("mon") or self._mon(s)
         self.revealed[s] = True
         self.display_mon[s] = mon
+        self.shown[s] = (step.get("looks") or mon.state.species_id,
+                         step.get("name") or mon.name)
         self.faint[s] = 0.0
         hp = step.get("hp")
         v = float(mon.current_hp if hp is None else hp)
@@ -675,6 +699,8 @@ class TimelineMixin:
                              "from": self.portrait_off, "to": step["to"]}
             elif kind == "banner":
                 self._add_banner(step)
+                if step.get("looks"):
+                    self.shown[step["side"]] = (step["looks"], step["name"])
                 self.cur = None
                 continue
             elif kind == "gust":
@@ -690,6 +716,11 @@ class TimelineMixin:
                 self._show_battler(step)
                 self.anim = {"type": "throw", "side": s,
                              "t": 0, "dur": THROW_DUR}
+                stuck = seals.on_ball(self.game.state, step["mon"].state) \
+                    if side_of(s) == P1 else []
+                if stuck:
+                    self.bursts[s] = seals.Burst(
+                        stuck, delay=THROW_ARC, font=self.game.assets.font_big)
             elif kind == "exp":
                 span = abs(step["to"] - step["from"])
                 dur = max(20, int(span * EXP_FILL_DUR))

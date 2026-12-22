@@ -5,6 +5,9 @@ Adding an ability or item usually means touching only this file.
 """
 from __future__ import annotations
 
+from dataclasses import replace
+
+from ..core.stats import calc_all_stats
 from .events import E, Event
 
 CHOICE_ITEMS = ("choice-band", "choice-specs", "choice-scarf")
@@ -213,7 +216,12 @@ IMPLEMENTED_ABILITIES = frozenset({
     "arena-trap",       # traps non-Flying/Levitate foes
     "truant",           # can only act every other turn
     "magic-bounce",     # reflects status moves
-    "harvest",          # registered (pinch berries not yet implemented)
+    "harvest",          # regrows an eaten berry
+    "air-lock", "bad-dreams", "color-change", "defeatist", "flare-boost",
+    "flower-gift", "forecast", "heatproof", "illusion", "imposter",
+    "multitype", "normalize", "slow-start", "stall", "teravolt",
+    "toxic-boost", "turboblaze", "victory-star", "wonder-guard", "zen-mode",
+    "honey-gather",     # finds honey after a battle (pkmn/game/field_abilities)
 })
 
 # Held items with battle behavior in this module / deal_damage.
@@ -299,15 +307,140 @@ def held(bp) -> str:
     return bp.state.held_item or ""
 
 
+# ── who else is on the field ─────────────────────────────────────────
+def on_field(eng, side: str) -> list:
+    return [bp for bp in (eng.parties[side][i] for i in eng.field(side))
+            if not bp.fainted]
+
+
+def foes(eng, bp) -> list:
+    """The opponents standing on the field."""
+    return on_field(eng, "p2" if eng.side_of(bp) == "p1" else "p1")
+
+
+def ally(bp):
+    """The partner standing beside `bp` in a double battle, or None."""
+    eng = getattr(bp, "eng", None)
+    if eng is None or eng.format != "double":
+        return None
+    return next((b for b in on_field(eng, eng.side_of(bp)) if b is not bp),
+                None)
+
+
+def ally_has(bp, *names) -> bool:
+    mate = ally(bp)
+    return mate is not None and abil(mate) in names
+
+
+def weather_at(bp) -> str | None:
+    """The weather `bp` feels; None outside a battle."""
+    eng = getattr(bp, "eng", None)
+    return eng.weather if eng is not None else None
+
+
 def suppress_weather(eng) -> bool:
     """True if Cloud Nine or Air Lock suppresses weather effects."""
-    for side in ("p1", "p2"):
-        try:
-            if abil(eng.active(side)) in ("cloud-nine", "air-lock"):
-                return True
-        except Exception:
-            pass
+    return any(abil(bp) in ("cloud-nine", "air-lock")
+               for side in ("p1", "p2") for bp in on_field(eng, side))
+
+
+# ── what a battler is ────────────────────────────────────────────────
+WEATHER_TYPES = {"sun": "fire", "rain": "water", "hail": "ice",
+                 "sandstorm": "rock"}
+# base stats of Zen Mode's other form (HP doesn't change)
+ZEN_STATS = {"hp": 105, "attack": 30, "defense": 105, "special_attack": 140,
+             "special_defense": 105, "speed": 55}
+MOLD_BREAKERS = ("mold-breaker", "teravolt", "turboblaze")
+# abilities that belong to their holder: never copied, swapped or replaced
+BOUND = ("multitype", "illusion", "zen-mode")
+UNCOPIED = BOUND + ("trace", "forecast", "flower-gift", "imposter",
+                    "wonder-guard")
+
+
+def own_types(bp):
+    """The types an ability gives its holder, or None."""
+    a = abil(bp)
+    if a == "multitype":
+        item = held(bp)
+        return (TYPE_BOOST_ITEMS[item] if item.endswith("-plate")
+                else "normal",)
+    if a == "forecast" and bp.species.id == "castform":
+        t = WEATHER_TYPES.get(weather_at(bp))
+        return (t,) if t and t != "rock" else ("normal",)
+    if bp.vol.zen:
+        return tuple(dict.fromkeys((*bp.species.types, "psychic")))
+    return None
+
+
+def weight(bp) -> float:
+    """In kg, as Heavy Metal and Light Metal leave it."""
+    kg = bp.data.weight(bp.species)
+    return kg * {"heavy-metal": 2, "light-metal": 0.5}.get(abil(bp), 1)
+
+
+def retyped(user, move, weather=None):
+    """`move` with the type it has when `user` uses it."""
+    t = None
+    if move.id == "techno-blast":
+        t = techno_blast_type(user)
+    elif move.id == "judgment" and held(user).endswith("-plate"):
+        t = TYPE_BOOST_ITEMS[held(user)]
+    elif move.id == "weather-ball":
+        t = WEATHER_TYPES.get(weather)
+    if abil(user) == "normalize" and move.type != "typeless":
+        t = "normal"
+    return replace(move, type=t) if t and t != move.type else move
+
+
+def opposite(a, b) -> bool:
+    """Of opposite genders: what Attract, Cute Charm and Rivalry look at."""
+    return {a.state.gender, b.state.gender} == {"male", "female"}
+
+
+def trapped(eng, bp) -> bool:
+    """Does a foe's ability keep `bp` from switching out?"""
+    if held(bp) == "shed-shell":
+        return False
+    for foe in foes(eng, bp):
+        a = abil(foe)
+        if a == "shadow-tag" and abil(bp) != "shadow-tag" \
+                or a == "magnet-pull" and "steel" in bp.types \
+                or a == "arena-trap" and is_grounded(bp, eng.gravity_turns):
+            return True
     return False
+
+
+def disguise(eng, side: str, bp) -> None:
+    """Illusion: come out looking like the last able party member."""
+    bp.disguise = None
+    if abil(bp) != "illusion":
+        return
+    who, party = eng.owners.get(side), eng.parties[side]
+    me = party.index(bp)
+    able = [i for i, b in enumerate(party) if (not b.fainted or b is bp)
+            and not b.state.egg and (not who or who[i] == who[me])]
+    if able and able[-1] != me:
+        bp.disguise = party[able[-1]].state
+
+
+def looks(bp) -> dict:
+    """For the renderer: whose picture to show, if not its own."""
+    if bp.disguise is not None:
+        return {"looks": bp.disguise.species_id}
+    return {"looks": bp.species.id} if bp.vol.transformed else {}
+
+
+def weather_changed(eng, events) -> None:
+    """Forecast follows the weather."""
+    for side in ("p1", "p2"):
+        for bp in on_field(eng, side):
+            if abil(bp) == "forecast" and bp.species.id == "castform":
+                form = bp.types[0]
+                if form != (bp.vol.form or "normal"):
+                    events.append(eng.event(E.ABILITY, bp, {
+                        "ability": "forecast", "pokemon": bp.name,
+                        "type": form}))
+                bp.vol.form = form
 
 
 def powder_immune(bp) -> bool:
@@ -348,6 +481,13 @@ def attack_stat_mod(attacker, move) -> float:
             m *= 1.5
         if a == "hustle":
             m *= 1.5
+        if a == "toxic-boost" and attacker.status in ("poison", "toxic"):
+            m *= 1.5
+        if a == "slow-start" and attacker.vol.slow_start > 0:
+            m *= 0.5
+        if weather_at(attacker) == "sun" and (
+                a == "flower-gift" or ally_has(attacker, "flower-gift")):
+            m *= 1.5
         if it == "muscle-band":
             m *= 1.1
         # Species items (physical attack)
@@ -368,7 +508,11 @@ def attack_stat_mod(attacker, move) -> float:
     else:  # special
         if it == "choice-specs":
             m *= 1.5
-        if a == "solar-power" and getattr(attacker, "_weather_ref", None) == "sun":
+        if a == "solar-power" and weather_at(attacker) == "sun":
+            m *= 1.5
+        if a == "flare-boost" and attacker.status == "burn":
+            m *= 1.5
+        if a in ("plus", "minus") and ally_has(attacker, "plus", "minus"):
             m *= 1.5
         if it == "wise-glasses":
             m *= 1.1
@@ -386,6 +530,8 @@ def attack_stat_mod(attacker, move) -> float:
         if it == "lustrous-orb" and sid == "palkia" \
                 and move.type in ("water", "dragon"):
             m *= 1.2
+    if a == "defeatist" and attacker.current_hp * 2 <= attacker.max_hp:
+        m *= 0.5
     return m
 
 
@@ -398,6 +544,11 @@ def power_mod(attacker, defender, move, weather) -> float:
         m *= 1.5
     if abil(defender) == "thick-fat" and move.type in ("fire", "ice"):
         m *= 0.5
+    if abil(defender) == "heatproof" and move.type == "fire":
+        m *= 0.5
+    if a == "rivalry" and "genderless" not in (attacker.state.gender,
+                                               defender.state.gender):
+        m *= 0.75 if opposite(attacker, defender) else 1.25
     if weather == "sun":
         if move.type == "fire":
             m *= 1.5
@@ -491,6 +642,9 @@ def spdef_mod(defender, move, weather) -> float:
         m *= 1.5
     if it == "eviolite" and defender.species.evolves_to:
         m *= 1.5
+    if weather == "sun" and (abil(defender) == "flower-gift"
+                             or ally_has(defender, "flower-gift")):
+        m *= 1.5
     sid = getattr(getattr(defender, "species", None), "id", "")
     if it == "soul-dew" and sid in ("latios", "latias") and move.category == "special":
         m *= 1.5
@@ -509,6 +663,8 @@ def defender_damage_mod(defender, eff: float) -> float:
     if a in ("multiscale", "shadow-shield") \
             and defender.current_hp == defender.max_hp:
         m *= 0.5
+    if ally_has(defender, "friend-guard"):
+        m *= 0.75
     return m
 
 
@@ -545,6 +701,8 @@ def speed_mod(bp, weather) -> float:
     if abil(bp) == "quick-feet" and bp.status:
         m *= 1.5
     if it == "iron-ball":
+        m *= 0.5
+    if abil(bp) == "slow-start" and bp.vol.slow_start > 0:
         m *= 0.5
     sid = getattr(getattr(bp, "species", None), "id", "")
     if it == "quick-powder" and sid == "ditto":
@@ -589,9 +747,14 @@ def confusion_blocked(bp) -> bool:
     return abil(bp) == "own-tempo"
 
 
-def immunity_or_absorb(defender, move):
+def immunity_or_absorb(defender, move, attacker=None):
     """'immune' | 'absorb' | None, for ability/item-based type interactions."""
     a = abil(defender)
+    if a == "wonder-guard" and move.is_damaging and move.type != "typeless" \
+            and defender.data.effectiveness(move.type, defender.types) <= 1:
+        return "immune"
+    if a == "telepathy" and attacker is not None and ally(defender) is attacker:
+        return "immune"
     it = held(defender)
     # Ring Target removes ALL type immunities for this defender
     ring_target = (it == "ring-target")
@@ -655,6 +818,11 @@ def sand_immune(bp) -> bool:
     return (any(t in ("rock", "ground", "steel") for t in bp.types)
             or abil(bp) in SAND_IMMUNE_ABILITIES
             or abil(bp) == "magic-guard")
+
+
+def hail_immune(bp) -> bool:
+    return "ice" in bp.types or abil(bp) in ("ice-body", "snow-cloak",
+                                              "overcoat", "magic-guard")
 
 
 def magic_guard(bp) -> bool:
@@ -937,7 +1105,8 @@ def techno_blast_type(user) -> str | None:
 def on_contact(eng, attacker, defender, events) -> None:
     """Defender's contact abilities/items punish the attacker."""
     a = abil(defender)
-    if a in ("rough-skin", "iron-barbs") and not attacker.fainted:
+    if a in ("rough-skin", "iron-barbs") and not attacker.fainted \
+            and not magic_guard(attacker):
         dmg = max(1, attacker.max_hp // 8)
         attacker.take_damage(dmg)
         events.append(eng.event(E.ABILITY, defender,
@@ -949,7 +1118,8 @@ def on_contact(eng, attacker, defender, events) -> None:
                                  "crit": False, "effectiveness": 1.0}))
         eng.announce_faint(attacker, events)
     # Rocky Helmet: attacker takes 1/6 max HP
-    if held(defender) == "rocky-helmet" and not attacker.fainted:
+    if held(defender) == "rocky-helmet" and not attacker.fainted \
+            and not magic_guard(attacker):
         dmg = max(1, attacker.max_hp // 6)
         attacker.take_damage(dmg)
         events.append(eng.event(E.ITEM_HELD, defender,
@@ -993,16 +1163,10 @@ def on_contact(eng, attacker, defender, events) -> None:
             events.append(eng.event(E.ABILITY, attacker,
                                     {"ability": "mummy", "pokemon": attacker.name,
                                      "overridden": True}))
-    # Stench: 10% chance to flinch the attacker (if they haven't moved yet)
-    if a == "stench" and not attacker.fainted and not attacker.vol.has_moved:
-        if eng.rng.randint(1, 100) <= 10:
-            if abil(attacker) != "inner-focus":
-                attacker.vol.flinched = True
-                events.append(eng.event(E.ABILITY, defender,
-                                        {"ability": "stench", "pokemon": defender.name}))
     # Cute Charm: 30% chance to infatuate the attacker
     if a == "cute-charm" and not attacker.fainted \
-            and not attacker.vol.infatuated and abil(attacker) != "oblivious":
+            and not attacker.vol.infatuated and abil(attacker) != "oblivious" \
+            and opposite(attacker, defender):
         if eng.rng.randint(1, 100) <= 30:
             attacker.vol.infatuated = True
             events.append(eng.event(E.ABILITY, defender,
@@ -1011,7 +1175,8 @@ def on_contact(eng, attacker, defender, events) -> None:
                                     {"pokemon": attacker.name, "start": True,
                                      "infatuated": True}))
     # Aftermath: if the defender fainted from this contact hit, deal 25% to attacker
-    if a == "aftermath" and defender.fainted and not attacker.fainted:
+    if a == "aftermath" and defender.fainted and not attacker.fainted \
+            and not magic_guard(attacker) and not damp(eng):
         dmg = max(1, attacker.max_hp // 4)
         attacker.take_damage(dmg)
         events.append(eng.event(E.ABILITY, defender,
@@ -1022,13 +1187,13 @@ def on_contact(eng, attacker, defender, events) -> None:
                                  "max_hp": attacker.max_hp,
                                  "crit": False, "effectiveness": 1.0}))
         eng.announce_faint(attacker, events)
-    # Poison Touch: 30% chance to poison the attacker
-    if a == "poison-touch" and not attacker.fainted and not attacker.status:
-        if eng.rng.randint(1, 100) <= 30:
-            from .moves import apply_status
-            if apply_status(eng, attacker, "poison", events):
-                events.insert(-1, eng.event(E.ABILITY, defender,
-                                            {"ability": "poison-touch", "pokemon": defender.name}))
+    # Poison Touch: the attacker's own touch poisons, 30% of the time
+    if abil(attacker) == "poison-touch" and not defender.fainted \
+            and not defender.status and eng.rng.randint(1, 100) <= 30:
+        from .moves import apply_status
+        if apply_status(eng, defender, "poison", events):
+            events.insert(-1, eng.event(E.ABILITY, attacker, {
+                "ability": "poison-touch", "pokemon": attacker.name}))
     # Pickpocket: steal attacker's item if defender has no item
     if a == "pickpocket" and not attacker.fainted \
             and not defender.state.held_item and attacker.state.held_item:
@@ -1039,16 +1204,6 @@ def on_contact(eng, attacker, defender, events) -> None:
             events.append(eng.event(E.ABILITY, defender,
                                     {"ability": "pickpocket", "pokemon": defender.name,
                                      "stolen_item": stolen}))
-    # Cursed Body: 30% chance to disable the move the attacker just used
-    if a == "cursed-body" and not attacker.fainted and attacker.vol.last_move:
-        if eng.rng.randint(1, 100) <= 30:
-            move_id = attacker.vol.last_move
-            slot = attacker.state.move_slot(move_id)
-            if slot is not None and slot.pp > 0:
-                attacker.vol.choice_lock = move_id  # reuse choice_lock as disable
-                events.append(eng.event(E.ABILITY, defender,
-                                        {"ability": "cursed-body", "pokemon": defender.name,
-                                         "disabled_move": move_id}))
     # Sticky Barb: transfers from defender to attacker on contact
     if held(defender) == "sticky-barb" and not attacker.fainted \
             and not attacker.state.held_item \
@@ -1070,15 +1225,62 @@ def on_contact(eng, attacker, defender, events) -> None:
                                  "infatuated": True}))
 
 
+def damp(eng) -> bool:
+    """Damp anywhere on the field: nothing explodes."""
+    return any(abil(bp) == "damp" for side in ("p1", "p2")
+               for bp in on_field(eng, side))
+
+
+def on_hit(eng, attacker, defender, move, events) -> None:
+    """Abilities that answer any damaging hit, contact or not."""
+    a = abil(defender)
+    if abil(attacker) == "stench" and not defender.fainted \
+            and not defender.vol.has_moved and move.effect.flinch_chance == 0 \
+            and abil(defender) != "inner-focus" \
+            and eng.rng.randint(1, 100) <= 10:
+        defender.vol.flinched = True
+    if a == "cursed-body" and not attacker.fainted \
+            and attacker.vol.disable_turns <= 0 and attacker.vol.last_move \
+            and eng.rng.randint(1, 100) <= 30:
+        attacker.vol.disabled_move = attacker.vol.last_move
+        attacker.vol.disable_turns = 4
+        events.append(eng.event(E.ABILITY, defender, {
+            "ability": "cursed-body", "pokemon": defender.name,
+            "disabled_move": attacker.vol.last_move}))
+    if a == "color-change" and not defender.fainted \
+            and move.type != "typeless" and tuple(defender.types) != (move.type,):
+        defender.vol.type_override = [move.type]
+        events.append(eng.event(E.ABILITY, defender, {
+            "ability": "color-change", "pokemon": defender.name,
+            "type": move.type}))
+
+
 def switch_in(eng, side: str, bp, events) -> None:
     a = abil(bp)
     foe_side = "p2" if side == "p1" else "p1"
+    if a == "slow-start":
+        bp.vol.slow_start = 5
+    if a in ("slow-start", "pressure") or a in MOLD_BREAKERS \
+            or a in ("cloud-nine", "air-lock"):
+        events.append(eng.event(E.ABILITY, bp,
+                                {"ability": a, "pokemon": bp.name}, side=side))
+    if a == "imposter":
+        foe = next(iter(foes(eng, bp)), None)
+        if foe is not None and not foe.vol.transformed \
+                and foe.disguise is None and foe.vol.substitute_hp <= 0:
+            bp.transform_into(foe)
+            events.append(eng.event(E.ABILITY, bp, {
+                "ability": "imposter", "pokemon": bp.name,
+                "target": foe.name, **looks(bp)}, side=side))
+            return
     if a == "intimidate":
-        foe = eng.active(foe_side)
-        if not foe.fainted:
-            events.append(eng.event(E.ABILITY, bp,
-                                    {"ability": "intimidate", "pokemon": bp.name}, side=side))
-            applied = foe.modify_stage("attack", -1)
+        events.append(eng.event(E.ABILITY, bp,
+                                {"ability": "intimidate", "pokemon": bp.name}, side=side))
+        for foe in foes(eng, bp):
+            if foe.vol.substitute_hp > 0:
+                continue
+            blocked = abil(foe) in ("clear-body", "white-smoke", "hyper-cutter")
+            applied = 0 if blocked else foe.modify_stage("attack", -1)
             if applied:
                 events.append(eng.event(E.STAT_CHANGE, foe,
                                         {"pokemon": foe.name, "stat": "attack",
@@ -1088,8 +1290,10 @@ def switch_in(eng, side: str, bp, events) -> None:
                 events.append(eng.event(E.STAT_CHANGE_FAILED, foe,
                                         {"pokemon": foe.name, "stat": "attack",
                                          "direction": "lower"}))
+            if applied:
+                on_defiant_competitive(eng, foe, "attack", -1, True, events)
     w = WEATHER_SETTERS.get(a)
-    if w and eng.weather != w:
+    if w and eng.raw_weather != w:
         events.append(eng.event(E.ABILITY, bp, {"ability": a, "pokemon": bp.name}, side=side))
         eng.set_weather(w, -1, events)
     # Download: raises Atk if foe Def < SpDef, else SpAtk
@@ -1113,11 +1317,13 @@ def switch_in(eng, side: str, bp, events) -> None:
         foe = eng.active(foe_side)
         if not foe.fainted:
             foe_abil = abil(foe)
-            if foe_abil and foe_abil != "trace":
+            if foe_abil and foe_abil not in UNCOPIED:
                 bp.vol.ability_override = foe_abil
                 events.append(eng.event(E.ABILITY, bp,
                                         {"ability": "trace", "pokemon": bp.name,
                                          "traced": foe_abil}, side=side))
+                switch_in(eng, side, bp, events)       # what it does on entry
+                return
     # Frisk: reveal foe's held item
     if a == "frisk":
         foe = eng.active(foe_side)
@@ -1172,6 +1378,8 @@ def switch_in(eng, side: str, bp, events) -> None:
         if not foe.fainted:
             events.append(eng.event(E.ABILITY, bp,
                                     {"ability": "unnerve", "pokemon": bp.name}, side=side))
+    if a == "forecast":
+        weather_changed(eng, events)
     # Air Balloon: activate ground immunity on switch-in
     if held(bp) == "air-balloon":
         bp.vol.air_balloon_active = True
@@ -1240,14 +1448,7 @@ def on_switch_out(bp, events, side, slot=None) -> None:
 
 def _unnerved(eng, bp) -> bool:
     """True if a foe with Unnerve is on the field, suppressing berry use."""
-    for side in ("p1", "p2"):
-        try:
-            foe = eng.active(side)
-            if foe is not bp and not foe.fainted and abil(foe) == "unnerve":
-                return True
-        except Exception:
-            pass
-    return False
+    return any(abil(foe) == "unnerve" for foe in foes(eng, bp))
 
 
 def check_hp_berry(eng, bp, events) -> None:
@@ -1440,6 +1641,54 @@ def end_of_turn(eng, side: str, bp, events) -> None:
         events.append(eng.event(E.STATUS_CURED, bp,
                                 {"pokemon": bp.name, "status": cured,
                                  "ability": "hydration"}, side=side))
+    # Healer: 30% chance to cure the partner's status
+    if a == "healer" and ally(bp) is not None and ally(bp).status \
+            and eng.rng.randint(1, 100) <= 30:
+        mate = ally(bp)
+        cured, mate.status, mate.vol.toxic_counter = mate.status, None, 0
+        events.append(eng.event(E.ABILITY, bp, {"ability": "healer",
+                                                "pokemon": bp.name}, side=side))
+        events.append(eng.event(E.STATUS_CURED, mate, {"pokemon": mate.name,
+                                                       "status": cured}))
+    # Harvest: an eaten berry grows back, half the time (always in sun)
+    if a == "harvest" and not bp.state.held_item \
+            and (bp.vol.last_used_item or "").endswith("-berry") \
+            and (eng.weather == "sun" or eng.rng.randint(1, 2) == 1):
+        bp.state.held_item = bp.vol.last_used_item
+        events.append(eng.event(E.ABILITY, bp, {
+            "ability": "harvest", "pokemon": bp.name,
+            "item_back": bp.state.held_item}, side=side))
+    # Bad Dreams: sleeping foes lose 1/8
+    if a == "bad-dreams":
+        for foe in foes(eng, bp):
+            if foe.status != "sleep" or magic_guard(foe):
+                continue
+            dmg = max(1, foe.max_hp // 8)
+            foe.take_damage(dmg)
+            events.append(eng.event(E.ABILITY, bp, {
+                "ability": "bad-dreams", "pokemon": bp.name}, side=side))
+            events.append(eng.event(E.STATUS_DAMAGE, foe, {
+                "pokemon": foe.name, "status": "bad-dreams", "amount": dmg,
+                "remaining_hp": foe.current_hp}))
+            eng.announce_faint(foe, events)
+    # Slow Start wears off after five turns
+    if bp.vol.slow_start > 0:
+        bp.vol.slow_start -= 1
+        if bp.vol.slow_start == 0:
+            events.append(eng.event(E.ABILITY, bp, {
+                "ability": "slow-start", "pokemon": bp.name, "over": True},
+                side=side))
+    # Zen Mode: another form at half HP or less
+    zen = a == "zen-mode" and bp.current_hp * 2 <= bp.max_hp
+    if zen != bp.vol.zen and not bp.fainted:
+        bp.vol.zen, bp.vol.stats = zen, None
+        if zen:
+            s = bp.state
+            bp.vol.stats = calc_all_stats(ZEN_STATS, s.ivs, s.evs, s.level,
+                                          bp.data.natures[s.nature.lower()])
+            bp.vol.stats["hp"] = s.max_hp
+        events.append(eng.event(E.ABILITY, bp, {
+            "ability": "zen-mode", "pokemon": bp.name, "zen": zen}, side=side))
     # Moody: +2 one random stat, -1 another random stat each turn
     if a == "moody" and not bp.fainted:
         from ..data.models import STAGE_KEYS

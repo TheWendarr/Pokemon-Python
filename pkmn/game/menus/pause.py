@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pygame
 
-from .. import keybinds, poketch
+from .. import keybinds, poketch, seals
 from ..config import A, B, LOGICAL_H, LOGICAL_W, SCALE as S
 from ..dialog import BOX_BORDER, draw_box, draw_panel, PANEL_DARK, TEXT
 from ..scene import Scene
@@ -32,6 +32,7 @@ _PAUSE_ACCENTS = {
     "RETIRE":   (134,  96,  60),
     "CARD":     (120, 160, 232),
     "POKETCH":  (120, 176, 104),
+    "SEALS":    (240, 152, 120),
     "PHONE":    (232, 128, 176),
     "CLOSE":    ( 80,  88, 100),
 }
@@ -55,6 +56,7 @@ class PauseScene(Scene):
             ("MAP",) if game.feature("region_map", False) else ()) + (
             ("CARD",) if game.feature("trainer_card", False) else ()) + (
             ("POKETCH",) if poketch.has(game.state) else ()) + (
+            ("SEALS",) if game.state.seals else ()) + (
             ("PHONE",) if game.feature("phone", False) else ()) + (
             ("FLY",) if (game.feature("fly", False) and game.state.can_fly) else ()
         ) + (("RETIRE",) if game.state.safari else ()) + ("CLOSE",)
@@ -80,6 +82,8 @@ class PauseScene(Scene):
                 self.game.push(TrainerCardScene(self.game))
             elif pick == "POKETCH":
                 self.game.push(poketch.PoketchScene(self.game))
+            elif pick == "SEALS":
+                self.game.push(seals.SealScene(self.game))
             elif pick == "MAP":
                 self.game.push(TownMapScene(self.game))
             elif pick == "RETIRE":

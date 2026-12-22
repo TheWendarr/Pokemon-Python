@@ -181,7 +181,8 @@ class Follower(Thing):
         if mon.current_hp * 4 <= mon.max_hp:
             return f"{mon.name} is worn out and about to fall over."
         lines = list(next(ls for least, ls in MOODS if mon.friendship >= least))
-        weather = WEATHER.get(self.ow.weather())
+        weather = WEATHER.get(self.ow.battle_weather()
+                              or self.ow.weather())
         if weather and mon.friendship >= 70:
             lines += [weather] * 2
         return self.rng.choice(lines).replace("{mon}", mon.name)

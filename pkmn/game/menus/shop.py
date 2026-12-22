@@ -6,6 +6,7 @@ import pygame
 from ..config import A, B, SCALE as S
 from ..dialog import BOX_BORDER, draw_box, TEXT
 from ..scene import Scene
+from ..seals import SEALS, give
 from ..ui import draw_cursor
 from .common import nav_list
 
@@ -21,6 +22,11 @@ class ShopScene(Scene):
         self.buy_rows = []
         for iid in item_ids:
             it = game.data.item(iid)
+            if iid in SEALS:                # goes into the seal case
+                seal = SEALS[iid]
+                self.buy_rows.append((iid, seal["name"], int(
+                    (prices or {}).get(iid, seal["price"]))))
+                continue
             if it is None:
                 continue
             price = int((prices or {}).get(iid, it.cost or 100))
@@ -28,6 +34,11 @@ class ShopScene(Scene):
         self.mode = "menu"            # menu | buy | sell
         self.cursor = 0
         self.note = "Welcome! What'll it be?"
+
+    def _owned(self, iid) -> int:
+        st = self.game.state
+        return st.seals.get("case", {}).get(iid, 0) if iid in SEALS \
+            else st.bag.get(iid, 0)
 
     def _sell_rows(self):
         rows = []
@@ -62,7 +73,10 @@ class ShopScene(Scene):
                 iid, name, price = self.buy_rows[min(self.cursor, n - 1)]
                 if st.money >= price:
                     st.money -= price
-                    st.bag[iid] = st.bag.get(iid, 0) + 1
+                    if iid in SEALS:
+                        give(st, {iid: 1})
+                    else:
+                        st.bag[iid] = st.bag.get(iid, 0) + 1
                     self.note = f"Bought a {name}!"
                 else:
                     self.note = "You can't afford that."
@@ -83,7 +97,7 @@ class ShopScene(Scene):
         if self.mode == "menu":
             rows = ["BUY", "SELL", "EXIT"]
         elif self.mode == "buy":
-            rows = [f"{n:<14} ${p}  (x{self.game.state.bag.get(i, 0)})"
+            rows = [f"{n:<14} ${p}  (x{self._owned(i)})"
                     for i, n, p in self.buy_rows] or ["(nothing)"]
         else:
             rows = [f"{n:<14} ${p}  (x{q})"

@@ -24,7 +24,8 @@ from ..battle.tactics import parse_items
 from ..core.evolution import KEYS as EVOLUTION_KEYS, SITES as EVOLUTION_SITES
 from ..core.ids import Capability, status_id
 from ..data.repository import GameData
-from ..game import elevation, partners, poketch, rematch, safari, theme
+from ..game import (elevation, partners, poketch, rematch, ribbons, safari,
+                    seals, theme, weather)
 from ..game.assets import Assets
 from ..game.daytime import PHASES
 from ..game.follower import FOLDER
@@ -278,9 +279,10 @@ class Lint:
             except Exception:
                 self.err(f"maps/{mid}", f"no {BASE_LAYER!r} layer")
             props = getattr(tm, "properties", {}) or {}
-            w = props.get("weather")
-            if w and w not in WEATHERS:
-                self.err(f"maps/{mid}", f"unknown weather {w!r}")
+            try:
+                weather.parse(props.get("weather"))
+            except ValueError as e:
+                self.err(f"maps/{mid}", str(e))
             for key in props:
                 if key not in MAP_PROPS:
                     self.warn(f"maps/{mid}", f"unknown map property {key!r}")
@@ -480,6 +482,23 @@ class Lint:
                         if a not in poketch.APPS:
                             self.err(where, f"unknown Poketch app {a!r} "
                                             f"(known: {', '.join(poketch.APPS)})")
+                if "ribbon" in step:
+                    r = step["ribbon"]
+                    r = r if isinstance(r, dict) else {"id": r}
+                    if r.get("id") not in ribbons.known(self.manifest):
+                        self.err(where, f"unknown ribbon {r.get('id')!r}")
+                    if r.get("who", "lead") not in ("lead", "party"):
+                        self.err(where, "ribbon: who is lead or party")
+                for sid in seals.ids_of(step.get("give_seals") or []):
+                    if sid not in seals.SEALS:
+                        self.err(where, f"unknown seal {sid!r}")
+                if "weather" in step:
+                    w = step["weather"]
+                    w = w if isinstance(w, dict) else {"kind": w}
+                    if w.get("kind") not in WEATHERS | {"none", "default"}:
+                        self.err(where, f"unknown weather {w.get('kind')!r}")
+                    if w.get("map") and w["map"] not in self.maps:
+                        self.err(where, f"weather on unknown map {w['map']!r}")
                 if "phone" in step:
                     p = step["phone"]
                     if not isinstance(p, dict) or not p or set(p) - {
@@ -528,10 +547,10 @@ class Lint:
                 if "choice" in step and not step["choice"].get("options"):
                     self.err(where, "choice with no options")
                 if "shop" in step:
-                    for iid in step["shop"].get("items", []):
-                        self.check_item(where, iid)
-                    for iid in step["shop"].get("prices", {}):
-                        self.check_item(where, iid)
+                    for iid in (*step["shop"].get("items", []),
+                                *step["shop"].get("prices", {})):
+                        if iid not in seals.SEALS:
+                            self.check_item(where, iid)
                 if "give_pokemon" in step:
                     g = step["give_pokemon"]
                     self.check_species(where, g.get("species", "?"),
@@ -653,6 +672,15 @@ class Lint:
                 self.err("game.json settings",
                          f"unknown setting {key!r} "
                          f"(known: {sorted(SETTINGS)})")
+        caps = m.get("settings", {}).get("obedience", False)
+        if not isinstance(caps, bool) and not (isinstance(caps, list) and all(
+                isinstance(c, int) for c in caps)):
+            self.err("game.json settings", "obedience is true, false or a "
+                                           "list of levels")
+        for rid, r in (m.get("ribbons") or {}).items():
+            if not isinstance(r, dict) or set(r) - ribbons.KEYS:
+                self.err(f"game.json ribbons[{rid}]",
+                         "takes name, text and color")
         for msg in theme.validate(m.get("theme")):
             self.err("game.json theme", msg)
         for text, bg, ratio in theme.low_contrast(m.get("theme")):

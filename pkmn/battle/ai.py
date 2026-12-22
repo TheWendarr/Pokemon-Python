@@ -11,7 +11,7 @@ from __future__ import annotations
 import random
 from typing import Optional
 
-from . import moves as movex
+from . import moves as movex, passives
 from .damage import calc_damage
 from .engine import BattleEngine
 from .state import MoveAction, RunAction, SwitchAction, other
@@ -89,7 +89,11 @@ class GreedyAI:
         hp = target.current_hp if hp_left is None else hp_left
         if hp <= 0:
             return 0.0
-        if not move.is_damaging or move.power is None:
+        if not move.is_damaging:
+            return 0.0
+        move = passives.retyped(user, move, eng.weather)
+        if passives.abil(target) == "wonder-guard" \
+                and passives.immunity_or_absorb(target, move, user) == "immune":
             return 0.0
         if move.type != "typeless" \
                 and eng.data.effectiveness(move.type, target.types) == 0:
@@ -109,8 +113,9 @@ class GreedyAI:
         if move_id in ("recharge", "struggle"):
             return 0.0
         move = eng.data.move(move_id)
-        if not move.is_damaging or move.power is None:
+        if not move.is_damaging:
             return 0.0
+        move = passives.retyped(user, move, eng.weather)
         dmg, _ = calc_damage(eng.data, user, target, move, rng=self._avg,
                              crit=False, weather=eng.weather)
         return dmg * (move.effect.min_hits or 1) * (move.accuracy or 100) / 100

@@ -172,8 +172,9 @@ def apply_ailment(eng, user: BattlePokemon, target: BattlePokemon,
         # Oblivious is immune to infatuation
         if passives.abil(target) == "oblivious":
             return
-        # Simplification: genders aren't modeled yet, so Attract always
-        # takes (documented in ARCHITECTURE.md).
+        if not passives.opposite(user, target):
+            events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
+            return
         if not target.vol.infatuated and not target.fainted:
             target.vol.infatuated = True
             events.append(eng.event(E.CONFUSED, target,
@@ -288,12 +289,19 @@ def deal_damage(eng, target: BattlePokemon, amount: int, events,
                                         {"ability": name, "pokemon": target.name,
                                          "endure": True}))
     dealt = target.take_damage(amount)
+    unmasked = target.disguise is not None and dealt > 0
+    if unmasked:                              # a hit breaks an Illusion
+        target.disguise = None
     ev = {"pokemon": target.name, "amount": dealt,
           "remaining_hp": target.current_hp, "max_hp": target.max_hp}
     if detail:
         ev.update({"crit": detail.get("crit", False),
                    "effectiveness": detail.get("effectiveness", 1.0)})
     events.append(eng.event(E.DAMAGE, target, ev))
+    if unmasked:
+        events.append(eng.event(E.ABILITY, target, {
+            "ability": "illusion", "pokemon": target.name,
+            "looks": target.species.id}))
     eng.announce_faint(target, events)
     if not target.fainted:
         passives.check_hp_berry(eng, target, events)
@@ -354,11 +362,9 @@ def execute_move(eng, side: str, move: MoveData, events,
         target = eng.active(other(side))
 
     # Mold Breaker: suppress the target's abilities for this move's duration
-    _mb = (passives.abil(user) == "mold-breaker"
+    _mb = (passives.abil(user) in passives.MOLD_BREAKERS
            and not move.targets_user and target is not None)
     if _mb:
-        events.append(eng.event(E.ABILITY, user,
-                                {"ability": "mold-breaker", "pokemon": user.name}, side=side))
         passives.mb_suppress(target)
 
     try:
@@ -368,13 +374,26 @@ def execute_move(eng, side: str, move: MoveData, events,
             passives.mb_clear(target)
 
 
+def _absorbed(eng, target, move, how: str, events) -> None:
+    """An ability takes the move in: heals, or raises something."""
+    if how == "flash-fire":
+        passives.on_flash_fire(eng, eng.side_of(target), target, move, events)
+    elif how == "absorb-raise":
+        passives.on_absorb_raise(eng, eng.side_of(target), target, move, events)
+    else:
+        events.append(eng.event(E.ABILITY, target,
+                                {"ability": passives.abil(target),
+                                 "pokemon": target.name}))
+        healed = target.heal(max(1, target.max_hp // 4))
+        if healed:
+            events.append(eng.event(E.HEAL, target,
+                                    {"pokemon": target.name, "amount": healed,
+                                     "remaining_hp": target.current_hp}))
+
+
 def _execute_move_inner(eng, side, move, events, power_mult, user, target):
-    # Techno Blast: Genesect's Drive changes the move's type
-    if move.id == "techno-blast":
-        import dataclasses as _dc
-        drive_type = passives.techno_blast_type(user)
-        if drive_type:
-            move = _dc.replace(move, type=drive_type)
+    # Normalize, Judgment, Weather Ball and Techno Blast change the type
+    move = passives.retyped(user, move, eng.weather)
     events.append(eng.event(E.MOVE_USED, user, {
             "pokemon": user.name, "move": move.name, "move_id": move.id,
             "type": move.type, "category": move.category,
@@ -424,6 +443,13 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
         if eng.data.effectiveness(move.type, target.types) == 0:
             events.append(eng.event(E.MOVE_IMMUNE, target, {"pokemon": target.name}))
             return
+        blocked = passives.immunity_or_absorb(target, move, user)
+        if blocked or passives.abil(target) == "sturdy":
+            events.append(eng.event(E.ABILITY, target,
+                                    {"ability": passives.abil(target),
+                                     "pokemon": target.name}))
+            events.append(eng.event(E.MOVE_IMMUNE, target, {"pokemon": target.name}))
+            return
         if target.level > user.level:
             events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
             return
@@ -437,7 +463,7 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
 
     # ── Damaging moves ──
     if move.is_damaging:
-        absorb = passives.immunity_or_absorb(target, move)
+        absorb = passives.immunity_or_absorb(target, move, user)
         if absorb == "immune":
             events.append(eng.event(E.ABILITY, target,
                                     {"ability": passives.abil(target),
@@ -445,25 +471,8 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
             events.append(eng.event(E.MOVE_IMMUNE, target,
                                     {"pokemon": target.name}))
             return
-        if absorb == "absorb":
-            events.append(eng.event(E.ABILITY, target,
-                                    {"ability": passives.abil(target),
-                                     "pokemon": target.name}))
-            if passives.abil(target) == "dry-skin":
-                # Dry Skin heals 25% on water hit
-                healed = target.heal(max(1, target.max_hp // 4))
-            else:
-                healed = target.heal(max(1, target.max_hp // 4))
-            if healed:
-                events.append(eng.event(E.HEAL, target,
-                                        {"pokemon": target.name, "amount": healed,
-                                         "remaining_hp": target.current_hp}))
-            return
-        if absorb == "flash-fire":
-            passives.on_flash_fire(eng, eng.side_of(target), target, move, events)
-            return
-        if absorb == "absorb-raise":
-            passives.on_absorb_raise(eng, eng.side_of(target), target, move, events)
+        if absorb:
+            _absorbed(eng, target, move, absorb, events)
             return
         eff_mult = (1.0 if move.type == "typeless"
                     else eng.data.effectiveness(move.type, target.types))
@@ -624,7 +633,8 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
                 if healed:
                     events.append(eng.event(E.DRAIN, user, {"pokemon": user.name, "amount": healed}, side=side))
         elif drain < 0 and total > 0 and not user.fainted:
-            if passives.abil(user) != "rock-head":
+            if passives.abil(user) != "rock-head" \
+                    and not passives.magic_guard(user):
                 rec = max(1, total * (-drain) // 100)
                 user.take_damage(rec)
                 events.append(eng.event(E.RECOIL, user, {"pokemon": user.name, "amount": rec,
@@ -634,6 +644,8 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
         # Contact abilities punish the attacker (but not through a substitute)
         if landed and "contact" in move.flags and not user.fainted and not sub_was_hit:
             passives.on_contact(eng, user, target, events)
+        if landed and total > 0 and not sub_was_hit:
+            passives.on_hit(eng, user, target, move, events)
 
         # Reactive held items after all hits
         if landed and total > 0 and not target.fainted:
@@ -708,7 +720,7 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
 
         # Life Orb recoil
         if landed and total > 0 and passives.held(user) == "life-orb" \
-                and not user.fainted:
+                and not user.fainted and not passives.magic_guard(user):
             rec = max(1, user.max_hp // 10)
             user.take_damage(rec)
             events.append(eng.event(E.ITEM_HELD, user, {"item": "life-orb",
@@ -761,6 +773,11 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
         events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name,
                                                        "reason": "assault-vest"}, side=side))
         return
+    if targets_foe and target is not user:     # Volt Absorb and its like
+        absorb = passives.immunity_or_absorb(target, move, user)
+        if absorb and absorb != "immune":
+            _absorbed(eng, target, move, absorb, events)
+            return
     if move.effect.ailment and move.effect.ailment in NONVOLATILE_AILMENTS:
         if eng.data.effectiveness(move.type, target.types) == 0:
             events.append(eng.event(E.MOVE_IMMUNE, target, {"pokemon": target.name}))
@@ -862,7 +879,7 @@ HANDLERS["detect"] = _protect
 
 def _weather_move(kind):
     def fn(eng, user, target, move, events):
-        if eng.weather == kind:
+        if eng.raw_weather == kind:
             events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
         else:
             duration = 8 if passives.WEATHER_ROCKS.get(passives.held(user)) == kind else 5
@@ -985,7 +1002,7 @@ def _explode(eng, user, target, move, events):
         eng.announce_faint(user, events)
 
     # Damp ability blocks explosion/self-destruct
-    if passives.abil(user) == "damp" or passives.abil(target) == "damp":
+    if passives.damp(eng):
         events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     if target.vol.protected:
@@ -1290,7 +1307,9 @@ def _ability_override(which):
     override (the underlying PokemonState is untouched)."""
     def fn(eng, user, target, move, events):
         new = which if which else passives.abil(user)
-        if not new or passives.abil(target) == new:
+        now = passives.abil(target)
+        if not new or now == new or now in passives.BOUND + ("truant",) \
+                or not which and new in passives.UNCOPIED:
             events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
             return
         target.vol.ability_override = new
@@ -1472,7 +1491,8 @@ def _spite(eng, user, target, move, events):
 @handler("role-play")
 def _role_play(eng, user, target, move, events):
     new = passives.abil(target)
-    if not new or passives.abil(user) == new:
+    if not new or passives.abil(user) == new or new in passives.UNCOPIED \
+            or passives.abil(user) in passives.BOUND:
         events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
         return
     user.vol.ability_override = new
@@ -1562,25 +1582,15 @@ def _perish_song(eng, user, target, move, events):
 @handler("transform")
 def _transform(eng, user, target, move, events):
     side = eng.side_of(user)
-    if user.vol.transformed or target.vol.transformed:
+    if user.vol.transformed or target.vol.transformed \
+            or target.disguise is not None:
         events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
-    # Copy target's types, stats (not HP), ability override, and moves
-    user.species = target.species
-    for k, v in target.stats.items():
-        if k != "hp":
-            user.state.stats[k] = v
-    user.vol.ability_override = passives.abil(target)
-    user.vol.transformed = True
-    # Copy moves with pp_max and pp = 5
-    from ..core.pokemon import MoveSlot
-    new_moves = []
-    for slot in target.state.moves:
-        new_moves.append(MoveSlot(move_id=slot.move_id, pp=5, pp_max=5))
-    user.state.moves = new_moves
+    user.transform_into(target)
     events.append(eng.event(E.ABILITY, user,
                             {"ability": "transform", "pokemon": user.name,
-                             "target": target.name}, side=side))
+                             "target": target.name, **passives.looks(user)},
+                            side=side))
 
 
 @handler("metronome")
@@ -1800,7 +1810,8 @@ def _skill_swap(eng, user, target, move, events):
     side = eng.side_of(user)
     user_abil = passives.abil(user)
     target_abil = passives.abil(target)
-    if not user_abil or not target_abil or user_abil == target_abil:
+    if not user_abil or not target_abil or user_abil == target_abil \
+            or {user_abil, target_abil} & {*passives.BOUND, "wonder-guard"}:
         events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}, side=side))
         return
     user.vol.ability_override = target_abil
@@ -1841,8 +1852,8 @@ def _stat_split(stat_list):
         side = eng.side_of(user)
         for stat in stat_list:
             avg = (user.stats[stat] + target.stats[stat]) // 2
-            user.state.stats[stat] = avg
-            target.state.stats[stat] = avg
+            user.vol.stats = {**user.stats, stat: avg}
+            target.vol.stats = {**target.stats, stat: avg}
         events.append(eng.event(E.STAGES_RESET, user,
                                 {"pokemon": user.name, "split": stat_list}, side=side))
     return fn
@@ -1854,8 +1865,8 @@ HANDLERS["power-split"] = _stat_split(["attack", "special_attack"])
 @handler("power-trick")
 def _power_trick(eng, user, target, move, events):
     side = eng.side_of(user)
-    user.state.stats["attack"], user.state.stats["defense"] = (
-        user.state.stats["defense"], user.state.stats["attack"])
+    user.vol.stats = {**user.stats, "attack": user.stats["defense"],
+                      "defense": user.stats["attack"]}
     user.vol.power_trick_swapped = not user.vol.power_trick_swapped
     events.append(eng.event(E.STAT_CHANGE, user,
                             {"pokemon": user.name, "power_trick": True,

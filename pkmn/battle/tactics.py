@@ -79,7 +79,7 @@ class TrainerAI(GreedyAI):
     # ── what a move is worth ─────────────────────────────────────────
     def _damage_share(self, eng, move, user, foe) -> float:
         """Expected damage as a share of the foe's full HP."""
-        if not move.is_damaging or move.power is None \
+        if not move.is_damaging \
                 or move.type != "typeless" \
                 and eng.data.effectiveness(move.type, foe.types) == 0:
             return 0.0

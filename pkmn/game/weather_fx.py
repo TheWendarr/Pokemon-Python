@@ -23,11 +23,16 @@ import pygame
 from . import anim
 from .config import SCALE as S
 
-KINDS = ("rain", "sun", "sandstorm", "hail", "fog", "snow")
-COUNT = {"fog": 7, "snow": 44, "rain": 40, "sandstorm": 48, "hail": 22, "sun": 3}
+KINDS = ("rain", "sun", "sandstorm", "hail", "fog", "snow", "thunderstorm",
+         "blizzard", "diamond-dust", "ash")
+COUNT = {"fog": 7, "snow": 44, "rain": 40, "sandstorm": 48, "hail": 22, "sun": 3,
+         "thunderstorm": 76, "blizzard": 110, "diamond-dust": 34, "ash": 40}
 GUST_EXTRA = 0.6               # a gust adds up to 60 % more particles
 RAIN = (196, 214, 236)
 HAIL = (244, 250, 255)
+ASH = ((168, 160, 158), (136, 128, 128), (196, 190, 186))
+BOLT_EVERY = (180, 420)        # frames between two flashes of lightning
+BOLT = (70, 40, 0, 0, 90, 70, 50, 34, 22, 12, 6)      # their brightness
 SAND = ((214, 186, 130), (190, 158, 104), (236, 214, 170))
 
 
@@ -43,6 +48,8 @@ class Weather:
         self.base = max(1, round(COUNT[kind] * density))
         self.t = 0
         self.gust_t = None
+        self.level = 1.0               # below 1 while it comes or goes
+        self.bolt = self.rng.randint(*BOLT_EVERY)    # frames to the next
         self.splashes: list = []
         pool = math.ceil(self.base * (1 + GUST_EXTRA))
         self.parts = [self._spawn(anywhere=True, i=i) for i in range(pool)]
@@ -57,7 +64,8 @@ class Weather:
     def active(self) -> int:
         """How many particles are drawn this frame."""
         return min(len(self.parts),
-                   round(self.base * (1 + GUST_EXTRA * self.strength())))
+                   round(self.base * self.level
+                         * (1 + GUST_EXTRA * self.strength())))
 
     def _spawn(self, anywhere=False, i=0) -> dict:
         r, w, h = self.rng, self.w, self.h
@@ -86,10 +94,13 @@ class Weather:
             if self.gust_t >= anim.GUST_DUR:
                 self.gust_t = None
         speed = 1 + 0.5 * self.strength()
+        self.bolt -= 1
+        if self.bolt < -len(BOLT):
+            self.bolt = self.rng.randint(*BOLT_EVERY)
         n = self.active()
         for i in range(n):
             p = self.parts[i]
-            if self.kind == "rain":
+            if self.kind in ("rain", "thunderstorm"):
                 p["x"] -= 1.5 * S * speed
                 p["y"] += 6 * S * speed
                 if p["y"] >= p["land"]:
@@ -110,6 +121,19 @@ class Weather:
                 p["x"] += math.sin((self.t + i * 23) / 24) * S * 0.25
                 if p["y"] >= p["land"]:
                     self.parts[i] = self._spawn()
+            elif self.kind == "blizzard":
+                p["x"] -= (3, 5, 7)[i % 3] * S * speed
+                p["y"] += (1, 1.5, 2)[i % 3] * S * speed
+                if p["y"] >= p["land"] or p["x"] < 0:
+                    self.parts[i] = self._spawn()
+                    if self.rng.random() < 0.6:      # in from the side
+                        self.parts[i].update(x=self.w, y=self.rng.uniform(
+                            0, self.h * 0.9), land=self.h)
+            elif self.kind in ("ash", "diamond-dust"):
+                p["y"] += S * (0.2 + 0.1 * (i % 3)) * speed
+                p["x"] -= S * 0.15 + math.sin((self.t + i * 31) / 40) * S * 0.2
+                if p["y"] >= p["land"]:
+                    self.parts[i] = self._spawn()
             elif self.kind == "fog":
                 p["x"] += p["v"] * S
                 if p["x"] > self.w:
@@ -125,7 +149,7 @@ class Weather:
 
     # ── drawing ──────────────────────────────────────────────────────
     def draw(self, surf) -> None:
-        getattr(self, "_draw_" + self.kind)(surf)
+        getattr(self, "_draw_" + self.kind.replace("-", "_"))(surf)
 
     @staticmethod
     def _snap(v) -> int:
@@ -142,6 +166,34 @@ class Weather:
             surf.fill(RAIN, (x - d, y - S, S, S))
             surf.fill(RAIN, (x + d, y - S, S, S))
 
+    def _draw_thunderstorm(self, surf) -> None:
+        self._draw_rain(surf)
+        glow = BOLT[-self.bolt] if -len(BOLT) < self.bolt <= 0 else 0
+        if glow:                                 # lightning, far off
+            surf.fill((int(glow * self.level),) * 3,
+                      special_flags=pygame.BLEND_RGB_ADD)
+
+    def _draw_blizzard(self, surf) -> None:
+        for i, p in enumerate(self.parts[:self.active()]):
+            d = S if i % 3 == 0 else 2 * S
+            surf.fill(HAIL, (self._snap(p["x"]), self._snap(p["y"]), d + S, d))
+
+    def _draw_diamond_dust(self, surf) -> None:
+        """Ice crystals that catch the light one after the other."""
+        for i, p in enumerate(self.parts[:self.active()]):
+            x, y = self._snap(p["x"]), self._snap(p["y"])
+            glint = (self.t + i * 17) % 90
+            surf.fill(HAIL if glint < 45 else (176, 206, 240), (x, y, S, S))
+            if glint < 10:
+                surf.fill((255, 255, 255), (x - S, y, 3 * S, S))
+                surf.fill((255, 255, 255), (x, y - S, S, 3 * S))
+
+    def _draw_ash(self, surf) -> None:
+        for i, p in enumerate(self.parts[:self.active()]):
+            d = 2 * S if i % 4 == 0 else S
+            surf.fill(ASH[i % 3], (self._snap(p["x"]), self._snap(p["y"]),
+                                   d, d))
+
     def _draw_hail(self, surf) -> None:
         for p in self.parts[:self.active()]:
             x, y = self._snap(p["x"]), self._snap(p["y"])
@@ -156,31 +208,32 @@ class Weather:
     def _draw_fog(self, surf) -> None:
         """A white haze with slow banks drifting through it."""
         fog = pygame.Surface((self.w, self.h), pygame.SRCALPHA)
-        fog.fill((222, 228, 236, 112))
+        fog.fill((222, 228, 236, int(112 * self.level)))
         for p in self.parts[:self.active()]:
             x, y = self._snap(p["x"]), self._snap(p["y"])
             wd, ht = int(p["wd"]), int(p["ht"])
             for k, a in ((0, 128), (1, 144), (2, 160)):     # soft edges
-                pygame.draw.ellipse(fog, (232, 236, 242, a),
+                pygame.draw.ellipse(fog, (232, 236, 242, int(a * self.level)),
                                     (x + k * wd // 8, y + k * ht // 8,
                                      wd - k * wd // 4, ht - k * ht // 4))
         surf.blit(fog, (0, 0))
 
     def _draw_sandstorm(self, surf) -> None:
         haze = pygame.Surface((self.w, self.h), pygame.SRCALPHA)
-        haze.fill((206, 176, 120, 64))           # 25 % tan haze
+        haze.fill((206, 176, 120, int(64 * self.level)))           # 25 % tan haze
         surf.blit(haze, (0, 0))
         for p in self.parts[:self.active()]:
             x, y = self._snap(p["x"]), self._snap(p["y"])
             surf.fill(p["c"], (x, y, p["len"] * S * 2, S))
 
     def _draw_sun(self, surf) -> None:
-        surf.fill((25, 25, 25), special_flags=pygame.BLEND_RGB_ADD)  # +10 %
+        surf.fill((int(25 * self.level),) * 3, special_flags=pygame.BLEND_RGB_ADD)  # +10 %
         beams = pygame.Surface((self.w, self.h), pygame.SRCALPHA)
         sweep = 0.08 * math.sin(self.t / 90)
         reach = math.hypot(self.w, self.h) * 1.2
-        alpha = 34 + int(22 * self.strength())
-        for p in self.parts[:self.active()]:
+        alpha = int((34 + 22 * self.strength()) * self.level)
+        shafts = round(self.base * (1 + GUST_EXTRA * self.strength()))
+        for p in self.parts[:shafts]:
             a = p["a"] + sweep
             a0, a1 = a - p["wd"] / 2, a + p["wd"] / 2
             pts = [(-S * 8, -S * 8),

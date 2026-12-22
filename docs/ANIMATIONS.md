@@ -453,9 +453,10 @@ ripples instead of moving in lockstep.
 
 ### 4.11 Overworld weather (Exists)
 
-Currently a colour tint only. Rain and sandstorm should reuse the battle
-particle systems (3.4) at 60 % density, drawn in screen space over the
-map and under the UI.
+The battle's particle systems (3.4) at 60 % density and a colour tint, drawn
+in screen space over the map and under the UI. Walking to a map with other
+weather fades one out and the next in, 45 f each; a door changes it at once.
+Thunderstorms flash softly every 3 to 7 seconds.
 
 ---
 

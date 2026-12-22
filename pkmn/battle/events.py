@@ -40,6 +40,7 @@ class E(str, Enum):
     FROZEN = "frozen"
     THAWED = "thawed"
     FLINCHED = "flinched"
+    DISOBEYED = "disobeyed"
     CONFUSED = "confused"
     CONFUSION_SELF_HIT = "confusion_self_hit"
     CONFUSION_ENDED = "confusion_ended"

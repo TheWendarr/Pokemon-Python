@@ -50,7 +50,7 @@ Run tests: `pytest`
 - Full Gen 5 damage formula (85–100% rolls, 2× crits, exact stage fractions)
 - All statuses: burn, freeze, paralysis, sleep, poison, toxic
 - **559 / 559 Gen 5 moves (100%)** — including Substitute, Trick Room, Wonder Room, Gravity, Magic Room, Wish / Lunar Dance, Disable, Sleep Talk, Foresight, Miracle Eye, Skill Swap, Heart Swap, Power Trick, Conversion, Soak, Mirror Move, Magic Coat, Assist, Sketch, Recycle, and more
-- **143 / 164 Gen 5 abilities (87%)** — remaining 21 are doubles-only, cosmetic, or unreachable in singles
+- **All 164 Gen 1–5 abilities**, in single and double battles
 - All four weathers with their setters and weather-triggered abilities
 - Entry hazards: Stealth Rock, Spikes (1–3 layers), Toxic Spikes (1–2 layers), Rapid Spin
 - Screens: Reflect, Light Screen, Safeguard, Mist, Lucky Chant, Tailwind

@@ -24,6 +24,37 @@ from ..data.repository import GameData
 WHO = {P1: "", P2: "Foe "}
 
 
+# What an ability does, where its name alone wouldn't tell.
+ABILITY_TEXT = {
+    "pressure": "{} is exerting its Pressure!",
+    "mold-breaker": "{} breaks the mold!",
+    "teravolt": "{} is radiating a bursting aura!",
+    "turboblaze": "{} is radiating a blazing aura!",
+    "air-lock": "The effects of weather disappeared.",
+    "cloud-nine": "The effects of weather disappeared.",
+    "slow-start": "{} can't get it going!",
+    "illusion": "{}'s illusion wore off!",
+    "bad-dreams": "{}'s Bad Dreams spread!",
+    "healer": "{}'s Healer helps its partner!",
+}
+
+
+def _ability_text(who: str, d: dict) -> str | None:
+    if d.get("type"):
+        return f"{who} became the {d['type'].title()} type!"
+    if d.get("target"):
+        return f"{who} transformed into {d['target']}!"
+    if "zen" in d:
+        return f"{who} entered Zen Mode!" if d["zen"] else \
+            f"{who} left Zen Mode!"
+    if d.get("over"):
+        return f"{who} finally got its act together!"
+    if d.get("item_back"):
+        return f"{who} harvested its {d['item_back'].replace('-', ' ').title()}!"
+    text = ABILITY_TEXT.get(d["ability"])
+    return text.format(who) if text else None
+
+
 def format_event(ev: Event) -> str | None:
     d, s = ev.data, WHO.get(ev.side, "")
     t = ev.type
@@ -69,8 +100,12 @@ def format_event(ev: Event) -> str | None:
         return f"{s}{d['pokemon']} {names.get(d['status'], d['status'])}!"
     if t == E.STATUS_CURED:
         return f"{s}{d['pokemon']}'s {d['status']} was cured!"
+    if t == E.STATUS_DAMAGE and d["status"] == "bad-dreams":
+        return f"{s}{d['pokemon']} is tormented! ({d['amount']})"
     if t == E.STATUS_DAMAGE:
         return f"{s}{d['pokemon']} is hurt by its {d['status']}! ({d['amount']})"
+    if t == E.STAT_CHANGE and d.get("power_trick"):
+        return f"{s}{d['pokemon']} switched its Attack and Defense!"
     if t == E.STAT_CHANGE:
         direction = "rose" if d["change"] > 0 else "fell"
         mag = {1: "", 2: " sharply", -1: "", -2: " harshly"}.get(d["change"], "")
@@ -90,6 +125,8 @@ def format_event(ev: Event) -> str | None:
         return f"{s}{d['pokemon']} thawed out!"
     if t == E.FLINCHED:
         return f"{s}{d['pokemon']} flinched and couldn't move!"
+    if t == E.DISOBEYED:
+        return s + d["text"].format(d["pokemon"])
     if t == E.CONFUSED:
         return (f"{s}{d['pokemon']} became confused!" if d.get("start")
                 else f"{s}{d['pokemon']} is confused!")
@@ -169,6 +206,9 @@ def format_event(ev: Event) -> str | None:
     if t == E.STAGES_RESET:
         return "All stat changes were eliminated!"
     if t == E.ABILITY:
+        text = _ability_text(f"{s}{d['pokemon']}", d)
+        if text:
+            return text
         extra = " It endured the hit!" if d.get("endure") else ""
         return f"[{s}{d['pokemon']}'s {d['ability'].replace('-', ' ').title()}]{extra}"
     if t == E.ITEM_HELD:

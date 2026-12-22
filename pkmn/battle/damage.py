@@ -18,9 +18,39 @@ from . import passives
 TYPELESS = "typeless"  # Struggle / confusion self-hit
 
 
-def _variable_power(attacker, move) -> int:
+WEIGHT_POWER = ((10, 20), (25, 40), (50, 60), (100, 80), (200, 100))
+
+
+FLAIL_POWER = ((2, 200), (5, 150), (10, 100), (17, 80), (33, 40))
+
+
+def power_of(attacker, defender, move, weather=None) -> int:
     """Power for moves whose base power is computed from battle state.
     Return scales up with friendship; Frustration scales up as it drops."""
+    if move.id in ("low-kick", "grass-knot"):      # the heavier the foe
+        kg = passives.weight(defender)
+        return next((p for top, p in WEIGHT_POWER if kg < top), 120)
+    if move.id in ("heavy-slam", "heat-crash"):    # the lighter the foe
+        k = passives.weight(attacker) / max(0.1, passives.weight(defender))
+        return 120 if k >= 5 else 100 if k >= 4 else 80 if k >= 3 \
+            else 60 if k >= 2 else 40
+    if move.id in ("flail", "reversal"):           # the closer to fainting
+        left = 48 * attacker.current_hp // attacker.max_hp
+        return next((p for top, p in FLAIL_POWER if left < top), 20)
+    if move.id in ("wring-out", "crush-grip"):     # the healthier the foe
+        return 1 + 120 * defender.current_hp // defender.max_hp
+    if move.id in ("gyro-ball", "electro-ball"):   # the wider the speed gap
+        mine = max(1, attacker.effective_speed(weather))
+        theirs = max(1, defender.effective_speed(weather))
+        if move.id == "gyro-ball":
+            return min(150, 1 + 25 * theirs // mine)
+        return next((p for k, p in ((4, 150), (3, 120), (2, 80))
+                     if mine >= k * theirs), 60)
+    if move.id == "punishment":                    # the more boosted the foe
+        return min(200, 60 + 20 * sum(max(0, v)
+                                      for v in defender.stages.values()))
+    if move.id == "weather-ball" and weather in passives.WEATHER_TYPES:
+        return move.power * 2
     fr = getattr(getattr(attacker, "state", None), "friendship", 70)
     if move.id == "return":
         return max(1, fr * 2 // 5)             # up to 102 at max friendship
@@ -33,7 +63,7 @@ def calc_damage(data, attacker, defender, move, *, rng, crit: bool = False,
                 weather: str | None = None, screened: bool = False,
                 power_mult: float = 1.0, wonder_room: bool = False) -> tuple[int, dict]:
     """Returns (damage, detail). Assumes immunity was checked by caller."""
-    power = _variable_power(attacker, move)
+    power = power_of(attacker, defender, move, weather)
     if power <= 0:
         return 0, {"effectiveness": 1.0, "crit": False}
     power = max(1, int(power * power_mult
@@ -150,6 +180,10 @@ def accuracy_check(move, attacker, defender, *, rng,
     # Hustle: x0.8 accuracy for physical moves
     if passives.abil(attacker) == "hustle" and move.category == "physical":
         threshold *= 0.8
+    # Victory Star: x1.1 for the holder and its partner
+    if passives.abil(attacker) == "victory-star" \
+            or passives.ally_has(attacker, "victory-star"):
+        threshold *= 1.1
     # Wide Lens: x1.1 accuracy for the holder
     if passives.held(attacker) == "wide-lens":
         threshold *= 1.1

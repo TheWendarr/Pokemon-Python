@@ -130,7 +130,9 @@ MAP_PROPS: set[str] = (
 )
 WEATHERS: set[str] = {"rain", "sun", "sandstorm", "hail",
                       "fog",       # clears for a player with can_defog
-                      "snow"}      # light snow: only for show
+                      "thunderstorm", "blizzard",   # rain and hail in battle
+                      # only for show:
+                      "snow", "diamond-dust", "ash", "cloudy"}
 
 # Each edge's connection resolves an off-map tile into a neighbour. The
 # rule (mirroring Gen 1): the perpendicular axis is shifted by `offset`,
@@ -194,7 +196,8 @@ SCRIPT_COMMANDS: set[str] = {
     # world / npcs
     "warp", "move_npc", "move_route", "face_npc", "hide_npc", "screen",
     # player
-    "set_player", "ask_name", "partner", "phone", "poketch",
+    "set_player", "ask_name", "partner", "phone", "poketch", "weather",
+    "ribbon", "give_seals", "seals",
     # trades
     "trade", "trade_machine",
     # raising (raising.py)
@@ -234,6 +237,10 @@ SETTINGS: set[str] = {
     "shiny_odds",    # 1-in-N chance of a shiny creature (default 4096)
     "field_poison",  # true: poison hurts as you walk (default false)
     "whiteout_loss",  # true: whiting out costs money (default false)
+    "obedience",     # true, or level caps by badges: traded Pokemon above
+                     # them may not obey (default false; core/obedience.py)
+    "pokerus",       # true: the virus goes round (default false)
+    "field_abilities",  # true: abilities act outside battle (default false)
     "pc_boxes",      # number of PC boxes, 30 creatures each (default 18)
     "dev",           # true: hot reload (F5, file watcher, console `reload`)
 }
@@ -250,6 +257,9 @@ RULESETS: dict[str, dict] = {
         "shiny_odds": 8192,
         "field_poison": True,
         "whiteout_loss": True,
+        "field_abilities": True,
+        "obedience": True,
+        "pokerus": True,
     },
 }
 

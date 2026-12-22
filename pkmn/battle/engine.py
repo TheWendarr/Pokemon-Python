@@ -17,6 +17,7 @@ import random
 from enum import Enum
 from typing import Optional
 
+from ..core import obedience
 from ..core.pokemon import PokemonState
 from ..core.stats import crit_chance
 from ..data.repository import GameData
@@ -55,6 +56,8 @@ class BattleEngine:
         self.format = format
         self.parties = {P1: [BattlePokemon(data, s) for s in party1],
                         P2: [BattlePokemon(data, s) for s in party2]}
+        for bp in self.parties[P1] + self.parties[P2]:
+            bp.eng = self
         n_slots = 2 if format == "double" else 1
         self.owners = (owners or {}) if n_slots == 2 else {}
         self.active_slots: dict[str, list[int]] = {}
@@ -78,7 +81,8 @@ class BattleEngine:
         self.run_attempts = 0
         self.caught_pokemon: Optional[PokemonState] = None
         self.dex_caught = dex_caught         # species owned -> critical-capture rate
-        self.weather: Optional[str] = None  # 'rain'|'sun'|'sandstorm'|'hail'
+        self.obey_cap: Optional[int] = None    # see core/obedience.py
+        self.raw_weather: Optional[str] = None  # rain, sun, sandstorm, hail
         self.weather_turns = 0              # -1 == ability weather (no expiry)
         self.sides = {P1: SideState(), P2: SideState()}
         self.sport = {"mud": 0, "water": 0}   # Mud/Water Sport (5 turns)
@@ -171,9 +175,11 @@ class BattleEngine:
     def _send_in_event(self, side: str, slot: int = 0) -> Event:
         idx = self.field(side)[slot]
         bp = self.parties[side][idx]
+        passives.disguise(self, side, bp)
         return Event(E.SEND_IN, side, {"pokemon": bp.name, "level": bp.level,
                                        "hp": bp.current_hp, "max_hp": bp.max_hp,
-                                       "party_index": idx, "slot": slot}, slot)
+                                       "party_index": idx, "slot": slot,
+                                       **passives.looks(bp)}, slot)
 
     def crit_chance_for(self, user: BattlePokemon, move,
                         defender: Optional[BattlePokemon] = None) -> float:
@@ -216,16 +222,23 @@ class BattleEngine:
         return ((move.category == "physical" and ss.reflect > 0)
                 or (move.category == "special" and ss.light_screen > 0))
 
-    def effective_weather(self) -> Optional[str]:
-        """Weather is suppressed when Cloud Nine or Air Lock is active."""
-        if passives.suppress_weather(self):
+    @property
+    def weather(self) -> Optional[str]:
+        """The weather as it is felt: Cloud Nine and Air Lock switch its
+        effects off (`raw_weather` goes on all the same)."""
+        if self.raw_weather and passives.suppress_weather(self):
             return None
-        return self.weather
+        return self.raw_weather
+
+    @weather.setter
+    def weather(self, kind: Optional[str]) -> None:
+        self.raw_weather = kind
 
     def set_weather(self, kind: str, turns: int, events) -> None:
         self.weather = kind
         self.weather_turns = turns
         events.append(Event(E.WEATHER_START, None, {"weather": kind}))
+        passives.weather_changed(self, events)
 
     def legal_actions(self, side: str, slot: int = 0) -> list:
         if self.phase != Phase.WAITING_ACTIONS:
@@ -262,28 +275,20 @@ class BattleEngine:
         _trapped_by_foe = False
         shed_shell = passives.held(bp) == "shed-shell"
         if v.trap_turns <= 0 and not v.no_escape and not v.ingrained:
-            foe = self.active(other(side))
-            fa = passives.abil(foe)
-            user_bp = bp
-            if not shed_shell:
-                if fa == "shadow-tag":
-                    _trapped_by_foe = True
-                elif fa == "magnet-pull" and "steel" in user_bp.types:
-                    _trapped_by_foe = True
-                elif fa == "arena-trap":
-                    if passives.is_grounded(user_bp, self.gravity_turns):
-                        _trapped_by_foe = True
+            _trapped_by_foe = passives.trapped(self, bp)
             if not _trapped_by_foe:
                 actions += [SwitchAction(i) for i in self.bench(side, slot)]
         elif v.trap_turns > 0 and shed_shell:
             # Shed Shell escapes partial trapping too
             actions += [SwitchAction(i) for i in self.bench(side, slot)]
-        if self.wild and side == P1 and not _trapped_by_foe:
+        if self.wild and side == P1 and (
+                not _trapped_by_foe or passives.abil(bp) == "run-away"):
             actions.append(RunAction())
         return actions
 
     # ── action ordering ──────────────────────────────────────────────
-    def _category_priority(self, action, side: str | None = None) -> int:
+    def _category_priority(self, action, side: str | None = None,
+                           slot: int = 0) -> int:
         if isinstance(action, RunAction):       # a wild foe flees in its turn
             return 8 if side != P2 else 0
         if isinstance(action, (ItemAction, CatchAction)):
@@ -294,7 +299,7 @@ class BattleEngine:
         p = move.priority
         # Prankster: status moves gain +1 priority
         if side is not None and not move.is_damaging:
-            if passives.abil(self.active(side)) == "prankster":
+            if passives.abil(self.actives(side)[slot]) == "prankster":
                 p += 1
         return p
 
@@ -342,6 +347,8 @@ class BattleEngine:
                 speed_override[s] = 999999
             elif it in ("lagging-tail", "full-incense"):
                 speed_override[s] = -999999
+            elif passives.abil(bp) == "stall":
+                speed_override[s] = -999998
 
         def _sort_key(pa):
             s, a = pa
@@ -351,11 +358,14 @@ class BattleEngine:
 
         pairs.sort(key=_sort_key, reverse=True)
 
+        actor = {side: self.active(side) for side, _ in pairs}
         for side, action in pairs:
             if self.phase == Phase.OVER:
                 break
             if self.active(side).fainted:
                 continue  # fainted before acting; replacement at end of turn
+            if self.active(side) is not actor[side]:
+                continue  # dragged out: its replacement has no turn yet
             self._execute_action(side, action, events)
 
         if self.phase != Phase.OVER:
@@ -386,15 +396,16 @@ class BattleEngine:
                 actors.append((side, slot, action,
                                self.parties[side][self.active_slots[side][slot]]))
         spd_sign = -1 if self.trick_room > 0 else 1
-        actors.sort(key=lambda a: (self._category_priority(a[2], a[0]),
-                                   spd_sign * self.speed_of_slot(a[0], a[1]),
+        actors.sort(key=lambda a: (self._category_priority(a[2], a[0], a[1]),
+                                   -999998 if passives.abil(a[3]) == "stall"
+                                   else spd_sign * self.speed_of_slot(a[0], a[1]),
                                    self.rng.random()),
                     reverse=True)
 
         for side, slot, action, bp in actors:
             if self.phase == Phase.OVER:
                 break
-            if bp.fainted:
+            if bp.fainted or bp not in self.actives(side):
                 continue
             self._execute_action_doubles(side, slot, action, bp, events)
 
@@ -547,13 +558,23 @@ class BattleEngine:
             if slot is None:
                 raise BattleError(f"{user.name} does not know {move.id}")
             if slot.pp <= 0 and not (releasing or rampaging):
-                if user.usable_moves():
-                    raise BattleError(f"No PP left for {move.id}")
+                if user.usable_moves():     # Spite took the last of it
+                    user.vol.has_moved = True
+                    events.append(self.event(E.MOVE_FAILED, user,
+                                             {"move": move.name}, side=side))
+                    return
                 move = movex.STRUGGLE
 
         if not self._can_act(side, user, move, events):
             user.vol.has_moved = True
             return
+
+        if self.obey_cap is not None and not (releasing or rampaging) \
+                and move.id not in ("struggle", "recharge"):
+            move = self._obeyed(side, user, move, events)
+            if move is None:
+                user.vol.has_moved = True
+                return
 
         if move.id not in ("protect", "detect"):
             user.vol.protect_count = 0
@@ -596,10 +617,11 @@ class BattleEngine:
 
         # Pressure: foe uses 2 PP per move (extra -1 PP)
         if move.id not in ("struggle", "recharge") and not releasing and not rampaging:
-            foe_active = self.active(other(side))
-            if passives.abil(foe_active) == "pressure":
+            hit = [t for t, _ in targets] if targets else [target]
+            for t in hit:
                 slot = user.state.move_slot(move.id)
-                if slot is not None and slot.pp > 0:
+                if passives.abil(t) == "pressure" and self.side_of(t) != side \
+                        and slot is not None and slot.pp > 0:
                     slot.pp -= 1
 
         # Leppa Berry: restore 10 PP to any slot that reached 0
@@ -641,6 +663,45 @@ class BattleEngine:
                 events.append(self.event(E.CONFUSED, user, {"pokemon": user.name,
                                                             "start": True,
                                                             "fatigue": True}, side=side))
+
+    def _obeyed(self, side, user: BattlePokemon, move, events):
+        """The move a creature from another trainer really uses: the one
+        it was told to, another it knows, or None."""
+        who = self.owners.get(side)
+        if side != P1 or not user.state.ot \
+                or who and who[self.parties[side].index(user)]:
+            return move                      # the player's alone may refuse
+        how = obedience.decide(
+            user.level, self.obey_cap, self.rng,
+            can_sleep=user.status is None
+            and not passives.status_blocked(user, "sleep"))
+        if how == "obey":
+            return move
+        others = [s.move_id for s in user.usable_moves()
+                  if s.move_id != move.id]
+        if how == "other" and others:
+            events.append(self.event(E.DISOBEYED, user, {
+                "pokemon": user.name, "text": "{} ignored orders!"}, side=side))
+            return self.data.move(self.rng.choice(others))
+        text = {"nap": "{} began to nap!", "hurt": "{} won't obey!"}.get(
+            how) or self.rng.choice(obedience.LOAFING)
+        events.append(self.event(E.DISOBEYED, user, {
+            "pokemon": user.name, "text": text}, side=side))
+        if how == "nap":
+            movex.apply_status(self, user, "sleep", events)
+        elif how == "hurt":
+            self._hit_itself(side, user, events)
+        return None
+
+    def _hit_itself(self, side, user: BattlePokemon, events) -> None:
+        from .damage import calc_damage
+        dmg, _ = calc_damage(self.data, user, user, movex.CONFUSION_HIT,
+                             rng=self.rng, crit=False)
+        user.take_damage(dmg)
+        events.append(self.event(E.CONFUSION_SELF_HIT, user,
+                                 {"pokemon": user.name, "amount": dmg,
+                                  "remaining_hp": user.current_hp}, side=side))
+        self.announce_faint(user, events)
 
     def _can_act(self, side, user: BattlePokemon, move, events) -> bool:
         """Pre-move incapacity gauntlet: truant -> sleep/freeze -> flinch ->
@@ -702,14 +763,7 @@ class BattleEngine:
             else:
                 events.append(self.event(E.CONFUSED, user, {"pokemon": user.name, "start": False}, side=side))
                 if self.rng.random() < 0.5:  # Gen 5: 50% self-hit
-                    from .damage import calc_damage
-                    dmg, _ = calc_damage(self.data, user, user, movex.CONFUSION_HIT,
-                                         rng=self.rng, crit=False)
-                    user.take_damage(dmg)
-                    events.append(self.event(E.CONFUSION_SELF_HIT, user,
-                                             {"pokemon": user.name, "amount": dmg,
-                                              "remaining_hp": user.current_hp}, side=side))
-                    self.announce_faint(user, events)
+                    self._hit_itself(side, user, events)
                     return False
 
         if user.vol.infatuated and self.rng.random() < 0.5:
@@ -783,6 +837,10 @@ class BattleEngine:
                 chosen = live_foes[0] if live_foes else None
             if chosen is None:
                 return  # no foe to hit
+            pull = {"electric": "lightning-rod", "water": "storm-drain"}.get(
+                passives.retyped(bp, move, self.weather).type)
+            chosen = next((b for b in live_foes
+                           if passives.abil(b) == pull), chosen)
             targets = [(chosen, 1.0)]
 
         # Point slot 0 at this actor so the existing _do_move bookkeeping
@@ -873,13 +931,11 @@ class BattleEngine:
 
     def can_flee(self, side: str) -> bool:
         """Is nothing holding this side's battler in the fight?"""
-        bp, foe = self.active(side), self.active(other(side))
-        v, fa = bp.vol, passives.abil(foe)
-        return not (v.trap_turns > 0 or v.no_escape or v.ingrained
-                    or fa == "shadow-tag"
-                    or fa == "magnet-pull" and "steel" in bp.types
-                    or fa == "arena-trap"
-                    and passives.is_grounded(bp, self.gravity_turns))
+        bp = self.active(side)
+        v = bp.vol
+        return passives.abil(bp) == "run-away" or not (
+            v.trap_turns > 0 or v.no_escape or v.ingrained
+            or passives.trapped(self, bp))
 
     def _do_run(self, side: str, events) -> None:
         if side == P2:                          # the wild Pokemon leaves
@@ -896,7 +952,7 @@ class BattleEngine:
         self.run_attempts += 1
         a = self.active(side).stats["speed"]
         b = max(1, self.active(other(side)).stats["speed"])
-        if a >= b:
+        if a >= b or passives.abil(self.active(side)) == "run-away":
             ok = True
         else:
             f = ((a * 128) // b + 30 * self.run_attempts) % 256
@@ -967,7 +1023,7 @@ class BattleEngine:
                         continue
                     if self.weather == "sandstorm" and passives.sand_immune(bp):
                         continue
-                    if self.weather == "hail" and "ice" in bp.types:
+                    if self.weather == "hail" and passives.hail_immune(bp):
                         continue
                     if passives.magic_guard(bp):
                         continue
@@ -977,11 +1033,13 @@ class BattleEngine:
                                              {"weather": self.weather, "pokemon": bp.name,
                                               "amount": dmg, "remaining_hp": bp.current_hp}, side=side))
                     self.announce_faint(bp, events)
-        if self.weather and self.weather_turns > 0:
+        if self.raw_weather and self.weather_turns > 0:
             self.weather_turns -= 1
             if self.weather_turns == 0:
-                events.append(Event(E.WEATHER_END, None, {"weather": self.weather}))
-                self.weather = None
+                events.append(Event(E.WEATHER_END, None,
+                                    {"weather": self.raw_weather}))
+                self.raw_weather = None
+                passives.weather_changed(self, events)
         # 1b. Wish healing
         for side in SIDES:
             ss = self.sides[side]
@@ -1027,7 +1085,13 @@ class BattleEngine:
                                          {"pokemon": bp.name, "amount": dealt,
                                           "remaining_hp": bp.current_hp}, side=side))
                 self.announce_faint(bp, events)
-                if foe is not None and not foe.fainted and dealt:
+                if foe is not None and dealt and passives.abil(bp) == "liquid-ooze":
+                    foe.take_damage(dealt)
+                    events.append(self.event(E.RECOIL, foe, {
+                        "pokemon": foe.name, "amount": dealt,
+                        "remaining_hp": foe.current_hp}))
+                    self.announce_faint(foe, events)
+                elif foe is not None and not foe.fainted and dealt:
                     healed = foe.heal(dealt)
                     if healed:
                         events.append(self.event(E.HEAL, foe,
@@ -1131,7 +1195,8 @@ class BattleEngine:
                 bp.vol.toxic_counter += 1
             return
         if bp.status == "burn":
-            dmg = max(1, bp.max_hp // 8)
+            cool = passives.abil(bp) == "heatproof"
+            dmg = max(1, bp.max_hp // (16 if cool else 8))
         elif bp.status == "poison":
             dmg = max(1, bp.max_hp // 8)
         elif bp.status == "toxic":
@@ -1206,6 +1271,7 @@ class BattleEngine:
         # Gen 5: badly poisoned reverts to regular poison after battle.
         for side in SIDES:
             for bp in self.parties[side]:
+                bp.revert()
                 if bp.status == "toxic":
                     bp.status = "poison"
         events.append(Event(E.BATTLE_END, None, {"winner": winner}))
