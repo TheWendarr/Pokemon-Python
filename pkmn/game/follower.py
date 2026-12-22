@@ -90,7 +90,7 @@ class Follower(Thing):
         dx, dy = self.dest[0] - self.tile[0], self.dest[1] - self.tile[1]
         for d, (x, y) in DIRS.items():
             if (dx or dy) and (x, y) == ((dx > 0) - (dx < 0),
-                                         (dy > 0) - (dy < 0)):
+                                         0 if dx else (dy > 0) - (dy < 0)):
                 self.facing = d
 
     def arrive(self) -> None:
@@ -112,7 +112,7 @@ class Follower(Thing):
             k = min(1.0, ow.move_px / ow._move_dist)
             dx, dy = self.dest[0] - self.tile[0], self.dest[1] - self.tile[1]
             x, y = x + dx * TILE * k, y + dy * TILE * k
-            if abs(dx) + abs(dy) > 1:                  # down the ledge
+            if max(abs(dx), abs(dy)) > 1:               # down the ledge
                 y -= int(4 * k * (1 - k) * HOP)
         return ow._snap(x), ow._snap(y)
 

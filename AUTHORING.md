@@ -270,6 +270,7 @@ A tile with no flags is plain walkable ground.
 | `counter` | Solid; pressing A at it talks to the NPC standing on the far side (nurses, clerks) |
 | `headbutt_tree` | Rolls the map's `headbutt` encounter table when A is pressed with `can_headbutt` |
 | `ledge_down / _up / _left / _right` | One-way ledge: hop two tiles in that direction; blocked from any other side |
+| `stairs_right / _left` | Stairs seen from the side, climbed by walking that way: each tile carries the walker one row up, and back down when they walk the other way |
 | `block_down / _up / _left / _right` | Directional partial passability: blocks only the edge on that side |
 
 ---
@@ -332,6 +333,23 @@ Rules:
 - People on another level can't be talked to, and trainers can't see over
   a cliff (sight follows stairs). There are no wild encounters on stairs.
 - Unpainted cells, and maps without the layer, have no height rules.
+
+**Stairs seen from the side** go up on the screen as they go along, like
+Gen 4's. Flag their tiles `stairs_right` (or `stairs_left`, for the
+direction that climbs). Walking right onto a tile with `stairs_right`
+lands one row higher, and walking left off it one row lower. Stairs two
+tiles long with room for two to walk side by side look like this:
+
+```
+# # # R .      R = stairs_right, # = blocked
+# # R R .      F = stairs_right with block_down, block_right and block_up:
+. . R F #          the front of the lowest step
+. . F # #
+```
+
+From the lower left the player walks right three times and ends two rows
+higher. For `stairs_left` mirror all of it. If the map has an `elevation`
+layer, leave the stair cells and those beside them unpainted.
 
 Walking a staircase or ladder is slower (`settings.stairs_speed`, default
 `0.75` of normal), each tread bobs one art pixel and plays the `stairs`

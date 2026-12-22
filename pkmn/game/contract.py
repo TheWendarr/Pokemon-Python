@@ -49,6 +49,9 @@ DIR_BLOCK_FLAGS: dict[str, str] = {
 }
 REVERSE_DIR: dict[str, str] = {"up": "down", "down": "up",
                                "left": "right", "right": "left"}
+# Stairs seen from the side: walking that way climbs them, one tile up for
+# every tile along, and walking back comes down the same way.
+SIDE_STAIRS: dict[str, str] = {"left": "stairs_left", "right": "stairs_right"}
 TILE_FLAGS: set[str] = {
     "blocked",         # solid: cannot be entered from any direction
     "grass",           # tall grass: rolls for a wild encounter on entry
@@ -65,6 +68,7 @@ TILE_FLAGS: set[str] = {
     "z_up",            # integer: absolute Z level the player moves TO (top end of staircase)
     "z_down",          # integer: absolute Z level the player moves TO (bottom end of staircase)
     *LEDGE_FLAGS.values(),   # one-way ledges: jumped over in that direction
+    *SIDE_STAIRS.values(),   # sideways stairs: carry the walker up and down
     *DIR_BLOCK_FLAGS.values(),   # per-direction (partial) passability
 }
 TILE_META: set[str] = {"id", "width", "height", "frames", "type", "name"}
