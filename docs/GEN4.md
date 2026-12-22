@@ -75,7 +75,8 @@ is not started.
 |---|---|---|
 | Party, bag, Pokédex, summary, saves, badges, shops | Done | |
 | Trainer card | Done | feature `trainer_card`; no signature |
-| Pokétch, Pokégear | None | |
+| Pokétch | Part | every app but the Link Searcher; a screen of its own instead of always on show |
+| Pokégear | Part | phone, map and clock exist apart; no radio |
 | Following Pokémon | Part | every map and size alike; no items found, few moods; needs your own walk sheets to look right |
 | Contests, Super Contests, Poffins | None | |
 | Underground, Secret Bases | None | |

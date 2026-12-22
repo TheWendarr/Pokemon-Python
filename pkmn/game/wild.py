@@ -350,6 +350,9 @@ class WildLife:
         same = self.chain is not None and self.chain["species"] == species
         self.chain = {"species": species, "n": 1 + (same and self.chain["n"]),
                       "level": level}
+        best = self.st.poketch.get("chain")
+        if not best or self.chain["n"] > best[1]:
+            self.st.poketch["chain"] = [species, self.chain["n"]]
         self.scan(caught=result == "caught")
 
     def draw_patches(self, surf, cam_x: int, cam_y: int) -> None:

@@ -575,6 +575,20 @@ EXP again. `flag` is set if the player goes through with it, and the script
 carries on either way. `trade_machine` sends one creature away and straight
 back, so species that evolve by trading can evolve in a game with one player.
 
+**Pokétch**
+`poketch` with an app or a list of them: `{"poketch": ["calculator",
+"memo-pad", "pedometer"]}`. The first time it gives the watch as well, with
+its `digital-watch`. POKETCH then appears in the pause menu, and SELECT opens
+it when no key item is registered. Say what was given in a `say` of your own.
+
+Apps: `digital-watch`, `calculator`, `memo-pad`, `pedometer`, `party`,
+`friendship`, `dowsing` (hidden items nearby), `berries` (plots the player
+has tended), `daycare`, `history` (the last twelve species obtained),
+`counter`, `analog-watch`, `marking-map` (needs a region map), `coin-toss`,
+`move-tester`, `calendar`, `dot-artist`, `roulette`, `chain` (the Poké Radar's),
+`kitchen-timer`, `color-changer`, `matchup`, `stopwatch`, `alarm-clock`.
+The timer and the alarm also ring while the watch is put away.
+
 **Safari Zone**
 `safari {balls?, steps?}` starts a visit (30 balls and 500 steps; `steps: 0`
 is no limit) and `safari: null` ends one. Give every map of the zone,

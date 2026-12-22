@@ -4,6 +4,11 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Pokétch
+- Script command `poketch` gives the watch and its apps: 24 of them, from
+  the clock and the pedometer to the Marking Map and the Dowsing Machine.
+  SELECT opens it unless a key item is registered.
+
 ### Basics
 - Ice (`ice`) and spin tiles (`spin_up` …, `spin_stop`) keep the player
   going. The story checker and the playtest bot know how they slide.

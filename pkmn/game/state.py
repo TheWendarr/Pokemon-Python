@@ -48,6 +48,7 @@ class GameState:
     daycare: list = field(default_factory=list)  # left there (raising.py)
     nursery: dict = field(default_factory=dict)  # their levels, steps, egg
     safari: dict = field(default_factory=dict)  # a visit (safari.py)
+    poketch: dict = field(default_factory=dict)  # the watch (poketch.py)
     names: dict = field(default_factory=dict)  # ask_name answers: {rival} in text
     trainer_id: int = 0       # the ID No. on the trainer card
     started: str = ""         # the day the game was begun, YYYY-MM-DD
@@ -85,6 +86,8 @@ class GameState:
     def register_caught(self, species_id: str) -> None:
         self.caught.add(species_id)
         self.seen.add(species_id)
+        past = self.poketch.setdefault("history", [])   # the last twelve
+        past[:] = [s for s in past if s != species_id][-11:] + [species_id]
 
     def heal_party(self) -> None:
         for p in self.party:
@@ -178,6 +181,7 @@ class GameState:
                 "phone": copy.deepcopy(self.phone),
                 "partner": copy.deepcopy(self.partner),
                 "safari": copy.deepcopy(self.safari),
+                "poketch": copy.deepcopy(self.poketch),
                 "daycare": [p.to_dict() for p in self.daycare],
                 "nursery": {**self.nursery, **(
                     {"egg": self.nursery["egg"].to_dict()}
@@ -217,7 +221,8 @@ class GameState:
         st.bike = d.get("bike", "")
         st.registered = d.get("registered", "")
         st.plots = {k: dict(v) for k, v in d.get("plots", {}).items()}
-        for k in ("wild", "rematch", "phone", "partner", "safari"):
+        for k in ("wild", "rematch", "phone", "partner", "safari",
+                  "poketch"):
             setattr(st, k, copy.deepcopy(d.get(k) or {}))
         st.daycare = [PokemonState.from_dict(p, data)
                       for p in d.get("daycare", [])]

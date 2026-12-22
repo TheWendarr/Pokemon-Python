@@ -194,7 +194,7 @@ SCRIPT_COMMANDS: set[str] = {
     # world / npcs
     "warp", "move_npc", "move_route", "face_npc", "hide_npc", "screen",
     # player
-    "set_player", "ask_name", "partner", "phone",
+    "set_player", "ask_name", "partner", "phone", "poketch",
     # trades
     "trade", "trade_machine",
     # raising (raising.py)
