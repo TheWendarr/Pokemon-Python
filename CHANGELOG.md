@@ -4,6 +4,11 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Safari Zone
+- Script command `safari` starts a visit with its own balls and a step
+  limit. On maps with the property `safari` wild Pokémon are met with
+  balls, bait and mud. RETIRE in the pause menu ends it early.
+
 ### Walking companions
 - The first Pokémon of the party can walk behind the player (feature
   `follower`), and says how it feels when spoken to. Walk sheets go in

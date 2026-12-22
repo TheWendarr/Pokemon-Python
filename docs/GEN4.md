@@ -41,7 +41,8 @@ is not started.
 | Swarms, honey trees, Poké Radar, roaming | Done | |
 | Legendaries that wait for you | Done | script command `wild` |
 | Radio and dual-slot encounters | None | dual-slot needs GBA games; not planned |
-| Safari Zone / Great Marsh, Bug-Catching Contest | None | |
+| Safari Zone / Great Marsh | Part | no areas to rearrange or objects to place (Johto); flee rates are up to the game |
+| Bug-Catching Contest | None | |
 
 ## Raising
 

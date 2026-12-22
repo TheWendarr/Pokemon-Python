@@ -10,7 +10,7 @@ import pygame
 
 from ..battle.tactics import parse_items
 from ..core import friendship
-from . import anim, battle_fx, daytime, raising
+from . import anim, battle_fx, daytime, raising, safari
 from .config import (A, DIRS, DOWN, ENCOUNTER_CHANCE, LEFT,
                      LOGICAL_H, LOGICAL_W, RIGHT, START, TILE, TURN_FRAMES,
                      UP, WALK_SPEED, SCALE as S)
@@ -105,7 +105,8 @@ class OverworldScene(Scene):
     def load_map(self, map_id: str, tile=None) -> None:
         flags = self.game.state.flags
         elsewhere = self.map is not None and self.map.id != map_id
-        self.map = self.world.get(map_id)
+        came_from, self.map = self.map, self.world.get(map_id)
+        safari.left(self.game.state, came_from, self.map)
         self.game.state.map_id = map_id
         self.game.state.tile = tuple(tile if tile is not None else self.map.spawn)
         self.follower.tuck()
@@ -396,6 +397,7 @@ class OverworldScene(Scene):
         st = self.game.state
         old, sx, sy = self.map, tile[0] - st.tile[0], tile[1] - st.tile[1]
         self.map = tm
+        safari.left(st, old, tm)
         st.map_id = tm.id
         st.tile = tuple(tile)
         self.follower.tile = (self.follower.tile[0] + sx,
@@ -489,6 +491,7 @@ class OverworldScene(Scene):
         s = self.script
         if s is not None and s.resume() == DONE:
             self._script_done(s)
+        safari.after_battle(self)
 
     def on_focus(self) -> None:
         # back on top after a battle or menu: resume the field track (the
@@ -1122,6 +1125,8 @@ class OverworldScene(Scene):
                     else self.map.z_transition(st.tile[0], st.tile[1], st.z))
         if target_z is not None and target_z != st.z:
             st.z = max(0, target_z)
+        if safari.stepped(self):
+            return
         for trig in self.map.triggers:
             if (trig.when == "step" and trig.tile == st.tile
                     and self._time_ok(trig) and not (

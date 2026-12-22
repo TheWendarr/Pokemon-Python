@@ -110,6 +110,7 @@ MAP_PROPS: set[str] = (
      "evolution_site",  # "moss", "ice" or "magnetic": levelling up here
                         # evolves the species that need such a place
      "bike",            # bool: cycling allowed (default: on seamless maps)
+     "safari",          # bool: wild Pokemon are met the Safari Zone's way
      "follower",        # bool: whoever walks behind may (default: yes)
      "place",           # name on the sign that slides in when you arrive
      "elev_base",       # int added to this map's heights when they are
@@ -188,6 +189,7 @@ SCRIPT_COMMANDS: set[str] = {
     # trades
     "trade", "trade_machine",
     # raising (raising.py)
+    "safari",
     "daycare", "relearn_move", "teach_move", "forget_move",
 }
 

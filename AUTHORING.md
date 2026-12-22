@@ -233,6 +233,7 @@ evolution item is an error.
 | Property | Meaning |
 |----------|---------|
 | `weather` | `"rain"`, `"sun"`, `"sandstorm"`, `"hail"` or `"fog"` — shows on the overworld and opens battles under that weather. Fog lowers accuracy and is gone for a player with `can_defog`. `"snow"` is only for show |
+| `safari` | `true` — during a visit, wild Pokémon here are met the Safari Zone's way |
 | `follower` | `false` — nobody walks behind the player here |
 | `bike` | `true` or `false` — whether the player may cycle here (default: yes on seamless maps, no elsewhere) |
 | `encounter_chance` | 1-in-N per grass/surf step (overrides manifest setting) |
@@ -540,6 +541,28 @@ given). `ot` names its first trainer: a traded creature earns half as much
 EXP again. `flag` is set if the player goes through with it, and the script
 carries on either way. `trade_machine` sends one creature away and straight
 back, so species that evolve by trading can evolve in a game with one player.
+
+**Safari Zone**
+`safari {balls?, steps?}` starts a visit (30 balls and 500 steps; `steps: 0`
+is no limit) and `safari: null` ends one. Give every map of the zone,
+houses included, the property `safari`. The attendant takes the fee:
+
+```json
+[{"choice": {"prompt": "$500 for a Safari Game?", "options": [
+  {"label": "YES", "then": [
+    {"if_money": {"amount": 500, "then": [
+      {"take_money": 500}, {"safari": {"balls": 30, "steps": 500}},
+      {"warp": {"map": "marsh", "x": 10, "y": 20, "facing": "up"}}],
+     "else": [{"say": "You don't have enough money."}]}}]},
+  {"label": "NO", "then": []}]}}]
+```
+
+In battle bait makes a Pokémon less likely to flee but usually harder to
+catch, and mud the other way round. An encounter slot can set `flee`, the
+chance out of 255 that it flees each turn (default 90). When the steps or
+the balls run out, or on RETIRE in the pause menu, the player is brought
+back to where the visit was started. Leaving the maps of the zone ends it
+too. Roaming Pokémon stay away, and partners don't join in.
 
 **Raising**
 `daycare`, `relearn_move {item?, qty?, money?}`,

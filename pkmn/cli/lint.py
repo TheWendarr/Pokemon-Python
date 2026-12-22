@@ -24,7 +24,7 @@ from ..battle.tactics import parse_items
 from ..core.evolution import KEYS as EVOLUTION_KEYS, SITES as EVOLUTION_SITES
 from ..core.ids import Capability, status_id
 from ..data.repository import GameData
-from ..game import elevation, partners, rematch, theme
+from ..game import elevation, partners, rematch, safari, theme
 from ..game.assets import Assets
 from ..game.daytime import PHASES
 from ..game.follower import FOLDER
@@ -484,6 +484,14 @@ class Lint:
                             if p.get(k) and p[k] not in self.phone:
                                 self.err(where, f"phone {k}: no {p[k]!r} in "
                                                 "phone.json")
+                if step.get("safari"):
+                    s = step["safari"]
+                    if s is not True and (not isinstance(s, dict)
+                                          or set(s) - safari.KEYS):
+                        self.err(where, "safari takes balls and steps")
+                    if not any(tm.props.get("safari")
+                               for tm in self.maps.values()):
+                        self.warn(where, "no map has the property safari")
                 if "wild" in step:
                     self.check_party_spec(where, [step["wild"]])
                 if "give_item" in step:
@@ -549,6 +557,9 @@ class Lint:
                     self.err(where, f"min > max for {e.get('species')}")
                 if int(e.get("weight", 1)) <= 0:
                     self.err(where, "non-positive weight")
+                if not 0 <= int(e.get("flee", 0)) <= 255:
+                    self.err(where, f"flee of {e.get('species')} must be "
+                                    "0 to 255")
                 for key in set(e) - SLOT_KEYS:
                     self.warn(where, f"unknown key {key!r} for "
                                      f"{e.get('species')}")
