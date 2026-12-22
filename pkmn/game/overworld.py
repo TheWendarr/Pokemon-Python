@@ -10,11 +10,12 @@ import pygame
 
 from ..battle.tactics import parse_items
 from ..core import friendship
-from . import anim, battle_fx, daytime, raising
+from . import anim, battle_fx, daytime, raising, safari
 from .config import (A, DIRS, DOWN, ENCOUNTER_CHANCE, LEFT,
                      LOGICAL_H, LOGICAL_W, RIGHT, START, TILE, TURN_FRAMES,
                      UP, WALK_SPEED, SCALE as S)
 from .dialog import TEXT, DialogScene, draw_box
+from .follower import Follower
 from .keybinds import SELECT
 from .nav import CROSSINGS, Nav, Pos
 from .people import THINGS, Boulder, HiddenItem, Npc, Thing, Trainer, visible
@@ -67,6 +68,7 @@ class OverworldScene(Scene):
         self.wild = WildLife(self)          # what lives here (wild.py)
         self.rematches = Rematches(self)    # who fights again (rematch.py)
         self.phone = Phone(self)            # numbers and calls (phone.py)
+        self.follower = Follower(self)      # who walks behind (follower.py)
         self.moving = False
         self.move_px = 0
         self.walk_t = 0.0
@@ -103,9 +105,11 @@ class OverworldScene(Scene):
     def load_map(self, map_id: str, tile=None) -> None:
         flags = self.game.state.flags
         elsewhere = self.map is not None and self.map.id != map_id
-        self.map = self.world.get(map_id)
+        came_from, self.map = self.map, self.world.get(map_id)
+        safari.left(self.game.state, came_from, self.map)
         self.game.state.map_id = map_id
         self.game.state.tile = tuple(tile if tile is not None else self.map.spawn)
+        self.follower.tuck()
         self.people = {}
         self._place_people(self.map)
         self.strength = False
@@ -187,6 +191,7 @@ class OverworldScene(Scene):
             self._place_people(tm)
             self.moving = False
             self.move_px = 0
+            self.follower.tuck()
             music = self._map_music()
             if music != self.field_music:
                 self.field_music = music
@@ -392,8 +397,11 @@ class OverworldScene(Scene):
         st = self.game.state
         old, sx, sy = self.map, tile[0] - st.tile[0], tile[1] - st.tile[1]
         self.map = tm
+        safari.left(st, old, tm)
         st.map_id = tm.id
         st.tile = tuple(tile)
+        self.follower.tile = (self.follower.tile[0] + sx,
+                              self.follower.tile[1] + sy)
         near = {tm.id, old.id} | {nb for nb, _ in tm.connections.values()}
         self.people = {k: v for k, v in self.people.items() if k in near}
         self._place_people(tm)
@@ -470,6 +478,7 @@ class OverworldScene(Scene):
             if d:
                 x, y = x + d[0], y + d[1]
                 path.append((x, y))
+        self.follower.make_way([npc.tile, *path])
         npc.path = path
         npc.move_px = 0
 
@@ -482,6 +491,7 @@ class OverworldScene(Scene):
         s = self.script
         if s is not None and s.resume() == DONE:
             self._script_done(s)
+        safari.after_battle(self)
 
     def on_focus(self) -> None:
         # back on top after a battle or menu: resume the field track (the
@@ -508,6 +518,7 @@ class OverworldScene(Scene):
         while y != dest[1]:
             y += dy
             path.append((x, y))
+        self.follower.make_way(path)
         npc.path = path
         npc.move_px = 0
 
@@ -516,6 +527,7 @@ class OverworldScene(Scene):
         tx, ty = trainer.tile
         dx, dy = DIRS[trainer.facing]
         trainer_steps = [(tx + dx * i, ty + dy * i) for i in range(1, dist)]
+        self.follower.make_way(trainer_steps)
         self.cutscene = {"npc": trainer, "pause": 30}
         self.game.audio.play_sfx("alert")
         trainer.path = trainer_steps
@@ -642,6 +654,7 @@ class OverworldScene(Scene):
         step = self.nav.step(self._pos(*st.tile), d, self.surfing)
         if step.ok:
             self.moving, self.move_px = True, 0
+            self.follower.step()
             self._dest = step.dest.tile
             self._step_fx(d, step)
             self._move_dist, self.jump = step.tiles * TILE, step.kind == "ledge"
@@ -747,6 +760,8 @@ class OverworldScene(Scene):
         here = self.nav.canonical(to)
         st = self.game.state
         tiles = [st.tile] + ([self._dest] if self.moving else [])
+        if self.follower.seen():
+            tiles.append(self.follower.tile)
         for t in tiles:
             me = self.nav.canonical(self._pos(*t))
             if me and here and (me.map_id, me.tile) == (here.map_id, here.tile):
@@ -900,6 +915,9 @@ class OverworldScene(Scene):
                         self.game.state.heal_party()
                 self.game.push(DialogScene(self.game, npc.dialog, on_close=close))
             return
+        if self.follower.seen() and self.follower.tile == front:
+            self.follower.use(self)
+            return
         if self._try_cut(*front):
             return
         if self._try_rock_smash(*front):
@@ -974,6 +992,7 @@ class OverworldScene(Scene):
         self.walk_t += speed
         if self.move_px >= self._move_dist:
             self.game.state.tile = self._dest
+            self.follower.arrive()
             self.moving = False
             self.move_px = 0
             if self.jump:
@@ -1106,6 +1125,8 @@ class OverworldScene(Scene):
                     else self.map.z_transition(st.tile[0], st.tile[1], st.z))
         if target_z is not None and target_z != st.z:
             st.z = max(0, target_z)
+        if safari.stepped(self):
+            return
         for trig in self.map.triggers:
             if (trig.when == "step" and trig.tile == st.tile
                     and self._time_ok(trig) and not (
@@ -1271,7 +1292,10 @@ class OverworldScene(Scene):
             self.map.draw(surf, cam_x, cam_y, player_z=player_z)
         # whoever stands further down the screen is in front: people level
         # with the player or below are drawn after them
-        crowd = sorted(self._people_in_view(cam_x, cam_y), key=lambda p: p[2])
+        crowd = self._people_in_view(cam_x, cam_y)
+        if self.follower.seen():
+            crowd.append((self.follower, *self.follower.px()))
+        crowd.sort(key=lambda p: p[2])
         front = [p for p in crowd if p[2] > py]
         self._draw_people(surf, [p for p in crowd if p[2] <= py], cam_x, cam_y)
         self._draw_player(surf, px, py, cam_x, cam_y)

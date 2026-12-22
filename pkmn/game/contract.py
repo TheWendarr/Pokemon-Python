@@ -110,6 +110,8 @@ MAP_PROPS: set[str] = (
      "evolution_site",  # "moss", "ice" or "magnetic": levelling up here
                         # evolves the species that need such a place
      "bike",            # bool: cycling allowed (default: on seamless maps)
+     "safari",          # bool: wild Pokemon are met the Safari Zone's way
+     "follower",        # bool: whoever walks behind may (default: yes)
      "place",           # name on the sign that slides in when you arrive
      "elev_base",       # int added to this map's heights when they are
                         # compared across a seamless edge (both maps need it)
@@ -187,6 +189,7 @@ SCRIPT_COMMANDS: set[str] = {
     # trades
     "trade", "trade_machine",
     # raising (raising.py)
+    "safari",
     "daycare", "relearn_move", "teach_move", "forget_move",
 }
 
@@ -199,6 +202,7 @@ FEATURES: set[str] = {
     "menu_party", "menu_bag", "saving", "pokedex", "controls",
     "badges",   # badge display in the pause menu
     "region_map",  # MAP in the pause menu (default off)
+    "follower",  # the first Pokemon walks behind the player (default off)
     "phone",    # PHONE in the pause menu, and calls (default off)
     "fly",      # Town Map / Fly scene accessible when can_fly is set
 }

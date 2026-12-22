@@ -4,6 +4,17 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Safari Zone
+- Script command `safari` starts a visit with its own balls and a step
+  limit. On maps with the property `safari` wild Pokémon are met with
+  balls, bait and mud. RETIRE in the pause menu ends it early.
+
+### Walking companions
+- The first Pokémon of the party can walk behind the player (feature
+  `follower`), and says how it feels when spoken to. Walk sheets go in
+  `followers/`.
+- A `partner` walks along too, with their own `sprite` and `talk`.
+
 ### Raising
 - Day Care (script command `daycare`): two Pokémon grow as you walk and
   may have an egg, with Gen 4's rules for species, moves, IVs and nature.

@@ -115,6 +115,9 @@ class Event:
     def trade(self, want, give, **kw):
         return self._add({"trade": {"want": want, "give": give, **kw}})
     def trade_machine(self, **kw): return self._add({"trade_machine": kw})
+    def safari(self, balls=30, steps=500):
+        return self._add({"safari": {"balls": balls, "steps": steps}})
+    def end_safari(self): return self._add({"safari": None})
     def daycare(self): return self._add({"daycare": True})
     def relearn_move(self, **fee):
         return self._add({"relearn_move": fee or True})

@@ -11,6 +11,7 @@ from ..scene import Scene
 from .. import ui
 from ..ui import draw_cursor
 from .bag import BagScene
+from .choice import ask
 from .common import nav_list
 from .dex import PokedexScene
 from .party import PartyScene
@@ -27,6 +28,7 @@ _PAUSE_ACCENTS = {
     "CONTROLS": (136, 136, 160),
     "FLY":      (168, 144, 240),
     "MAP":      ( 96, 192, 200),
+    "RETIRE":   (134,  96,  60),
     "PHONE":    (232, 128, 176),
     "CLOSE":    ( 80,  88, 100),
 }
@@ -50,7 +52,7 @@ class PauseScene(Scene):
             ("MAP",) if game.feature("region_map", False) else ()) + (
             ("PHONE",) if game.feature("phone", False) else ()) + (
             ("FLY",) if (game.feature("fly", False) and game.state.can_fly) else ()
-        ) + ("CLOSE",)
+        ) + (("RETIRE",) if game.state.safari else ()) + ("CLOSE",)
 
     def update(self) -> None:
         self.t += 1
@@ -71,6 +73,8 @@ class PauseScene(Scene):
                 self.game.push(fly_scene(self.game))
             elif pick == "MAP":
                 self.game.push(TownMapScene(self.game))
+            elif pick == "RETIRE":
+                self._retire()
             elif pick == "PHONE":
                 self.game.push(PhoneScene(self.game))
             elif pick == "CONTROLS":
@@ -90,9 +94,32 @@ class PauseScene(Scene):
             else:
                 self.game.pop()
 
+    def _retire(self) -> None:
+        """Leave the Safari Zone early."""
+        from ..safari import goodbye
+
+        def done(i):
+            if i == 0:
+                self.game.pop()                # this menu
+                self.game.overworld().start_script(
+                    goodbye(self.game.state, ""))
+        ask(self.game, "Leave the Safari Zone now?", ["YES", "NO"], done)
+
+    def _draw_visit(self, surf) -> None:
+        from ..safari import status
+        font = self.game.assets.font
+        lines = status(self.game.state)
+        r = pygame.Rect(6 * S, 8 * S, 70 * S, (14 * len(lines) + 8) * S)
+        draw_panel(surf, r, PANEL_DARK, BOX_BORDER, radius=4 * S)
+        for i, ln in enumerate(lines):
+            surf.blit(font.render(ln, True, (235, 248, 255)),
+                      (r.x + 8 * S, r.y + (5 + 14 * i) * S))
+
     def draw(self, surf) -> None:
         font = self.game.assets.font
-        ROW = 20 * S
+        if self.game.state.safari:
+            self._draw_visit(surf)
+        ROW = min(20 * S, (LOGICAL_H - 26 * S) // len(self.OPTIONS))
         W = 100 * S
         H = ROW * len(self.OPTIONS) + 10 * S
         rect = pygame.Rect(LOGICAL_W - W - 6 * S, 8 * S, W, H)

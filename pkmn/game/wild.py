@@ -15,6 +15,7 @@ import pygame
 
 from ..core.pokemon import PokemonState
 from .config import SCALE as S, TILE
+from . import safari
 
 ANYWHERE = "*"                  # encounters.json: tables for the whole game
 HONEY_WAIT, HONEY_GONE = 6, 24  # hours until something comes, and leaves
@@ -29,7 +30,7 @@ RADAR_REACH = 8                 # tiles from every patch that end the chain
 RADAR_SAME = {1: 0.28, 2: 0.48, 3: 0.68, 4: 0.88}
 RADAR_CAUGHT = 0.1              # added after a catch
 SLOT_KEYS = {"species", "min", "max", "weight", "time", "swarm", "radar",
-             "if_flag", "unless_flag"}
+             "if_flag", "unless_flag", "flee"}
 
 
 def shiny_patch_odds(chain: int) -> float:
@@ -98,6 +99,11 @@ class WildLife:
         if not (about and about.get("radar")):
             self.end_chain()
         self.fight = about
+        if about is None and safari.on_visit(self.st, self.ow.map) \
+                and not isinstance(mon, (list, tuple)):
+            self.game.push(safari.SafariBattle(
+                self.game, mon, flee=self._flee_rate(mon.species_id)))
+            return
         mons = list(mon) if isinstance(mon, (list, tuple)) else [mon]
         pair = {"format": "double", "partner": self.st.partner} \
             if len(mons) > 1 else {}
@@ -106,15 +112,25 @@ class WildLife:
 
     def roll(self, method: str) -> bool:
         """An encounter happens: with what? False if nothing lives here."""
-        if method in ("land", "surf", "cave") and self._meet_roamer():
+        visit = safari.on_visit(self.st, self.ow.map)
+        if method in ("land", "surf", "cave") and not visit \
+                and self._meet_roamer():
             return True
         table = self.table(method)
         if not table:
             return False
+        if visit:
+            self.meet(self.make(*self.pick(table)))
+            return True
         # with someone along, they come in pairs
         self.meet([self.make(*self.pick(table))
                    for _ in range(2 if self.st.partner else 1)])
         return True
+
+    def _flee_rate(self, species: str) -> int:
+        """The Safari Zone's: `flee` of a slot for the species here."""
+        return next((int(s["flee"]) for s in self._all_slots(self.st.map_id)
+                     if s["species"] == species and "flee" in s), safari.FLEE)
 
     def after_battle(self) -> None:
         """The overworld is back: what did the battle change?"""
@@ -144,7 +160,7 @@ class WildLife:
         return self._daily("swarm").choice(spots) if spots else None
 
     def _all_slots(self, map_id: str) -> list:
-        t = self.ow._encounters[map_id]
+        t = self.ow._encounters.get(map_id) or {}
         return t if isinstance(t, list) else [s for v in t.values() for s in v]
 
     def words(self) -> dict:

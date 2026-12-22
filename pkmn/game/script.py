@@ -37,7 +37,7 @@ import operator
 
 from ..core import breeding
 from ..core.pokemon import PokemonState
-from . import partners, raising
+from . import partners, raising, safari
 from .contract import SCRIPT_COMMANDS
 from .dialog import DialogScene
 
@@ -474,6 +474,12 @@ class ScriptRunner:
                 victory=b.get("victory") or None,
                 flees=bool(b.get("flees"))))
             return WAIT
+        if key == "safari":                    # a visit starts, or (null) ends
+            if step["safari"]:
+                safari.begin(st, step["safari"])
+            else:
+                st.safari = {}
+            return None
         if key == "partner":                   # joins, or (null) leaves
             st.partner = dict(step["partner"] or {})
             return None

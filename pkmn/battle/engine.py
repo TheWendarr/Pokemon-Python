@@ -907,6 +907,8 @@ class BattleEngine:
         else:
             events.append(Event(E.RUN_FAIL, side, {"attempts": self.run_attempts}))
 
+    catch_mult = 1.0            # the Safari Zone's bait and mud (safari.py)
+
     def _do_catch(self, side: str, action: CatchAction, events) -> None:
         item = self.data.item(action.ball_id)
         ball_rate = item.ball_rate if item else 1.0
@@ -921,7 +923,7 @@ class BattleEngine:
         status_bonus = {"sleep": 2.5, "freeze": 2.5, "paralysis": 1.5,
                         "burn": 1.5, "poison": 1.5, "toxic": 1.5}.get(target.status, 1.0)
         a = ((3 * m - 2 * h) * target.species.catch_rate * ball_rate) / (3 * m)
-        a *= status_bonus
+        a *= status_bonus * self.catch_mult
         # Gen 5 critical capture: likelier the more species you've caught.
         c_mult = (0.0 if self.dex_caught <= 30 else 0.5 if self.dex_caught <= 150
                   else 1.0 if self.dex_caught <= 300 else 1.5 if self.dex_caught <= 450
