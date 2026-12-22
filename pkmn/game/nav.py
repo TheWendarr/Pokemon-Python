@@ -64,6 +64,7 @@ class Step:
       walk    a normal step onto land
       surf    a step onto water (the walker must be able to surf)
       ledge   a one-way hop over a ledge, landing two tiles away
+      ride    carried by a platform (only from `neighbours`)
       cross   over a rock_climb wall or a whirlpool, several tiles at once
       bump    the way is solid, or a cliff or the side of a staircase
               (the overworld plays the bump sound)
@@ -92,19 +93,38 @@ class Nav:
               obstacle is cleared by pressing A first). Walls and
               whirlpools (CROSSINGS) count the same way, and so does the
               bicycle, with can_bike.
+    docks     look ahead: count every place a platform stops at as floor,
+              and being carried from one to the next as a step (on for
+              reachability checks, off in play, where only the platforms'
+              present places count). Platforms moved by scripts count too:
+              whether the lever can be reached is for the reader to see.
     bike      bike() -> the gear the walker cycles in: "", "low" or "high".
     """
 
     def __init__(self, world, flags: Container[str] = frozenset(),
                  occupied: Callable[[str, int, int], bool] | None = None,
-                 *, clear_obstacles: bool = False,
+                 *, clear_obstacles: bool = False, docks: bool | None = None,
                  bike: Callable[[], str] | None = None):
         self.world = world
         self.flags = flags
         self.occupied = occupied or (lambda map_id, x, y: False)
         self.clear_obstacles = clear_obstacles
+        self.docks = clear_obstacles if docks is None else docks
         self.bike = bike or (lambda: "high" if clear_obstacles
                              and Capability.BIKE in flags else "")
+
+    def _landings(self, tm, x: int, y: int) -> list[tuple]:
+        """Where platforms that stop at a tile would take someone standing
+        on it; empty away from any stop."""
+        out: list[tuple] = []
+        for p in getattr(tm, "platforms", ()) if self.docks else ():
+            if p.visible_if and p.visible_if not in self.flags \
+                    or p.visible_unless and p.visible_unless in self.flags:
+                continue
+            for sx, sy in p.stops:
+                if 0 <= x - sx < p.w and 0 <= y - sy < p.h:
+                    out += [(x - sx + a, y - sy + b) for a, b in p.stops]
+        return out
 
     # ── cell queries (seamless-aware) ────────────────────────────────
     def resolve(self, pos: Pos):
@@ -121,6 +141,8 @@ class Nav:
         """Behaviour flags of a cell at the position's elevation (empty
         past an unconnected edge)."""
         r = self.resolve(pos)
+        if r and self._landings(*r):
+            return {}
         return r[0]._merged(r[1], r[2], pos.z) if r else {}
 
     def blocked(self, pos: Pos) -> bool:
@@ -128,13 +150,16 @@ class Nav:
         if r is None:
             return True
         tm, x, y = r
+        if self._landings(tm, x, y):
+            return False
         if tm.blocked(x, y, pos.z):
             return not (self.clear_obstacles and self._clearable(tm, x, y, pos.z))
         return False
 
     def is_surf(self, pos: Pos) -> bool:
         r = self.resolve(pos)
-        return bool(r) and r[0].is_surf(r[1], r[2], pos.z)
+        return bool(r) and r[0].is_surf(r[1], r[2], pos.z) \
+            and not self._landings(*r)
 
     def is_waterfall(self, pos: Pos) -> bool:
         r = self.resolve(pos)
@@ -142,17 +167,23 @@ class Nav:
 
     def has_ledge(self, pos: Pos, facing: str) -> bool:
         r = self.resolve(pos)
-        return bool(r) and r[0].has_ledge(r[1], r[2], facing, pos.z)
+        return bool(r) and r[0].has_ledge(r[1], r[2], facing, pos.z) \
+            and not self._landings(*r)
 
     def passable(self, pos: Pos, direction: str) -> bool:
         """Directional (partial) passability of one tile edge."""
         r = self.resolve(pos)
-        return bool(r) and r[0].passable(r[1], r[2], direction, pos.z)
+        return bool(r) and (r[0].passable(r[1], r[2], direction, pos.z)
+                            or bool(self._landings(*r)))
 
     def cell(self, pos: Pos) -> Cell | None:
         """The elevation cell under a position (None: no elevation rule)."""
         r = self.resolve(pos)
-        return r[0].elevation(r[1], r[2]) if r else None
+        return self._height(r) if r else None
+
+    def _height(self, r) -> Cell | None:
+        """A platform reaches whatever it stops beside, at any height."""
+        return None if self._landings(*r) else r[0].elevation(r[1], r[2])
 
     def level_ok(self, src: Pos, d: str, dst: Pos) -> bool:
         """The elevation rule: same height, or along a staircase. Heights
@@ -167,7 +198,7 @@ class Nav:
         a, b = self.resolve(src), self.resolve(dst)
         if not a or not b:
             return None
-        ca, cb = a[0].elevation(a[1], a[2]), b[0].elevation(b[1], b[2])
+        ca, cb = self._height(a), self._height(b)
         if a[0] is not b[0]:
             ba, bb = a[0].props.get("elev_base"), b[0].props.get("elev_base")
             if ba is None or bb is None:
@@ -308,7 +339,9 @@ class Nav:
 
     def neighbours(self, at: Pos, surfing: bool | None = None) -> Iterator[tuple[str, Step, Pos]]:
         """Every step the walker can take from `at`, as (direction, step,
-        destination on its own map, after any sliding). `surfing` defaults to "on water now"."""
+        destination on its own map, after any sliding), and with `docks`
+        the rides from there, whose direction is "". `surfing` defaults to
+        "on water now"."""
         if surfing is None:
             surfing = self.is_surf(at)
         for d in DIRS:
@@ -318,3 +351,8 @@ class Nav:
                 if dest is not None:
                     dest = self._settle(dest, d)
                     yield d, s, dest
+        r = self.resolve(at) if self.docks else None
+        for x, y in self._landings(*r) if r else ():
+            if (x, y) != (r[1], r[2]):
+                dest = Pos(r[0].id, x, y, at.z)
+                yield "", Step(True, "ride", dest), dest

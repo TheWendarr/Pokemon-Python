@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import random
 
-KEYS = {"name", "party", "items", "heal", "ai", "sprite", "talk"}
+KEYS = {"name", "party", "items", "heal", "ai", "style", "sprite", "talk"}
 
 
 def of_step(step: dict, state) -> dict | None:

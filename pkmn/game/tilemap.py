@@ -9,6 +9,7 @@ import pygame
 from pytmx import TiledTileLayer
 from pytmx.util_pygame import load_pygame
 
+from . import platforms
 from .config import ASSET_DIR, TILE
 from .elevation import LAYER as ELEV_LAYER, Cell, cell_from_props
 from .contract import (BASE_LAYER, DIR_BLOCK_FLAGS, DIRECTIONS,
@@ -45,7 +46,7 @@ class TrainerSpawn:
     facing: str
     sight: int
     party: str                     # "species:lv|species:lv"
-    prize: int
+    prize: int | None              # None: what the class pays
     flag: str                      # defeat flag
     before: list
     after: list
@@ -61,6 +62,8 @@ class TrainerSpawn:
     ai: str = ""                   # "basic" or "smart"; "" -> trainer_ai setting
     rematch: str = ""              # later parties (rematch.py)
     phone: str = ""                # phone.json entry they offer to swap
+    trainer_class: str = ""        # game.json trainer_classes
+    style: str = ""                # contract.TRAINER_STYLES
 
 
 @dataclass
@@ -177,6 +180,9 @@ class TileMap:
         self.things: list[ThingSpawn] = []
         self.triggers: list[TriggerSpawn] = []
         self.signs: dict[tuple, SignSpawn] = {}
+        self.platforms: list[platforms.PlatformSpawn] = []
+        # tiles a platform is resting on: floor, whatever lies beneath
+        self.decks: dict = {}
         self.spawn = (1, 1)
         self._tile_cache: dict = {}                 # native tile img -> scaled
         tw, th = self.tmx.tilewidth, self.tmx.tileheight
@@ -199,7 +205,8 @@ class TileMap:
                 self.trainers.append(TrainerSpawn(
                     t, p.get("display", "Trainer"), p.get("facing", "down"),
                     int(p.get("sight", 3)), p.get("party", "patrat:3"),
-                    int(p.get("prize", 100)), p.get("flag", f"beat_{t[0]}_{t[1]}"),
+                    int(p.get("prize", 100)) if "prize" in p
+                    or not p.get("trainer_class") else None, p.get("flag", f"beat_{t[0]}_{t[1]}"),
                     p.get("before", "...").split("|"),
                     p.get("after", "...").split("|"),
                     p.get("sprite", ""), p.get("visible_if", ""),
@@ -207,13 +214,21 @@ class TileMap:
                     p.get("move", ""), int(p.get("range", 2)),
                     p.get("format", "single"), p.get("partner", ""),
                     p.get("items", ""), p.get("ai", ""),
-                    p.get("rematch", ""), p.get("phone", "")))
+                    p.get("rematch", ""), p.get("phone", ""),
+                    p.get("trainer_class", ""), p.get("style", "")))
             elif obj.name in ("item", "hidden_item", "boulder", "berry_plot",
                               "honey_tree"):
                 self.things.append(ThingSpawn(
                     t, obj.name, dict(p), p.get("display", ""),
                     p.get("flag") or f"item:{self.id}:{t[0]},{t[1]}",
                     p.get("visible_if", ""), p.get("visible_unless", "")))
+            elif obj.name == "platform":
+                try:
+                    self.platforms.append(platforms.read(
+                        t, max(1, round((obj.width or 0) / tw)),
+                        max(1, round((obj.height or 0) / th)), p))
+                except ValueError as e:
+                    raise ValueError(f"{map_id}: platform at {t}: {e}") from e
             elif obj.name == "trigger":
                 self.triggers.append(TriggerSpawn(
                     t, p.get("script", ""), p.get("unless_flag", ""),
@@ -234,6 +249,8 @@ class TileMap:
         if self.elev_layer is None or not self.in_bounds(x, y):
             return None
         key = (x, y)
+        if key in self.decks:
+            return None
         if key not in self._elev_cache:
             self._elev_cache[key] = cell_from_props(
                 self.tmx.get_tile_properties(x, y, self.elev_layer))
@@ -249,6 +266,8 @@ class TileMap:
         """
         if not self.in_bounds(x, y):
             return {"blocked": True}
+        if (x, y) in self.decks:
+            return {}
         out: dict = {}
         for li in self.tile_layers:
             if self.layer_z.get(li, 0) != player_z:

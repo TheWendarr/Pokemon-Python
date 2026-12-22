@@ -50,6 +50,7 @@ class GameState:
     safari: dict = field(default_factory=dict)  # a visit (safari.py)
     poketch: dict = field(default_factory=dict)  # the watch (poketch.py)
     weather: dict = field(default_factory=dict)  # set by scripts, per map
+    platforms: dict = field(default_factory=dict)   # object -> stop (platforms.py)
     seals: dict = field(default_factory=dict)  # case and capsules (seals.py)
     names: dict = field(default_factory=dict)  # ask_name answers: {rival} in text
     trainer_id: int = 0       # the ID No. on the trainer card
@@ -186,6 +187,7 @@ class GameState:
                 "poketch": copy.deepcopy(self.poketch),
                 "weather": dict(self.weather),
                 "seals": copy.deepcopy(self.seals),
+                "platforms": dict(self.platforms),
                 "daycare": [p.to_dict() for p in self.daycare],
                 "nursery": {**self.nursery, **(
                     {"egg": self.nursery["egg"].to_dict()}
@@ -226,7 +228,7 @@ class GameState:
         st.registered = d.get("registered", "")
         st.plots = {k: dict(v) for k, v in d.get("plots", {}).items()}
         for k in ("wild", "rematch", "phone", "partner", "safari",
-                  "poketch", "weather", "seals"):
+                  "poketch", "weather", "seals", "platforms"):
             setattr(st, k, copy.deepcopy(d.get(k) or {}))
         st.daycare = [PokemonState.from_dict(p, data)
                       for p in d.get("daycare", [])]

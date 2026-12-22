@@ -131,7 +131,7 @@ class Bot:
         ow = self.ow
         return (self.g.top is ow and ow.script is None and not ow.moving
                 and ow.fade_out is None and not ow._pending_entry
-                and not ow.cutscene)
+                and not ow.cutscene and not ow.fleet.busy())
 
     def run(self, limit=200000):
         """Tick until the overworld is idle (no script, no scenes above),
@@ -200,7 +200,7 @@ class Bot:
                 return ow._occupied(x, y)
             tm = ow.world.get(mid)
             return in_the_way(tm, x, y, st.flags)
-        return Nav(ow.world, _LiveFlags(self.g), occupied)
+        return Nav(ow.world, _LiveFlags(self.g), occupied, docks=True)
 
     def _plan(self, goals) -> list | None:
         """Directions from here to the nearest cell in `goals` (a set of
@@ -235,16 +235,19 @@ class Bot:
         return None
 
     def step(self, d):
-        """Hold direction `d` until the player has moved (or given up)."""
+        """Hold direction `d` until the player has moved (or given up);
+        "" waits to be carried."""
         ow, st, g = self.ow, self.st, self.g
         before = (ow.map.id, st.tile)
-        g.input.press(d)
+        if d:
+            g.input.press(d)
         for _ in range(60):
             g.tick()
             self.stats["frames"] += 1
             if ow.moving or (ow.map.id, st.tile) != before or not self.idle():
                 break
-        g.input.release(d)
+        if d:
+            g.input.release(d)
         self.run()
 
     def walk_to(self, goals, what="there"):
@@ -378,7 +381,7 @@ class Bot:
             nav = self._nav()
             here = Pos(ow.map.id, *st.tile, st.z)
             moves = [d for d, _s, dest in nav.neighbours(here)
-                     if (dest.map_id, dest.x, dest.y) in grass]
+                     if d and (dest.map_id, dest.x, dest.y) in grass]
             if not moves:
                 self.walk_to(grass, "tall grass")
                 continue

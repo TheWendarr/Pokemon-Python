@@ -130,6 +130,11 @@ class GreedyAI:
             return self.rng.choice(moves)
         return best
 
+    def _ally_harm(self, eng, move_id: str, user, slot: int) -> float:
+        """What a move that hits everyone costs the side itself, in the
+        units of `_expected_damage`. The simple AI doesn't look."""
+        return 0.0
+
     def choose_actions(self, eng: BattleEngine, n: int = 1,
                        slots=None) -> list:
         """Return n actions (1 for singles, 2 for doubles), or one for each
@@ -159,6 +164,7 @@ class GreedyAI:
                 if spread:              # hits every foe at 3/4 power
                     sc = 0.75 * sum(self._expected_damage(
                         eng, a.move_id, user, foes[i], left[i]) for i in live)
+                    sc -= self._ally_harm(eng, a.move_id, user, slot)
                     scored.append((sc, self.rng.random(), a, -1))
                     continue
                 for i in live:
@@ -168,7 +174,9 @@ class GreedyAI:
             scored.sort(reverse=True, key=lambda t: (t[0], t[1]))
             best_sc, _, best, tgt = scored[0]
             if best_sc <= 0:            # nothing damaging: any move, any foe
-                best, tgt = self.rng.choice(moves), self.rng.choice(live)
+                safe = [a for a in moves
+                        if not any(s[2] is a and s[0] < 0 for s in scored)]
+                best, tgt = self.rng.choice(safe or moves), self.rng.choice(live)
             if best.target_slot >= 0:   # forced (charging / locked) move
                 out.append(best)
                 continue

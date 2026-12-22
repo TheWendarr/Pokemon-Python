@@ -78,6 +78,8 @@ class Trainer(Npc):
         self.ai = getattr(spawn, "ai", "")
         self.rematch = getattr(spawn, "rematch", "")
         self.phone = getattr(spawn, "phone", "")
+        self.trainer_class = getattr(spawn, "trainer_class", "")
+        self.style = getattr(spawn, "style", "")
 
 
 # ── things ───────────────────────────────────────────────────────────

@@ -11,7 +11,7 @@ import pygame
 from ..battle.tactics import parse_items
 from ..core import friendship, pokerus
 from . import (anim, battle_fx, daytime, field_abilities, poketch, raising,
-               safari, weather)
+               safari, trainer_class, weather)
 from .config import (A, DIRS, DOWN, ENCOUNTER_CHANCE, LEFT,
                      LOGICAL_H, LOGICAL_W, RIGHT, START, TILE, TURN_FRAMES,
                      UP, WALK_SPEED, SCALE as S)
@@ -20,6 +20,7 @@ from .follower import Follower
 from .keybinds import SELECT
 from .contract import SPINS
 from .nav import CROSSINGS, Nav, Pos
+from .platforms import Fleet
 from .people import THINGS, Boulder, HiddenItem, Npc, Thing, Trainer, visible
 from .phone import Phone
 from .rematch import Rematches
@@ -74,6 +75,7 @@ class OverworldScene(Scene):
         self.rematches = Rematches(self)    # who fights again (rematch.py)
         self.phone = Phone(self)            # numbers and calls (phone.py)
         self.follower = Follower(self)      # who walks behind (follower.py)
+        self.fleet = Fleet(self)            # moving platforms (platforms.py)
         self.moving = False
         self.move_px = 0
         self.walk_t = 0.0
@@ -119,6 +121,7 @@ class OverworldScene(Scene):
         self.game.state.tile = tuple(tile if tile is not None else self.map.spawn)
         self.follower.tuck()
         self.people = {}
+        self.fleet.reset()
         self._place_people(self.map)
         self.strength = False
         self._talk_next = None
@@ -198,6 +201,7 @@ class OverworldScene(Scene):
             self.nav = self._make_nav()
             self.map = tm
             self.people = {}
+            self.fleet.reset()
             self._place_people(tm)
             self.moving = False
             self.move_px = 0
@@ -297,6 +301,10 @@ class OverworldScene(Scene):
         for cls, spawns in ((Npc, tm.npcs), (Trainer, tm.trainers)):
             out += [here.get(id(s)) or cls(s, tm.id)
                     for s in spawns if visible(s, flags)]
+        classes = trainer_class.known(self.game.manifest)
+        for n in out:
+            if isinstance(n, Trainer) and not n.sprite:
+                n.sprite = classes.get(n.trainer_class, {}).get("sprite", "")
         out += [here.get(id(s)) or THINGS[s.kind](s, tm.id)
                 for s in tm.things if visible(s, flags)]
         return out
@@ -581,32 +589,39 @@ class OverworldScene(Scene):
         able = sum(m.current_hp > 0 for m in self.game.state.party)
         return able >= (1 if self.game.state.partner else 2) or not self._is_double(trainer)
 
+    def _battle_of(self, trainer: Trainer) -> dict:
+        """The `battle` step a trainer stands for, class and all."""
+        return trainer_class.fill(self.game, {
+            "trainer": trainer.name, "party": self.rematches.party(trainer),
+            "trainer_class": trainer.trainer_class,
+            "items": trainer.items, "ai": trainer.ai, "style": trainer.style,
+            "prize": trainer.prize, "flag": trainer.flag,
+            "music": trainer.music, "sprite": trainer.sprite})
+
     def _trainer_script(self, trainer: Trainer) -> list:
         """What a trainer says, and the battle; two partners fight as one
         team, their creatures side by side."""
         mate = self._partner_of(trainer)
         again = [n.flag for n in (trainer, mate)
                  if n is not None and n.flag in self.game.state.flags]
-        battle = {"trainer": trainer.name,
-                  "party": self.rematches.party(trainer),
-                  "items": trainer.items, "ai": trainer.ai, "again": again,
-                  "prize": trainer.prize, "flag": trainer.flag,
-                  "music": trainer.music, "sprite": trainer.sprite}
+        battle = {**self._battle_of(trainer), "again": again}
         if self._is_double(trainer):
             battle["format"] = "double"
             battle["partner"] = bool(self.game.state.partner)
         steps = [{"say": "|".join(trainer.before)}]
         if mate is not None and mate.flag != trainer.flag:
-            a = party_entries(self.rematches.party(trainer))
-            b = party_entries(self.rematches.party(mate))
+            other = self._battle_of(mate)
+            a, b = party_entries(battle["party"]), party_entries(other["party"])
+            styles = [s for s in (battle.get("style"), other.get("style")) if s]
             battle.update(
-                trainer=f"{trainer.name} & {mate.name}",
-                prize=trainer.prize + mate.prize,
+                trainer=f"{battle['trainer']} & {other['trainer']}",
+                prize=battle["prize"] + other["prize"],
                 party=a[:1] + b[:1] + a[1:] + b[1:],
                 owners=[0, 1] + [0] * (len(a) - 1) + [1] * (len(b) - 1),
-                items=parse_items(trainer.items) + parse_items(mate.items),
-                ai="smart" if "smart" in (trainer.ai, mate.ai)
-                else trainer.ai)
+                items=parse_items(battle["items"]) + parse_items(other["items"]),
+                style="|".join(styles),
+                ai="smart" if "smart" in (battle["ai"], other["ai"])
+                else battle["ai"])
             return [*steps, {"say": "|".join(mate.before)},
                     {"battle": battle}, {"set_flag": mate.flag}]
         return [*steps, {"battle": battle}]
@@ -648,8 +663,8 @@ class OverworldScene(Scene):
             return  # mid-warp: the screen is going dark
         if self.cutscene is not None or self.script is not None:
             return  # events own the player during cutscenes
-        if self.moving:
-            return  # committed to the current grid step
+        if self.moving or self.fleet.riding():
+            return  # committed to the current grid step, or being carried
         if START in inp.pressed:
             from .menus import PauseScene
             self.game.push(PauseScene(self.game))
@@ -677,7 +692,8 @@ class OverworldScene(Scene):
         step = self.nav.step(self._pos(*st.tile), d, self.surfing)
         if step.ok:
             self._set_off(d, step)
-        elif step.kind == "bump" and self._push_boulder(d):
+        elif step.kind == "bump" and (self._push_boulder(d)
+                                      or self.fleet.call(d)):
             pass
         elif step.kind == "bump" and self.bump_cool == 0:   # walked into something solid
             self.game.audio.play_sfx("bump")
@@ -802,7 +818,8 @@ class OverworldScene(Scene):
         at = Pos(n.map_id or self.map.id, *n.tile, z)
         to = at.moved(d)
         tm = self.world.get(at.map_id)
-        if not tm.in_bounds(*to.tile) or to.tile in tm.warps:
+        if not tm.in_bounds(*to.tile) or to.tile in tm.warps \
+                or to.tile in tm.decks:
             return False
         here = self.nav.canonical(to)
         st = self.game.state
@@ -1015,6 +1032,7 @@ class OverworldScene(Scene):
         self._update_cutscene()
         self._roam()
         self._update_npc_walks()
+        self.fleet.update()
         if self._talk_next is not None and not self._talk_next.path:
             self._talk_next = None
             if self.script is None and self.cutscene is None \
@@ -1045,7 +1063,8 @@ class OverworldScene(Scene):
         self.move_px += speed
         self.walk_t += speed
         if self.move_px >= self._move_dist:
-            self.game.state.tile = self._dest
+            left, self.game.state.tile = self.game.state.tile, self._dest
+            left = self.map.decks.get(left)
             self.follower.arrive()
             self.moving = False
             self.move_px = 0
@@ -1063,6 +1082,7 @@ class OverworldScene(Scene):
             if self.surfing:
                 self.get_off()
             self._carry_on()
+            self.fleet.boarded(left)
 
     def _update_cutscene(self) -> None:
         cs = self.cutscene
@@ -1315,6 +1335,9 @@ class OverworldScene(Scene):
                 y -= int(4 * prog * (1 - prog) * JUMP_H)
             elif self._stairs in ("stairs", "ladder"):
                 y -= self._tread_bob(self.move_px / self._move_dist)
+        else:
+            dx, dy = self.fleet.carried()
+            x, y = x + dx, y + dy
         return self._snap(x), self._snap(y)
 
     def _sprite_facing(self) -> str:
@@ -1382,6 +1405,7 @@ class OverworldScene(Scene):
                             player_z=player_z)
         else:
             self.map.draw(surf, cam_x, cam_y, player_z=player_z)
+        self.fleet.draw(surf, cam_x, cam_y)
         # whoever stands further down the screen is in front: people level
         # with the player or below are drawn after them
         crowd = self._people_in_view(cam_x, cam_y)

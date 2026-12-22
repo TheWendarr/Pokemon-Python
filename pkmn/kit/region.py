@@ -976,9 +976,10 @@ def write_tmx(out, m: Map, ts: Tileset, objects, elev_gid=None) -> None:
                    f'{csv([[c + elev_gid for c in r] for r in elev])}\n</data>\n </layer>\n')
     objs = []
     for i, (kind, x, y, p) in enumerate(objects, 1):
+        w, h = p.pop("size", (1, 1))
         ps = "".join(f'<property name="{k}" {_attr(v)}/>' for k, v in p.items())
         objs.append(f'  <object id="{i}" name="{kind}" x="{x * T}" y="{y * T}"'
-                    f' width="{T}" height="{T}"><properties>{ps}</properties>'
+                    f' width="{w * T}" height="{h * T}"><properties>{ps}</properties>'
                     f'</object>')
     with open(f"{out}/maps/{m.name}.tmx", "w") as f:
         f.write(
@@ -994,7 +995,7 @@ def write_tmx(out, m: Map, ts: Tileset, objects, elev_gid=None) -> None:
 # ── region assembly ──────────────────────────────────────────────────
 
 OBJ_KEYS = ("npc", "trainer", "sign", "trigger", "spawn",
-            "item", "hidden_item", "boulder", "berry_plot", "honey_tree")
+            "item", "hidden_item", "boulder", "berry_plot", "honey_tree", "platform")
 
 
 class Region:
@@ -1132,6 +1133,12 @@ def item(item_id, qty=1, hidden=False, **kw):
     """An item ball, or with `hidden` an item to be searched for."""
     p = {"item": item_id, **({"qty": qty} if qty != 1 else {}), **kw}
     return {"hidden_item" if hidden else "item": p}
+
+
+def platform(route, w=1, h=1, **kw):
+    """A moving platform, `w` by `h` tiles with its top left corner on the
+    marker (pkmn/game/platforms.py): platform("right:6", when="loop")."""
+    return {"platform": {"route": route, "size": (w, h), **kw}}
 
 
 def boulder(**kw):

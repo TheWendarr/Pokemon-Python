@@ -304,6 +304,11 @@ class TimelineMixin:
     def _note_matchup(self) -> None:
         """Remember who has faced each foe: they share its EXP."""
         mine = [bp.state for bp in self.eng.actives(P1) if not bp.fainted]
+        if self.leader:
+            for m in mine:
+                if m in self.game.state.party and not any(
+                        m is s for seen in self._faced.values() for s in seen):
+                    friendship.change(m, "leader")
         for foe in self.eng.actives(P2):
             seen = self._faced.setdefault(id(foe.state), [])
             seen += [m for m in mine if not any(m is s for s in seen)]

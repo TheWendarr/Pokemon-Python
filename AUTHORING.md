@@ -448,11 +448,12 @@ Select turns the page.
 | `npc` | `display`, `facing`; one of `dialog` (`"line\|next page"`) or `script`; optional: `heal`, `visible_if`, `visible_unless`, `sprite`, `move`, `range` |
 | `sign` | `dialog` or `script` |
 | `trigger` | `script`, optional: `unless_flag`, `when` (`"step"`, `"enter"`, `"autorun"`, `"parallel"` or `"boulder"`), `time` (phase list e.g. `"night,evening"`) |
-| `trainer` | `display`, `facing`, `sight`, `party` (`"krabby:7\|wingull:7@oran-berry"`), `prize`, `flag`, optional: `before`, `after`, `sprite`, `visible_if`, `visible_unless`, `music` (battle song), `move`, `range`, `format`, `partner`, `items`, `ai`, `rematch`, `phone` |
+| `trainer` | `display`, `facing`, `sight`, `party` (`"krabby:7\|wingull:7@oran-berry"`), `prize`, `flag`, optional: `before`, `after`, `sprite`, `visible_if`, `visible_unless`, `music` (battle song), `move`, `range`, `format`, `partner`, `items`, `ai`, `style`, `trainer_class`, `rematch`, `phone` |
 | `item` | `item`, optional: `qty`, `flag`, `sprite`, `visible_if`, `visible_unless` |
 | `hidden_item` | `item`, optional: `qty`, `flag`, `visible_if`, `visible_unless` |
 | `boulder` | — optional: `display`, `sprite`, `visible_if`, `visible_unless` |
 | `berry_plot` | — optional: `berry`, `visible_if`, `visible_unless` |
+| `platform` | `route`, optional: `when`, `display`, `speed`, `wait`, `sprite`, `visible_if`, `visible_unless`; see *Moving platforms* |
 | `honey_tree` | — optional: `sprite`, `visible_if`, `visible_unless`; see *Wild encounters* |
 
 Trainers spot the player along their facing within `sight` tiles, walk over, and battle.
@@ -467,7 +468,33 @@ one creature able to fight, unless someone is along (see *Partners*).
 
 `items` is what a trainer uses in battle (`"hyper-potion:2|full-heal"`):
 healing when HP is low, cures for status, X items early on. `ai` is
-`"basic"` or `"smart"` (default: the setting `trainer_ai`).
+`"basic"` or `"smart"` (default: the setting `trainer_ai`). A smart trainer
+switches out of a bad match, in double battles too, and keeps moves such as
+Earthquake from hurting its own side.
+
+`style` gives a smart trainer habits, one or several with `|` between:
+`attacker` (only attacks, never switches), `setup` (opens with weather,
+hazards, screens or a stat boost), `tricky` (fond of ailments and of lowering
+stats), `risky` (doesn't mind a move that may miss, or Explosion) and
+`cautious` (heals at half HP, leaves a bad match at once).
+
+`trainer_class` names an entry of `trainer_classes` in `game.json`, which
+holds what trainers of a kind have in common:
+
+```json
+"trainer_classes": {
+  "gym-leader": {"title": "Leader", "style": "setup", "prize": 120,
+                 "items": "hyper-potion:2", "music": "battle_leader",
+                 "leader": true},
+  "youngster":  {"title": "Youngster", "sprite": "npc-youngster",
+                 "ai": "basic", "prize": 16}}
+```
+
+A class may set `title` (goes before the name in battle), `sprite`,
+`portrait`, `ai`, `style`, `items`, `music`, `victory`, `leader` (Pokémon sent
+out against a gym leader grow friendlier) and `prize`: money per level of the
+last Pokémon in the party. Whatever a trainer sets itself wins. A `battle`
+step in a script takes `trainer_class` and `style` too, and a partner `style`.
 
 `rematch` lets a beaten trainer fight again, with a list of later parties
 separated by `;`. They bring the next one each time they lose and then stay
@@ -495,6 +522,33 @@ game folder replaces the built-in picture, `sprite` that of one object.
 place when the map loads again. A trigger with `when: "boulder"` runs its
 script when one is pushed onto it; `hide_npc` with the boulder's `display`
 name makes it drop out of sight, and `visible_unless` keeps it away.
+
+### Moving platforms
+
+Draw a `platform` object in Tiled as big as it should be, where it starts, over
+`blocked` tiles or water. At rest it is floor; `route` says where it goes:
+
+| `route` | |
+|---|---|
+| `"right:6"` | there and back |
+| `"right:6 down:3"` | round a corner to its other stop |
+| `"up:4 \| right:5"` | three stops, and back through them |
+| `"right:4\|down:4\|left:4\|up:4"` | ends where it began: round and round |
+
+`when` is `"step"` (the default: it leaves when the player steps on, and
+walking into its empty place at another stop calls it over), `"loop"` (all the
+time, resting `wait` frames at each stop, default 60) or `"script"` (only by
+the command `move_platform`, for levers and switches). `speed` is times
+walking speed. `sprite` is a picture for it; without one it is a steel plate.
+
+`{"move_platform": "bridge"}` sends the platform with that `display` to its
+next stop, `{"move_platform": {"name": "bridge", "to": 2}}` to a certain one
+(the start is 0). The script goes on once it is there, or at once with
+`"wait": false`. Platforms moved by scripts stay where they are, also in a
+save; the others start over when the map loads.
+
+`pkmn-check` counts every stop as within reach, also of platforms that need a
+script, so check the way to a lever yourself.
 
 `berry_plot` is soft soil. The player can plant a berry, water it with a
 watering can, spread mulch and pick what grows; it grows in real hours, also

@@ -4,6 +4,16 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Trainers and gyms
+- Smart trainers switch in double battles, send in who does best against both
+  foes, and keep Earthquake and the like from hurting their partner.
+- `trainer_classes` in game.json: title, sprite, AI, items, music and prize
+  money for every trainer of a class. `style` gives a trainer habits:
+  `attacker`, `setup`, `tricky`, `risky`, `cautious`.
+- Pokémon sent out against a trainer of a `leader` class grow friendlier.
+- Map object `platform`: lifts and sliding floors that carry the player, by
+  themselves, when stepped on, or by the script command `move_platform`.
+
 ### Abilities
 - All 164 abilities act, up from 143. New: Air Lock, Bad Dreams, Color
   Change, Defeatist, Flare Boost, Flower Gift, Forecast, Heatproof, Honey

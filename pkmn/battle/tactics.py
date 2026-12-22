@@ -4,6 +4,13 @@ when they pay off, and switches out of a bad match.
 Every choice is scored in the same unit, the share of the foe's HP it is
 worth, so a status move can be weighed against an attack. `GreedyAI` only
 ever looks at damage; `TrainerAI` with `smart=False` is that plus items.
+
+`style` gives a smart trainer habits (contract.TRAINER_STYLES):
+    attacker   attacks and stays in, whatever happens
+    setup      opens with weather, hazards, screens or a stat boost
+    tricky     is fonder of ailments and of lowering stats
+    risky      doesn't mind a move that may miss, or blowing itself up
+    cautious   heals at half HP and leaves a bad match at once
 """
 from __future__ import annotations
 
@@ -13,6 +20,8 @@ from .ai import GreedyAI
 from .state import ItemAction, MoveAction, SwitchAction, other
 
 LOW_HP = 0.25                   # below this share of HP a potion is due
+CAREFUL_HP = 0.5                # the same for a cautious trainer
+OPENING = 0.6                   # what setting up is worth to those who like it
 KNOCK_OUT = 1.5                 # what finishing the foe off is worth
 WEATHER = {"rain-dance": "rain", "sunny-day": "sun", "hail": "hail",
            "sandstorm": "sandstorm"}
@@ -39,12 +48,15 @@ def parse_items(spec) -> list[str]:
 
 
 class TrainerAI(GreedyAI):
-    def __init__(self, side, rng=None, *, items=(), smart: bool = True):
+    def __init__(self, side, rng=None, *, items=(), smart: bool = True,
+                 style=()):
         super().__init__(side, rng)
+        self.style = set(parse_items(style))
+        self.heal_at = CAREFUL_HP if "cautious" in self.style else LOW_HP
         self.items = parse_items(items)
         self.smart = smart
         self._boosted: set = set()       # battlers given an X item
-        self._switched = -9               # the turn of the last switch
+        self._switched: dict = {}         # slot -> the turn of its last switch
 
     # ── items ────────────────────────────────────────────────────────
     def _wants(self, item, bp) -> bool:
@@ -53,7 +65,7 @@ class TrainerAI(GreedyAI):
         if item is None or item.revive or item.is_ball:
             return False
         if item.heal:
-            return hp <= LOW_HP
+            return hp <= self.heal_at
         if item.cures:
             return bool(bp.status) and ("all" in item.cures
                                         or bp.status in item.cures)
@@ -168,21 +180,41 @@ class TrainerAI(GreedyAI):
         move = eng.data.move(move_id)
         if move.category == STATUS:
             worth = self._status_worth(eng, move, user, foe)
+            if "attacker" in self.style:
+                return worth * 0.01
             if move.effect.healing > 0 or move_id == "rest":
                 return worth
-            return worth * self._time_for_it(eng, user, foe)
+            worth *= self._time_for_it(eng, user, foe)
+            return self._habit(move, user, worth) if self.style else worth
         share = self._damage_share(eng, move, user, foe)
         left = foe.current_hp / foe.max_hp
         sure = (move.accuracy or 100) / 100
+        if "risky" in self.style:
+            share, sure = share / sure, 1.0
         if share >= left * sure > 0:
             worth = (KNOCK_OUT + (0.3 if move.priority > 0 else 0)) * sure
         else:
             worth = min(share, left)
         if move_id in ("explosion", "self-destruct") \
-                and user.current_hp > user.max_hp * LOW_HP:
+                and user.current_hp > user.max_hp * (
+                    0.6 if "risky" in self.style else LOW_HP):
             worth -= 1.0
         if move.effect.drain < 0:
             worth -= 0.1
+        return worth
+
+    def _habit(self, move, user, worth: float) -> float:
+        """A status move as a trainer of this style sees it. One that has
+        nothing to do is worth no more to them than to anyone."""
+        if worth <= 0.05:
+            return worth
+        at_foe = not move.targets_user and (
+            move.effect.ailment or any(sc.change < 0
+                                       for sc in move.effect.stat_changes))
+        if "tricky" in self.style and at_foe:
+            worth *= 1.6
+        if "setup" in self.style and not at_foe and not user.vol.last_move:
+            worth += OPENING
         return worth
 
     # ── switching ────────────────────────────────────────────────────
@@ -191,35 +223,63 @@ class TrainerAI(GreedyAI):
         """How hard the foe's own types hit this battler."""
         return max(eng.data.effectiveness(t, bp.types) for t in foe.types)
 
-    def _match(self, eng, bp, foe) -> float:
-        """How well a creature would do against the foe."""
-        return min(self._hardest(eng, bp, foe), 1.0) - 0.25 * self._threat(eng, foe, bp) \
+    def _match(self, eng, bp, *foes) -> float:
+        """How well a creature would do against the foe, or two at once:
+        its best attack on either, less the harder of their hits."""
+        return min(max(self._hardest(eng, bp, f) for f in foes), 1.0) \
+            - 0.25 * max(self._threat(eng, f, bp) for f in foes) \
             + 0.2 * bp.current_hp / bp.max_hp
 
-    def _switch(self, eng, best: float):
-        """A better match on the bench, if staying in is a bad idea."""
-        outs = [a for a in eng.legal_actions(self.side)
-                if isinstance(a, SwitchAction)]
-        if not outs or eng.turn - self._switched < 3:
+    def _facing(self, eng) -> list:
+        """The foes on the field that can still fight."""
+        foes = eng.actives(other(self.side))
+        return [f for f in foes if not f.fainted] or foes[:1]
+
+    def _switch(self, eng, best: float, slot: int = 0, taken=()):
+        """A better match on the bench, if staying in is a bad idea.
+        `best` is what the battler's best move is worth; `taken` are
+        those going in for its partner this turn."""
+        outs = [a for a in eng.legal_actions(self.side, slot)
+                if isinstance(a, SwitchAction) and a.party_index not in taken]
+        if not outs or eng.turn - self._switched.get(slot, -9) < 3:
             return None
-        me, foe = eng.active(self.side), eng.active(other(self.side))
+        me, foes = eng.actives(self.side)[slot], self._facing(eng)
         doomed = me.vol.perish_count == 1
+        if taken and not doomed:            # one at a time, if there's a choice
+            return None
+        if "attacker" in self.style and not doomed:
+            return None
+        careful = "cautious" in self.style
         stuck = best < 0.05
-        outmatched = self._threat(eng, foe, me) >= 2 and best < 0.35 \
+        outmatched = max(self._threat(eng, f, me) for f in foes) >= 2 \
+            and best < (0.5 if careful else 0.35) \
             and me.current_hp > me.max_hp * 0.4
         weakened = min(me.stages["attack"], me.stages["special_attack"]) <= -3 \
             and best < 0.25
         if not (doomed or stuck or outmatched or weakened):
             return None
-        if not (doomed or stuck) and self.rng.random() < 0.5:
+        if not (doomed or stuck or careful) and self.rng.random() < 0.5:
             return None
         party = eng.parties[self.side]
-        go = max(outs, key=lambda a: self._match(eng, party[a.party_index], foe))
-        if not doomed and self._match(eng, party[go.party_index], foe) \
-                < self._match(eng, me, foe) + 0.2:
+        go = max(outs, key=lambda a: self._match(
+            eng, party[a.party_index], *foes))
+        if not doomed and self._match(eng, party[go.party_index], *foes) \
+                < self._match(eng, me, *foes) + 0.2:
             return None
-        self._switched = eng.turn
+        self._switched[slot] = eng.turn
         return go
+
+    def _ally_harm(self, eng, move_id: str, user, slot: int) -> float:
+        """Damage to the partner next to the user, a little more dearly
+        than the same to a foe."""
+        if not self.smart:
+            return 0.0
+        move = passives.retyped(user, eng.data.move(move_id), eng.weather)
+        return 1.2 * 0.75 * sum(
+            self._expected_damage(eng, move_id, user, bp)
+            for i, bp in enumerate(eng.actives(self.side))
+            if i != slot and not bp.fainted
+            and not passives.immunity_or_absorb(bp, move, user))
 
     # ── the choice ───────────────────────────────────────────────────
     def choose_action(self, eng):
@@ -241,9 +301,10 @@ class TrainerAI(GreedyAI):
                    + self.rng.random() * 0.01)[1]
 
     def choose_actions(self, eng, n: int = 1, slots=None) -> list:
-        """Doubles: attacks are planned as GreedyAI does, then a battler
-        whose attack is worth less than a status move uses that instead;
-        one item a turn."""
+        """Doubles: attacks are planned as GreedyAI does, sparing the
+        partner, then a battler whose attack is worth less than a status
+        move uses that instead, and one with nothing good to do makes way
+        for a better match. One item and one such switch a turn."""
         slots = range(n) if slots is None else slots
         out = super().choose_actions(eng, n, slots)
         for k, slot in enumerate(slots):
@@ -256,7 +317,24 @@ class TrainerAI(GreedyAI):
             for k, slot in enumerate(slots):
                 if isinstance(out[k], MoveAction):
                     out[k] = self._maybe_status(eng, slot, out[k], aimed)
+            taken: list = []
+            for k, slot in enumerate(slots):
+                me = eng.actives(self.side)[slot]
+                if not isinstance(out[k], MoveAction) or me.fainted:
+                    continue
+                go = self._switch(eng, self._best(eng, slot, out[k]), slot,
+                                  taken)
+                if go is not None:
+                    out[k] = go
+                    taken.append(go.party_index)
         return out
+
+    def _best(self, eng, slot: int, plan) -> float:
+        """What a planned move is worth, on whichever foe it does best:
+        two battlers finishing off one foe is no reason to leave."""
+        user = eng.actives(self.side)[slot]
+        return max(self._worth(eng, plan.move_id, user, f)
+                   for f in self._facing(eng))
 
     def _maybe_status(self, eng, slot: int, plan, aimed: set):
         user = eng.actives(self.side)[slot]
@@ -282,8 +360,6 @@ class TrainerAI(GreedyAI):
     def choose_replacement(self, eng, slot: int = 0) -> int:
         if not self.smart:
             return super().choose_replacement(eng, slot)
-        foe = next((bp for bp in eng.actives(other(self.side))
-                    if not bp.fainted), eng.active(other(self.side)))
-        party = eng.parties[self.side]
+        party, foes = eng.parties[self.side], self._facing(eng)
         return max(eng.bench(self.side, slot),
-                   key=lambda i: self._match(eng, party[i], foe))
+                   key=lambda i: self._match(eng, party[i], *foes))
