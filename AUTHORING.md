@@ -217,6 +217,8 @@ evolution item is an error.
 | `cave_encounters` | `true` — every step (not just grass) rolls the map's `cave` table |
 | `escape_point` | JSON `{"map": "id", "tile": [x, y]}` — Escape Rope destination |
 | `dark_cave` | `true` — pitch-black overlay with lit radius; `can_flash` lifts it and halves encounter rate |
+| `place` | Name of the place this map belongs to. A sign with it slides in when the player arrives from somewhere else; maps without one (houses, side rooms) count as part of the last place |
+| `elev_base` | Whole number added to this map's heights when they are compared with a neighbour's across a seamless edge (see *Elevation and stairs*) |
 | `fly_name` | Display name in the Fly / Town Map scene. Only maps with this appear as Fly destinations. |
 
 ---
@@ -292,7 +294,9 @@ Rules:
   can be crossed sideways between its own cells.
 - One-way ledges still hop down across heights.
 - Heights are numbered per map. Steps across a seamless edge between two
-  maps aren't height-checked, so line the edges up in the art.
+  maps are height-checked only when both maps have the `elev_base`
+  property: it is added to a map's own heights, so a map whose ground is
+  0 can sit next to one whose ground is 2 by saying `elev_base: 2`.
 - People on another level can't be talked to, and trainers can't see over
   a cliff (sight follows stairs). There are no wild encounters on stairs.
 - Unpainted cells, and maps without the layer, have no height rules.
@@ -360,6 +364,12 @@ Maps can be stitched into a continuous scrolling overworld using Tiled map prope
 | `connect_north / south / east / west` | Neighbour map id on that edge |
 | `offset_north / south / east / west` | Tile shift aligning the maps (may be negative) |
 | `border` | Tile GID filling any unconnected edge |
+
+Crossing an edge doesn't fade, reload anything or fire `enter` triggers.
+The new map's `music` starts if it differs from the last map's, its
+`battle_bg` and `place` take over, and it joins the Fly list. People on
+the neighbouring map are on screen, in the way and can be talked to
+before you cross, and trainers can see over the edge.
 
 Connections should be reciprocal — the linter warns if they are not.
 Maps with no connections stay discrete and warp-linked. Both topologies coexist freely.

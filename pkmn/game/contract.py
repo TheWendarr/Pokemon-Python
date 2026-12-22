@@ -103,6 +103,9 @@ MAP_PROPS: set[str] = (
      "dark_cave",       # bool: cave is pitch-black without Flash
      "fly_name",        # display name shown in the Town Map / Fly list
      "cave_encounters",  # bool: every step rolls the map's `cave` table
+     "place",           # name on the sign that slides in when you arrive
+     "elev_base",       # int added to this map's heights when they are
+                        # compared across a seamless edge (both maps need it)
      }
     | {f"connect_{d}" for d in DIRECTIONS}
     | {f"offset_{d}" for d in DIRECTIONS}

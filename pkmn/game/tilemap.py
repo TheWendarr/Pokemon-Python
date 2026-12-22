@@ -457,6 +457,34 @@ class World:
                 return self.resolve(nb_id, nx, ny, depth + 1)
         return None
 
+    def regions(self, map_id: str, rect) -> list[tuple]:
+        """The maps a rectangle of tiles (x0, y0, x1, y1, inclusive, in
+        `map_id`'s frame) can show, as (TileMap, ox, oy): a tile (x, y) of
+        that map sits at (x + ox, y + oy). The map itself comes first."""
+        cur = self._try(map_id)
+        if cur is None:
+            return []
+        x0, y0, x1, y1 = rect
+        out, seen, todo = [], set(), [(cur, 0, 0)]
+        while todo:
+            tm, ox, oy = todo.pop(0)
+            if (tm.id, ox, oy) in seen:
+                continue
+            seen.add((tm.id, ox, oy))
+            if out and (ox > x1 or oy > y1 or ox + tm.width <= x0
+                        or oy + tm.height <= y0):
+                continue
+            out.append((tm, ox, oy))
+            sides = {"north": oy > y0, "south": oy + tm.height <= y1,
+                     "west": ox > x0, "east": ox + tm.width <= x1}
+            for d, (nb_id, offset) in tm.connections.items():
+                nb = self._try(nb_id) if sides[d] else None
+                if nb is not None:
+                    nx, ny = rebase(d, 0, 0, tm.width, tm.height,
+                                    nb.width, nb.height, offset)
+                    todo.append((nb, ox - nx, oy - ny))
+        return out
+
     # collision / encounter queries that respect connections
     def blocked(self, map_id: str, x: int, y: int, player_z: int = 0) -> bool:
         r = self.resolve(map_id, x, y)

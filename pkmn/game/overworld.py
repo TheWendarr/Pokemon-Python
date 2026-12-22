@@ -12,7 +12,7 @@ from .battle_scene import BattleScene
 from .config import (A, DIRS, DOWN, ENCOUNTER_CHANCE, LEFT,
                      LOGICAL_H, LOGICAL_W, RIGHT, START, TILE, TURN_FRAMES,
                      UP, WALK_SPEED, SCALE as S)
-from .dialog import DialogScene
+from .dialog import TEXT, DialogScene, draw_box
 from .nav import Nav, Pos
 from .scene import Scene
 from .script import DONE, ScriptRunner, resolve_script
@@ -36,6 +36,8 @@ ROD_ORDER = ("super-rod", "good-rod", "old-rod")
 JUMP_H = int(TILE * 0.6)        # ledge-jump arc height in px
 STAIRS_SPEED = 0.75             # walk speed on stairs and ladders (x walk/run)
 STAIRS_BOB = S                  # tread bob mid-step on stairs: one art pixel
+# frames at which the place sign is fully in, starts to leave, and is gone
+PLACE_SIGN = (16, 136, 152)
 FADE_OUT = 12                   # frames the screen darkens before a warp
 FADE_IN = 14                    # frames it takes to clear after a map load
 
@@ -49,7 +51,9 @@ def visible(spawn, flags) -> bool:
 
 
 class Npc:
-    def __init__(self, spawn):
+    def __init__(self, spawn, map_id: str = ""):
+        self.spawn = spawn
+        self.map_id = map_id            # the map whose frame `tile` is in
         self.tile = spawn.tile
         self.name = spawn.name
         self.facing = spawn.facing
@@ -65,8 +69,8 @@ class Npc:
 
 
 class Trainer(Npc):
-    def __init__(self, spawn):
-        super().__init__(spawn)
+    def __init__(self, spawn, map_id: str = ""):
+        super().__init__(spawn, map_id)
         self.sight = spawn.sight
         self.party = spawn.party
         self.prize = spawn.prize
@@ -83,7 +87,9 @@ class OverworldScene(Scene):
         self.scripts = game.fs.read_json("scripts.json")
         self.map: TileMap = None
         self.field_music: str | None = None   # track to resume on focus
-        self.npcs: list[Npc] = []
+        self.people: dict[str, list[Npc]] = {}  # map id -> who stands there
+        self.place = ""                     # the place name last arrived at
+        self.place_sign = None              # {'text', 't'} while it shows
         self.moving = False
         self.move_px = 0
         self.walk_t = 0.0
@@ -95,7 +101,7 @@ class OverworldScene(Scene):
         # movement rules (pkmn/game/nav.py); flags are read live from
         # whatever GameState the game holds, NPCs block on the current map
         self.nav = Nav(self.world, _LiveFlags(game),
-                       lambda map_id, x, y: self._occupied(x, y))
+                       self._someone_at)
         game.assets.use_player(game.state.player_sprite)
         self.surfing = False                # riding water (Surf)
         self.jump = False                   # mid ledge-hop
@@ -123,8 +129,8 @@ class OverworldScene(Scene):
         self.map = self.world.get(map_id)
         self.game.state.map_id = map_id
         self.game.state.tile = tuple(tile if tile is not None else self.map.spawn)
-        self.npcs = [Npc(s) for s in self.map.npcs if visible(s, flags)]
-        self.npcs += [Trainer(s) for s in self.map.trainers if visible(s, flags)]
+        self.people = {}
+        self._place_people(self.map)
         self.moving = False
         self.move_px = 0
         self.jump = False
@@ -142,6 +148,7 @@ class OverworldScene(Scene):
         self.field_music = self.map.props.get("music", "route")
         self.game.audio.play_music(self.field_music)
         self.game.battle_bg = self.map.props.get("battle_bg", "field")
+        self._arrive_at_place(show=self._booted)
         blocking_started = False
         self._pending_entry = None
         for trig in self.map.triggers:        # entry / autorun / parallel
@@ -190,11 +197,10 @@ class OverworldScene(Scene):
                 return msgs
             self.world = world
             self.nav = Nav(self.world, _LiveFlags(self.game),
-                           lambda map_id, x, y: self._occupied(x, y))
+                           self._someone_at)
             self.map = tm
-            flags = st.flags
-            self.npcs = [Npc(s) for s in tm.npcs if visible(s, flags)]
-            self.npcs += [Trainer(s) for s in tm.trainers if visible(s, flags)]
+            self.people = {}
+            self._place_people(tm)
             self.moving = False
             self.move_px = 0
             music = tm.props.get("music", "route")
@@ -205,10 +211,63 @@ class OverworldScene(Scene):
             msgs.append(f"map {st.map_id} reloaded")
         return msgs
 
+    # ── people ───────────────────────────────────────────────────────
+    @property
+    def npcs(self) -> list[Npc]:
+        """The people on the current map."""
+        return self.people.setdefault(self.map.id, []) if self.map else []
+
+    @npcs.setter
+    def npcs(self, people) -> None:
+        for n in people:
+            n.map_id = self.map.id
+        self.people[self.map.id] = people
+
+    def _place_people(self, tm: TileMap) -> list[Npc]:
+        """Bring a map's people in line with the flags: newcomers appear,
+        those whose time is over leave, and the rest stay as they are."""
+        flags = self.game.state.flags
+        here = {id(n.spawn): n for n in self.people.get(tm.id, ())}
+        self.people[tm.id] = out = []
+        for cls, spawns in ((Npc, tm.npcs), (Trainer, tm.trainers)):
+            out += [here.get(id(s)) or cls(s, tm.id)
+                    for s in spawns if visible(s, flags)]
+        return out
+
+    def people_on(self, tm: TileMap) -> list[Npc]:
+        """The people of a map in view, placed the first time it's asked."""
+        got = self.people.get(tm.id)
+        return self._place_people(tm) if got is None else got
+
+    def _npc_pos(self, npc) -> Pos:
+        return Pos(npc.map_id or self.map.id, *npc.tile, self.game.state.z)
+
+    def _someone_at(self, map_id: str, x: int, y: int) -> bool:
+        """Does anyone stand on a tile, in the frame of `map_id`? Looks
+        across seamless edges."""
+        r = self.world.resolve(map_id, x, y)
+        if r is None:
+            return False
+        self.people_on(r[0])
+        spot = (r[0].id, r[1], r[2])
+        for people in self.people.values():
+            for n in people:
+                if not n.hidden and self._spot(n) == spot:
+                    return True
+        return False
+
+    def _spot(self, npc) -> tuple | None:
+        """(map id, x, y) of the tile under a person, on the map that owns
+        it (someone may have walked over an edge)."""
+        r = self.world.resolve(npc.map_id or self.map.id, *npc.tile)
+        return (r[0].id, r[1], r[2]) if r else None
+
     def find_npc(self, name: str):
-        for n in self.npcs:
-            if n.name == name and not n.hidden:
-                return n
+        """A visible person by name: on this map first, then next door."""
+        for people in [self.npcs, *self.people.values()]:
+            for n in people:
+                if n.name == name and not n.hidden:
+                    return n
         return None
 
     def hide_npc(self, name: str) -> None:
@@ -217,7 +276,7 @@ class OverworldScene(Scene):
             npc.hidden = True
 
     def _occupied(self, x, y) -> bool:
-        return any(n.tile == (x, y) and not n.hidden for n in self.npcs)
+        return self._someone_at(self.map.id, x, y)
 
     # tile queries: thin wrappers over self.nav, in the current map's frame
     def _pos(self, x, y) -> Pos:
@@ -284,16 +343,41 @@ class OverworldScene(Scene):
     def _cross_to(self, tm: TileMap, tile: tuple) -> None:
         """Seamless boundary crossing: make a neighbour the current map and
         rebase the player onto it -- no fade, no 'enter' triggers (that is a
-        door's job). Rendering already drew the neighbour, so it's invisible.
-        Objects (NPCs/trainers) activate as you cross, like the source game."""
+        door's job). Rendering already drew the neighbour and its people,
+        so only what belongs to the map as a whole changes: its music,
+        battle background, place name and the Fly list."""
         st = self.game.state
-        flags = st.flags
+        old, sx, sy = self.map, tile[0] - st.tile[0], tile[1] - st.tile[1]
         self.map = tm
         st.map_id = tm.id
         st.tile = tuple(tile)
-        self.npcs = [Npc(s) for s in tm.npcs if visible(s, flags)]
-        self.npcs += [Trainer(s) for s in tm.trainers if visible(s, flags)]
+        near = {tm.id, old.id} | {nb for nb, _ in tm.connections.values()}
+        self.people = {k: v for k, v in self.people.items() if k in near}
+        self._place_people(tm)
         self.surfing = tm.is_surf(*tile)
+        # puffs and rustling grass are placed in map coordinates
+        self.rustles = {(x + sx, y + sy): v
+                        for (x, y), v in self.rustles.items()}
+        for p in self.dust:
+            p[0], p[1] = p[0] + sx * TILE, p[1] + sy * TILE
+        st.visited_maps.add(tm.id)
+        self.game.battle_bg = tm.props.get("battle_bg", "field")
+        # maps that share a track keep whatever is playing, so a song a
+        # script chose isn't cut off by a map edge
+        music = tm.props.get("music", "route")
+        if music != old.props.get("music", "route"):
+            self.field_music = music
+            self.game.audio.play_music(music)
+        self._arrive_at_place()
+
+    def _arrive_at_place(self, show: bool = True) -> None:
+        """Slide in the sign of a newly entered place. Maps without a
+        `place` (houses, caves' side rooms) belong to the last one."""
+        name = self.map.props.get("place")
+        if not name or name == self.place:
+            return
+        self.place = name
+        self.place_sign = {"text": str(name), "t": 0} if show else None
 
     # ── scripts & cutscenes ──────────────────────────────────────────
     def _time_ok(self, trig) -> bool:
@@ -305,7 +389,7 @@ class OverworldScene(Scene):
     def start_script(self, steps, npc=None, event_key="",
                      parallel=False) -> None:
         if npc is not None and not event_key:
-            event_key = f"{self.map.id}:npc:{npc.name}"
+            event_key = f"{npc.map_id or self.map.id}:npc:{npc.name}"
         program = resolve_script(steps, self.game.state, event_key)
         if not program:
             return
@@ -376,14 +460,11 @@ class OverworldScene(Scene):
         npc.path = path
         npc.move_px = 0
 
-    def _trainer_spotted(self, trainer: Trainer) -> None:
-        trainer_steps = []
+    def _trainer_spotted(self, trainer: Trainer, dist: int) -> None:
+        """`dist`: tiles between the trainer and the player, plus one."""
         tx, ty = trainer.tile
-        px, py = self.game.state.tile
         dx, dy = DIRS[trainer.facing]
-        while (tx + dx, ty + dy) != (px, py):
-            tx, ty = tx + dx, ty + dy
-            trainer_steps.append((tx, ty))
+        trainer_steps = [(tx + dx * i, ty + dy * i) for i in range(1, dist)]
         self.cutscene = {"npc": trainer, "pause": 30}
         self.game.audio.play_sfx("alert")
         trainer.path = trainer_steps
@@ -400,26 +481,26 @@ class OverworldScene(Scene):
         self.cutscene["then"] = begin_battle
 
     def _check_trainer_los(self) -> bool:
-        ptile = self.game.state.tile
-        for n in self.npcs:
+        me = self.nav.canonical(self._pos(*self.game.state.tile))
+        everyone = [n for people in list(self.people.values()) for n in people]
+        for n in everyone:
             if not isinstance(n, Trainer) or n.hidden \
                     or n.flag in self.game.state.flags:
                 continue
-            x, y = n.tile
-            dx, dy = DIRS[n.facing]
-            for _ in range(n.sight):
-                prev = self._pos(x, y)
-                x, y = x + dx, y + dy
-                if self.map.blocked(x, y):
+            at = Pos(n.map_id or self.map.id, *n.tile)
+            for dist in range(1, n.sight + 1):
+                prev, at = at, at.moved(n.facing)
+                if self.nav.blocked(at):
                     break
                 # a cliff hides you: sight follows the ground, up and down
                 # staircases but not over a drop
-                if not self.nav.level_ok(prev, n.facing, self._pos(x, y)):
+                if not self.nav.level_ok(prev, n.facing, at):
                     break
-                if (x, y) == ptile:
-                    self._trainer_spotted(n)
+                spot = self.nav.canonical(at)
+                if (spot.map_id, spot.tile) == (me.map_id, me.tile):
+                    self._trainer_spotted(n, dist)
                     return True
-                if self._occupied(x, y):
+                if self.nav.is_occupied(at):
                     break
         return False
 
@@ -469,7 +550,7 @@ class OverworldScene(Scene):
 
     def _is_grass(self, tile) -> bool:
         try:
-            return self.map.is_grass(*tile, self.game.state.z)
+            return self.world.is_grass(self.map.id, *tile, self.game.state.z)
         except (IndexError, KeyError, AttributeError):
             return False
 
@@ -489,6 +570,10 @@ class OverworldScene(Scene):
 
     def _tick_fx(self) -> None:
         self.fx_t += 1
+        if self.place_sign is not None:
+            self.place_sign["t"] += 1
+            if self.place_sign["t"] >= PLACE_SIGN[-1]:
+                self.place_sign = None
         if self.bump_t is not None:
             self.bump_t += 1
             if self.bump_t >= anim.BUMP_DUR:
@@ -528,12 +613,16 @@ class OverworldScene(Scene):
         front = (st.tile[0] + dx, st.tile[1] + dy)
         if self._is_counter(*front):                # talk across a counter
             beyond = (front[0] + dx, front[1] + dy)
-            if any(n.tile == beyond and not n.hidden for n in self.npcs):
+            if self._occupied(*beyond):
                 front = beyond
-        for npc in self.npcs:
-            if npc.tile != front or npc.hidden:
+        faced = self.world.resolve(self.map.id, *front)
+        spot = (faced[0].id, faced[1], faced[2]) if faced else None
+        if faced:
+            self.people_on(faced[0])
+        for npc in [n for people in self.people.values() for n in people]:
+            if npc.hidden or spot is None or self._spot(npc) != spot:
                 continue
-            if not self.nav.same_level(self._pos(*st.tile), self._pos(*npc.tile)):
+            if not self.nav.same_level(self._pos(*st.tile), self._npc_pos(npc)):
                 continue                            # up or down a cliff
             npc.facing = OPPOSITE[st.facing]
             self.game.audio.play_sfx("confirm")   # begin speaking
@@ -567,7 +656,7 @@ class OverworldScene(Scene):
             return
         if self._try_fish(front):
             return
-        sign = self.map.signs.get(front)
+        sign = faced[0].signs.get(faced[1:]) if faced else None
         if sign:
             self.game.audio.play_sfx("confirm")   # begin reading the sign
             if sign.script and sign.script in self.scripts:
@@ -660,7 +749,7 @@ class OverworldScene(Scene):
                     self.parallel.remove(r)
 
     def _update_npc_walks(self) -> None:
-        for npc in self.npcs:
+        for npc in [n for people in self.people.values() for n in people]:
             if not npc.path:
                 continue
             nxt = npc.path[0]
@@ -668,7 +757,8 @@ class OverworldScene(Scene):
                           "right" if nxt[0] > npc.tile[0] else
                           "up" if nxt[1] < npc.tile[1] else "down")
             speed = WALK_SPEED
-            if self.nav.stairs_style(self._pos(*npc.tile), self._pos(*nxt)) \
+            at = self._npc_pos(npc)
+            if self.nav.stairs_style(at, Pos(at.map_id, *nxt, at.z)) \
                     in ("stairs", "ladder"):
                 speed *= float(self.game.setting("stairs_speed", STAIRS_SPEED))
             npc.move_px += speed
@@ -841,7 +931,8 @@ class OverworldScene(Scene):
             nxt = npc.path[0]
             x += (nxt[0] - npc.tile[0]) * npc.move_px
             y += (nxt[1] - npc.tile[1]) * npc.move_px
-            if self.nav.stairs_style(self._pos(*npc.tile), self._pos(*nxt)) \
+            at = self._npc_pos(npc)
+            if self.nav.stairs_style(at, Pos(at.map_id, *nxt, at.z)) \
                     in ("stairs", "ladder"):
                 y -= self._tread_bob(npc.move_px / TILE)
         return self._snap(x), self._snap(y)
@@ -863,10 +954,66 @@ class OverworldScene(Scene):
             cam_x = max(0, min(cx, max(0, mw - LOGICAL_W)))
             cam_y = max(0, min(cy, max(0, mh - LOGICAL_H)))
             self.map.draw(surf, cam_x, cam_y, player_z=player_z)
-        for npc in self.npcs:
-            if npc.hidden:
-                continue
-            nx, ny = self._npc_px(npc)
+        # whoever stands further down the screen is in front: people level
+        # with the player or below are drawn after them
+        crowd = sorted(self._people_in_view(cam_x, cam_y), key=lambda p: p[2])
+        front = [p for p in crowd if p[2] > py]
+        self._draw_people(surf, [p for p in crowd if p[2] <= py], cam_x, cam_y)
+        self._draw_player(surf, px, py, cam_x, cam_y)
+        self._draw_people(surf, front, cam_x, cam_y)
+        self._screen_pos = (px - cam_x + TILE // 2, py - cam_y + TILE // 2)
+        # second tile pass: tiles from higher Z layers and tiles flagged `over`
+        # (canopies, roofs) draw above the player and NPCs.
+        if self.map.is_seamless:
+            self.world.draw(surf, self.map.id, cam_x, cam_y, over=True,
+                            player_z=player_z)
+        else:
+            self.map.draw(surf, cam_x, cam_y, over=True, player_z=player_z)
+        tint = {"rain": (40, 70, 130, 60), "sandstorm": (180, 150, 70, 60),
+                "hail": (200, 220, 240, 55), "sun": (255, 220, 120, 35)}.get(
+                    self.map.props.get("weather"))
+        if tint:
+            overlay = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
+            overlay.fill(tint)
+            surf.blit(overlay, (0, 0))
+        if self.weather_fx is not None:
+            self.weather_fx.draw(surf)
+        day = daytime.tint(self.game.time_phase())
+        if day[3]:
+            dov = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
+            dov.fill(day)
+            surf.blit(dov, (0, 0))
+        if self.map.props.get("dark_cave") and not self.game.state.can_flash:
+            self._draw_dark_cave(surf, px - (cam_x if not self.map.is_seamless else cx),
+                                 py - (cam_y if not self.map.is_seamless else cy))
+        self._draw_place_sign(surf)
+        self._draw_screen_fx(surf)
+        self._draw_fade(surf)
+
+    def _people_in_view(self, cam_x: int, cam_y: int) -> list[tuple]:
+        """(person, x, y) in map pixels for everyone on screen, on this map
+        and on the neighbours its seamless edges show."""
+        if not self.map.is_seamless:
+            return [(n, *self._npc_px(n)) for n in self.npcs if not n.hidden]
+        # one tile extra below: a head shows before the feet do
+        rect = (cam_x // TILE - 1, cam_y // TILE - 1,
+                (cam_x + LOGICAL_W) // TILE + 1, (cam_y + LOGICAL_H) // TILE + 2)
+        out = []
+        for tm, ox, oy in self.world.regions(self.map.id, rect):
+            for n in self.people_on(tm):
+                if n.hidden:
+                    continue
+                if tm is not self.map:      # drawn only where its tile is
+                    r = self.world.resolve(self.map.id, n.tile[0] + ox,
+                                           n.tile[1] + oy)
+                    if r is None or (r[0].id, r[1], r[2]) != self._spot(n):
+                        continue
+                x, y = self._npc_px(n)
+                out.append((n, x + ox * TILE, y + oy * TILE))
+        return out
+
+    def _draw_people(self, surf, crowd, cam_x: int, cam_y: int) -> None:
+        for npc, nx, ny in crowd:
             sheet, sheet_h = self.game.assets.character(npc.sprite)
             frames = sheet[npc.facing]
             img = frames[self._frame_idx(npc.walk_t, bool(npc.path),
@@ -879,6 +1026,8 @@ class OverworldScene(Scene):
                 self._draw_alert(surf, nx - cam_x + TILE // 2,
                                  ny - cam_y - yoff - 2 * S,
                                  30 - self.cutscene["pause"])
+
+    def _draw_player(self, surf, px, py, cam_x: int, cam_y: int) -> None:
         pframes = self.game.assets.player[self._sprite_facing()]
         pimg = pframes[self._frame_idx(self.walk_t, self.moving, len(pframes))]
         pyoff = self.game.assets.player_h - TILE
@@ -913,33 +1062,23 @@ class OverworldScene(Scene):
         self._draw_rustles(surf, cam_x, cam_y)
         self._draw_dust(surf, cam_x, cam_y)
         surf.blit(pimg, (sx, sy))
-        self._screen_pos = (px - cam_x + TILE // 2, py - cam_y + TILE // 2)
-        # second tile pass: tiles from higher Z layers and tiles flagged `over`
-        # (canopies, roofs) draw above the player and NPCs.
-        if self.map.is_seamless:
-            self.world.draw(surf, self.map.id, cam_x, cam_y, over=True,
-                            player_z=player_z)
-        else:
-            self.map.draw(surf, cam_x, cam_y, over=True, player_z=player_z)
-        tint = {"rain": (40, 70, 130, 60), "sandstorm": (180, 150, 70, 60),
-                "hail": (200, 220, 240, 55), "sun": (255, 220, 120, 35)}.get(
-                    self.map.props.get("weather"))
-        if tint:
-            overlay = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
-            overlay.fill(tint)
-            surf.blit(overlay, (0, 0))
-        if self.weather_fx is not None:
-            self.weather_fx.draw(surf)
-        day = daytime.tint(self.game.time_phase())
-        if day[3]:
-            dov = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
-            dov.fill(day)
-            surf.blit(dov, (0, 0))
-        if self.map.props.get("dark_cave") and not self.game.state.can_flash:
-            self._draw_dark_cave(surf, px - (cam_x if not self.map.is_seamless else cx),
-                                 py - (cam_y if not self.map.is_seamless else cy))
-        self._draw_screen_fx(surf)
-        self._draw_fade(surf)
+
+    def _draw_place_sign(self, surf) -> None:
+        """The place name on a panel that drops in at the top left, waits
+        and lifts away."""
+        sign = self.place_sign
+        if sign is None:
+            return
+        into, leave, gone = PLACE_SIGN
+        t = sign["t"]
+        k = min(1.0, t / into, (gone - t) / (gone - leave))
+        font = self.game.assets.font
+        tw, th = font.size(sign["text"])
+        r = pygame.Rect(6 * S, 0, tw + 20 * S, th + 12 * S)
+        r.y = self._snap(int(-r.h + (r.h + 6 * S) * k))
+        draw_box(surf, r)
+        surf.blit(font.render(sign["text"], True, TEXT),
+                  (r.x + 10 * S, r.y + (r.h - th) // 2))
 
     def _draw_rustles(self, surf, cam_x, cam_y) -> None:
         """4.7: a grass tile the player walks into leans 1 px toward the

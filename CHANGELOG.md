@@ -4,6 +4,17 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Seamless edges
+- Walking over a seamless edge now changes the music and battle
+  background and adds the map to the Fly list, as a warp always did.
+- People on a neighbouring map are drawn, block the way, can be talked to
+  and (trainers) can spot you before you cross. Someone a script moved or
+  hid stays that way when you cross.
+- New map property `place`: a sign with its name slides in on arrival.
+- New map property `elev_base`: lines two maps' heights up, so cliffs
+  block across a seamless edge too.
+- People standing in front of the player are drawn in front.
+
 ### Sheet art fits more of the kit
 - `Look.elev_art`: a painter tried before the kit's cliffs, so terrace
   rims, inner corners and faces can come from a sheet.

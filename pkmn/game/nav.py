@@ -143,16 +143,29 @@ class Nav:
 
     def level_ok(self, src: Pos, d: str, dst: Pos) -> bool:
         """The elevation rule: same height, or along a staircase. Heights
-        are per map, so a step across a seamless edge isn't checked."""
+        are per map, so a step across a seamless edge is only checked when
+        both maps say how theirs line up (`elev_base`)."""
+        pair = self._cells(src, dst)
+        return pair is None or elevation.step_ok(*pair, d)
+
+    def _cells(self, src: Pos, dst: Pos):
+        """The elevation cells under two positions in one shared height
+        scale, or None when they can't be compared."""
         a, b = self.resolve(src), self.resolve(dst)
-        if not a or not b or a[0] is not b[0]:
-            return True
-        return elevation.step_ok(a[0].elevation(a[1], a[2]),
-                                 b[0].elevation(b[1], b[2]), d)
+        if not a or not b:
+            return None
+        ca, cb = a[0].elevation(a[1], a[2]), b[0].elevation(b[1], b[2])
+        if a[0] is not b[0]:
+            ba, bb = a[0].props.get("elev_base"), b[0].props.get("elev_base")
+            if ba is None or bb is None:
+                return None
+            ca, cb = elevation.raised(ca, int(ba)), elevation.raised(cb, int(bb))
+        return ca, cb
 
     def same_level(self, a: Pos, b: Pos) -> bool:
         """Can someone at `a` talk to or see someone at `b`?"""
-        return elevation.same_level(self.cell(a), self.cell(b))
+        pair = self._cells(a, b)
+        return pair is None or elevation.same_level(*pair)
 
     def stairs_style(self, src: Pos, dst: Pos) -> str | None:
         """Style of the staircase a step between two cells is on."""

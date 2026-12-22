@@ -242,12 +242,13 @@ class Game:
         self.refresh_slots()
 
     def place_name(self) -> str:
-        """Where the player is, for the slot picker: the current map's
+        """Where the player is, for the slot picker: the current map's place or
         fly_name, else its id made readable."""
         for sc in reversed(self.scenes):
             tm = getattr(sc, "map", None)
             if tm is not None and getattr(tm, "props", None) is not None:
-                name = tm.props.get("fly_name") or tm.props.get("name")
+                name = (tm.props.get("place") or tm.props.get("fly_name")
+                        or tm.props.get("name"))
                 if name:
                     return str(name)
                 break
