@@ -119,6 +119,7 @@ All optional. Most features default `true`; most settings have sensible defaults
   "region_map":       false,
   "phone":            false,
   "follower":         false,
+  "trainer_card":     false,
   "fly":              false
 },
 "settings": {
@@ -136,6 +137,12 @@ All optional. Most features default `true`; most settings have sensible defaults
 `badges: true` adds a Badge screen to the pause menu.
 `fly: true` adds FLY (requires the `can_fly` flag and `fly_name` on maps).
 `region_map: true` adds MAP; see *Region map*.
+`trainer_card: true` adds CARD: name, ID number, money, Pokédex, time and,
+on the back, the badges. List your badges in order as `"badges": ["coal", ...]`
+at the top level of `game.json`, and give each a picture in
+`badges/<id>.png` (without one it is a coloured gem). Raise the variable
+`card_stars` (`add_var`) for great deeds, up to 5: each adds a star and
+changes the card's colour.
 `phone: true` adds PHONE and lets people call; see *Phone*.
 `bike_music`: song that plays while cycling (default: the map's own).
 `daynight`: `"auto"` follows the system clock, `"off"` disables tinting, a phase name pins one phase.
@@ -145,7 +152,8 @@ Override `daynight` at launch: `--time auto|off|morning|day|evening|night|<hour 
 the first press shows the whole page, the next advances.
 `ruleset`: `"gen4"` makes the Diamond/Pearl/Platinum and
 HeartGold/SoulSilver rules the defaults for `exp_formula`, `exp_split`,
-`trainer_ai`, `reusable_tms` and `shiny_odds`; any of them you set yourself wins. Without
+`trainer_ai`, `reusable_tms`, `shiny_odds`, `field_poison` and
+`whiteout_loss`; any of them you set yourself wins. Without
 a ruleset each keeps the default given here.
 `exp_formula`: `"scaled"` (default) rewards beating stronger foes;
 `"flat"` doesn't look at the winner's level.
@@ -157,6 +165,10 @@ an Exp. Share takes half either way.
 battles, switches out of a bad match. A trainer's own `ai` wins.
 `reusable_tms`: `false` uses a TM up when it is taught (default `true`).
 `shiny_odds`: 1-in-N chance that a generated creature is shiny (default 4096).
+`field_poison`: `true` makes poison cost 1 HP every four steps. At its last
+HP a Pokémon shakes it off, so nobody faints on the way (default `false`).
+`whiteout_loss`: `true` makes whiting out cost money: the highest level in
+the party times 8 to 120, by badges (default `false`).
 `pc_boxes`: how many PC boxes there are, 30 creatures each (default 18).
 If every slot is taken a box is added, so nothing caught is lost.
 Storing a creature restores it fully.
@@ -270,6 +282,9 @@ A tile with no flags is plain walkable ground.
 | `counter` | Solid; pressing A at it talks to the NPC standing on the far side (nurses, clerks) |
 | `headbutt_tree` | Rolls the map's `headbutt` encounter table when A is pressed with `can_headbutt` |
 | `ledge_down / _up / _left / _right` | One-way ledge: hop two tiles in that direction; blocked from any other side |
+| `ice` | Slides the player on until something is in the way or the ice ends |
+| `spin_up / _down / _left / _right` | Spin tile: sends the player off that way, spinning over open floor until another spin tile turns them, a `spin_stop` tile or a wall |
+| `spin_stop` | Where someone who is spinning comes to rest |
 | `stairs_right / _left` | Stairs seen from the side, climbed by walking that way: each tile carries the walker one row up, and back down when they walk the other way |
 | `block_down / _up / _left / _right` | Directional partial passability: blocks only the edge on that side |
 

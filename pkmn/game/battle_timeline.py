@@ -90,6 +90,20 @@ def _status_kind(ev, k, me):
     return None
 
 
+# Money lost on whiting out, per level of the party's highest, by badges.
+WHITEOUT_PAY = (8, 16, 24, 36, 48, 60, 80, 100, 120)
+
+
+def whiteout_loss(game) -> int:
+    """What a lost battle costs, with the setting `whiteout_loss`."""
+    st = game.state
+    if not game.setting("whiteout_loss", False):
+        return 0
+    top = max((m.level for m in st.party if not m.egg), default=0)
+    pay = WHITEOUT_PAY[min(len(st.badges), len(WHITEOUT_PAY) - 1)]
+    return min(max(0, st.money), top * pay)
+
+
 class TimelineMixin:
     """Turn the engine's events into timed steps and play them in order."""
 
@@ -477,8 +491,14 @@ class TimelineMixin:
             if self.eng.winner == P1 and m.current_hp > 0
         ]
         if self.eng.winner == P2:
+            lost = whiteout_loss(self.game)
+            st.money -= lost
             st.heal_party()
             st.map_id, st.tile, st.facing = self.game.whiteout_location()
+            if lost:
+                self._say_page([f"You panicked and dropped ${lost}..."]
+                               if self.wild else
+                               [f"You paid ${lost} to the winner..."])
             self._say_page(["You whited out!",
                             "You rushed back home to recover."])
         elif self.partner and self.partner.get("heal"):

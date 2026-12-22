@@ -4,6 +4,7 @@ directly, so HP/PP/status persist after battles like on cartridge."""
 from __future__ import annotations
 
 import copy
+import datetime
 import random
 from dataclasses import dataclass, field
 
@@ -48,6 +49,8 @@ class GameState:
     nursery: dict = field(default_factory=dict)  # their levels, steps, egg
     safari: dict = field(default_factory=dict)  # a visit (safari.py)
     names: dict = field(default_factory=dict)  # ask_name answers: {rival} in text
+    trainer_id: int = 0       # the ID No. on the trainer card
+    started: str = ""         # the day the game was begun, YYYY-MM-DD
     playtime: float = 0.0     # seconds played (counted while not on the title)
 
     @classmethod
@@ -56,6 +59,8 @@ class GameState:
         m = manifest or {}
         rng = random.Random(seed)
         st = cls(data=data, rng=rng)
+        st.trainer_id = random.Random(seed).randrange(1, 65536)
+        st.started = datetime.date.today().isoformat()
         starter = m.get("starter")
         if starter:  # absent or null -> begin with an empty party
             st.party.append(PokemonState.generate(
@@ -177,6 +182,7 @@ class GameState:
                 "nursery": {**self.nursery, **(
                     {"egg": self.nursery["egg"].to_dict()}
                     if self.nursery.get("egg") else {})},
+                "trainer_id": self.trainer_id, "started": self.started,
                 "playtime": round(self.playtime, 1)}
 
     @classmethod
@@ -204,6 +210,9 @@ class GameState:
         st.visited_maps = set(d.get("visited_maps", []))
         st.player_name = d.get("player_name", "")
         st.player_sprite = d.get("player_sprite", "")
+        st.trainer_id = int(d.get("trainer_id")
+                            or random.Random(st.player_name).randrange(1, 65536))
+        st.started = d.get("started", "")
         st.steps = int(d.get("steps", 0))
         st.bike = d.get("bike", "")
         st.registered = d.get("registered", "")

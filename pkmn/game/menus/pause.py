@@ -11,6 +11,7 @@ from ..scene import Scene
 from .. import ui
 from ..ui import draw_cursor
 from .bag import BagScene
+from .card import TrainerCardScene
 from .choice import ask
 from .common import nav_list
 from .dex import PokedexScene
@@ -29,6 +30,7 @@ _PAUSE_ACCENTS = {
     "FLY":      (168, 144, 240),
     "MAP":      ( 96, 192, 200),
     "RETIRE":   (134,  96,  60),
+    "CARD":     (120, 160, 232),
     "PHONE":    (232, 128, 176),
     "CLOSE":    ( 80,  88, 100),
 }
@@ -50,6 +52,7 @@ class PauseScene(Scene):
                 ("BADGES", "badges", False), ("CONTROLS", "controls", True))
             if game.feature(feat, default)) + (
             ("MAP",) if game.feature("region_map", False) else ()) + (
+            ("CARD",) if game.feature("trainer_card", False) else ()) + (
             ("PHONE",) if game.feature("phone", False) else ()) + (
             ("FLY",) if (game.feature("fly", False) and game.state.can_fly) else ()
         ) + (("RETIRE",) if game.state.safari else ()) + ("CLOSE",)
@@ -71,6 +74,8 @@ class PauseScene(Scene):
                 self.game.push(BadgesScene(self.game))
             elif pick == "FLY":
                 self.game.push(fly_scene(self.game))
+            elif pick == "CARD":
+                self.game.push(TrainerCardScene(self.game))
             elif pick == "MAP":
                 self.game.push(TownMapScene(self.game))
             elif pick == "RETIRE":

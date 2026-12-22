@@ -4,6 +4,14 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Basics
+- Ice (`ice`) and spin tiles (`spin_up` …, `spin_stop`) keep the player
+  going. The story checker and the playtest bot know how they slide.
+- Setting `field_poison`: poison costs 1 HP every four steps, and fades at
+  the last HP. Setting `whiteout_loss`: whiting out costs money by badges
+  and level. Both are on in the `gen4` ruleset.
+- Trainer card (feature `trainer_card`), with the badges on its back.
+
 ### Sideways stairs
 - Tile flags `stairs_right` and `stairs_left`: stairs seen from the side
   carry the player, and people on a `move_route`, up and down.

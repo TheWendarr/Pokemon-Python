@@ -28,9 +28,9 @@ is not started.
 | Region map | Done | drawn from the maps, or from the game's own picture |
 | Day and night by the clock | Done | |
 | Weather on maps | Part | rain, sand, fog and snow drawn; hail and sun only tint |
-| Field poison | None | |
-| Money loss on whiting out | None | |
-| Gym and gimmick maps (ice, spin tiles, Distortion World) | None | boulder triggers exist |
+| Field poison | Done | setting `field_poison` |
+| Money loss on whiting out | Done | setting `whiteout_loss` |
+| Gym and gimmick maps | Part | ice, spin tiles and boulder triggers; no moving platforms, no Distortion World |
 
 ## Wild Pokémon
 
@@ -74,7 +74,7 @@ is not started.
 | Feature | State | Notes |
 |---|---|---|
 | Party, bag, Pokédex, summary, saves, badges, shops | Done | |
-| Trainer card | None | |
+| Trainer card | Done | feature `trainer_card`; no signature |
 | Pokétch, Pokégear | None | |
 | Following Pokémon | Part | every map and size alike; no items found, few moods; needs your own walk sheets to look right |
 | Contests, Super Contests, Poffins | None | |
