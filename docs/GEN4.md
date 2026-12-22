@@ -52,8 +52,8 @@ is not started.
 | Exp. Share, Lucky Egg, EV items | Done | |
 | PC boxes, nicknames | Done | |
 | In-game trades | Done | |
-| Breeding, eggs, Day Care | None | egg groups and hatch times are in the data |
-| Move relearner, deleter, tutors | None | the learn-move screen exists |
+| Breeding, eggs, Day Care | Done | script command `daycare`; no better shiny odds for parents from different countries |
+| Move relearner, deleter, tutors | Done | who can learn what comes from the data, which has later tutors too |
 | Pokérus, ribbons, Seals, obedience | None | |
 
 ## Battle
@@ -63,9 +63,9 @@ is not started.
 | Single and double battles, items, catching | Done | |
 | Moves | Done | none skipped in 200 coverage battles |
 | Abilities | Part | 143 of 164 (Gen 1-5) |
-| Trainer AI | Part | picks strong moves; no switching or items |
-| Tag battles with a partner on your side | None | |
-| Vs. Seeker, phone rematches | None | |
+| Trainer AI | Part | status moves, items, switching; no switching in double battles, no per-class behaviour |
+| Tag battles with a partner on your side | Part | the partner isn't seen walking along |
+| Vs. Seeker, phone rematches | Done | |
 | Battle Frontier | None | |
 
 ## Menus and extras

@@ -35,7 +35,9 @@ import json
 
 import operator
 
+from ..core import breeding
 from ..core.pokemon import PokemonState
+from . import partners, raising
 from .contract import SCRIPT_COMMANDS
 from .dialog import DialogScene
 
@@ -283,6 +285,8 @@ class ScriptRunner:
             if step.get("flag"):
                 st.flags.add(step["flag"])
             st.money += int(step.get("prize") or 0)
+            if step.get("again"):
+                self.ow.rematches.won(step["again"])
             if self.game.last_battle == "caught" and step.get("caught_flag"):
                 st.flags.add(step["caught_flag"])
         return self.advance()
@@ -368,6 +372,8 @@ class ScriptRunner:
 
         def pick(idx):
             mine = st.party[idx]
+            if mine.egg:
+                return "An EGG can't be traded."
             if want and mine.species_id != want:
                 return f"That isn't {st.data.species(want).name}."
             got, target = mine, None
@@ -438,12 +444,18 @@ class ScriptRunner:
             b = step["battle"]
             party = parse_party(b["party"], st.data, st.rng)
             self.pending_battle = b
+            partner = partners.of_step(b, st)
             weather = (self.ow.weather()
                        if getattr(self.ow, "map", None) is not None else None)
             self.game.push(BattleScene(self.game, party, wild=False,
                                        trainer_name=b.get("trainer"),
                                        weather=weather,
-                                       format=b.get("format", "single"),
+                                       format="double" if partner else
+                                       b.get("format", "single"),
+                                       partner=partner,
+                                       owners=b.get("owners"),
+                                       items=b.get("items"),
+                                       ai=b.get("ai", ""),
                                        music=b.get("music") or None,
                                        victory=b.get("victory") or None,
                                        portrait=(b.get("portrait")
@@ -462,6 +474,19 @@ class ScriptRunner:
                 victory=b.get("victory") or None,
                 flees=bool(b.get("flees"))))
             return WAIT
+        if key == "partner":                   # joins, or (null) leaves
+            st.partner = dict(step["partner"] or {})
+            return None
+        if key == "phone":
+            p, phone = step["phone"], self.ow.phone
+            if p.get("add"):
+                phone.add(p["add"])
+            if p.get("remove"):
+                phone.remove(p["remove"])
+            if p.get("call") and not self.parallel:
+                phone.ring(p["call"], p.get("say", "..."))
+                return WAIT
+            return None
         if key == "cutscene":
             if self.parallel:
                 return None
@@ -495,6 +520,11 @@ class ScriptRunner:
         if key in ("trade", "trade_machine"):
             return self._trade(step[key] if isinstance(step[key], dict) else {},
                                machine=key == "trade_machine")
+        if key in ("daycare", "relearn_move", "teach_move", "forget_move"):
+            if self.parallel or not (st.party or key == "daycare"):
+                return None
+            self.game.push(raising.command(self.game, key, step[key]))
+            return WAIT
         if key == "pc":
             if self.parallel:
                 return None
@@ -546,9 +576,12 @@ class ScriptRunner:
                 mon.held_item = g["item"]
             if g.get("nickname"):
                 mon.nickname = g["nickname"]
+            if g.get("egg"):
+                breeding.as_egg(mon)
             (st.party if len(st.party) < 6 else st.pc).append(mon)
             self.last_given = mon
-            st.register_caught(mon.species_id)
+            if not mon.egg:
+                st.register_caught(mon.species_id)
         elif key == "set_player":
             p = step["set_player"]
             st.player_name = p.get("name", st.player_name)

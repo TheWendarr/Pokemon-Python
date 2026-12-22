@@ -4,6 +4,30 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Raising
+- Day Care (script command `daycare`): two Pokémon grow as you walk and
+  may have an egg, with Gen 4's rules for species, moves, IVs and nature.
+- Eggs in the party and the PC, and a hatching scene. `give_pokemon` takes
+  `egg`.
+- Script commands `relearn_move`, `teach_move` and `forget_move`.
+- Fixed: long options ran out of the choice box.
+
+### Trainers
+- Trainers can use `items`, and with `trainer_ai: "smart"` (the default of
+  the `gen4` ruleset, or `ai` per trainer) status and stat moves,
+  switching and better replacements.
+- Rematches: `rematch` parties that grow with progress, called up with the
+  Vs. Seeker or by phone.
+- Phone (feature `phone`, `phone.json`, script command `phone`): call
+  people, get calls, swap numbers with beaten trainers.
+- Partners: script command `partner`, and `partner` on a `battle` step.
+  Wild Pokémon then come in pairs.
+- Two trainers who fight together each send in only their own Pokémon.
+- Fixed: X items used by the second battler of a double battle worked on
+  the first.
+- Fixed: abilities that trap looked at the first battler of a double battle
+  for both.
+
 ### Wild Pokémon
 - Encounter slots can depend on the time of day (`time`) and on flags.
 - Daily swarms (`swarm` slots, `{swarm}` and `{swarm_place}` in text),

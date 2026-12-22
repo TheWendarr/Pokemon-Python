@@ -8,6 +8,7 @@ from ..config import (A, B, DOWN, LEFT, LOGICAL_H, LOGICAL_W, RIGHT,
                       SCALE as S, UP)
 from ..dialog import (BOX_BORDER, PANEL_DARK, PANEL_MID, TEXT,
                       draw_box, draw_panel, draw_type_badge, fit_text)
+from ..raising import egg_image
 from ..scene import Scene
 from ..ui import draw_backdrop, draw_cursor
 from .choice import ChoiceScene
@@ -179,7 +180,9 @@ class PCScene(Scene):
             return
         self.menu = {"i": 0, "acts": (
             "DEPOSIT" if self.zone == PARTY else "WITHDRAW", "MOVE", "SUMMARY",
-            "TAKE ITEM" if mon.held_item else "GIVE ITEM", "RELEASE", "CANCEL")}
+            *(() if mon.egg else
+              ("TAKE ITEM" if mon.held_item else "GIVE ITEM", "RELEASE")),
+            "CANCEL")}
         self.game.audio.play_sfx("confirm")
 
     def _handle_menu(self, inp) -> None:
@@ -283,12 +286,19 @@ class PCScene(Scene):
         if mon is None:
             return
         sp = mon.species
-        icon = self.game.assets.icon(mon.species_id, sp.name, 34 * S, dex=sp.dex)
+        if mon.egg:
+            icon = egg_image(self.game, 34 * S)
+        else:
+            icon = self.game.assets.icon(mon.species_id, sp.name, 34 * S,
+                                         dex=sp.dex)
         surf.blit(icon, icon.get_rect(midbottom=(r.centerx, r.y + 38 * S)))
         white = (245, 248, 255)
         y = r.y + 40 * S
         mark = {"male": ("\u2642", (120, 176, 248)),
                 "female": ("\u2640", (248, 136, 152))}.get(mon.gender)
+        if mon.egg:
+            surf.blit(font.render(mon.name, True, white), (r.x + 5 * S, y))
+            return
         lv = font.render(f"Lv{mon.level}", True, white)
         surf.blit(font.render(fit_text(font, mon.name, r.w - 10 * S), True, white),
                   (r.x + 5 * S, y))
@@ -353,8 +363,9 @@ class PCScene(Scene):
         if mon is None:
             return
         sp = mon.species
-        icon = self.game.assets.icon(mon.species_id, sp.name,
-                                     min(cell.w, cell.h) - 4 * S, dex=sp.dex)
+        size = min(cell.w, cell.h) - 4 * S
+        icon = egg_image(self.game, size) if mon.egg else self.game.assets.icon(
+            mon.species_id, sp.name, size, dex=sp.dex)
         bob = -3 * S if lifted else -S if on and (self.t // 15) % 2 else 0
         surf.blit(icon, icon.get_rect(center=(cell.centerx, cell.centery + bob)))
         if mon.held_item:
@@ -365,6 +376,8 @@ class PCScene(Scene):
 
 def rest(mon) -> None:
     """Going into a box restores a creature completely."""
+    if mon.egg:
+        return
     mon.current_hp, mon.status = mon.max_hp, None
     for slot in mon.moves:
         slot.pp = slot.pp_max

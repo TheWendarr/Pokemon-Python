@@ -21,9 +21,11 @@ constants live in battle_timing."""
 from __future__ import annotations
 
 from ..battle.ai import FleeingAI, GreedyAI, RandomAI
+from ..battle.tactics import TrainerAI
 from ..battle.engine import BattleEngine, Phase
 from ..battle.state import (CatchAction, ItemAction, MoveAction, P1, P2,
                             RunAction, SwitchAction)
+from . import partners
 from .battle_doubles import DoublesMixin
 from .battle_draw import DrawMixin
 from .battle_effects import EffectsMixin
@@ -82,8 +84,15 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
                  trainer_name: str | None = None, weather: str | None = None,
                  backdrop: str | None = None, format: str = "single",
                  music: str | None = None, victory: str | None = None,
-                 portrait: str | None = None, flees: bool = False):
+                 portrait: str | None = None, flees: bool = False,
+                 items=None, ai: str = "", owners: list | None = None,
+                 partner: dict | None = None):
+        """`items` and `ai`: what a trainer carries and how they choose
+        (contract.TRAINER_AI). `owners`: which of two foes each party
+        member belongs to. `partner`: who fights at the player's side
+        (partners.py), always two on two."""
         super().__init__(game)
+        self.partner = partner or None
         # the opposing trainer's battle art (assets.trainer_portrait):
         # on the foe's platform for the intro, off-screen while their
         # Pokemon fight, back on when they lose. 0 = on its spot, 1 = gone
@@ -100,9 +109,17 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
         game.audio.play_sfx("battle_start")
         self.doubles = format == "double"
         self.backdrop = backdrop or getattr(game, "battle_bg", "field")
-        self.eng = BattleEngine(game.data, st.party, foe_party,
+        mine, sides = list(st.party), {P2: owners} if owners else {}
+        if self.partner:
+            help_ = partners.team(self.partner, game.data)
+            sides[P1] = [0] * len(mine) + [1] * len(help_)
+            mine += help_
+        self.eng = BattleEngine(game.data, mine, foe_party,
                                 wild=wild, rng=st.rng,
-                                dex_caught=len(st.caught), format=format)
+                                dex_caught=len(st.caught), format=format,
+                                owners=sides)
+        self.partner_ai = self.partner and self._trainer_ai(
+            P1, self.partner.get("items"), self.partner.get("ai", ""))
         # Doubles UI: collected per-slot move choices, and which slot we are
         # currently picking a move for.
         self.pending_actions: list = []
@@ -110,7 +127,7 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
         self.target_choice = 0
         for fp in foe_party:                 # Pokedex: these have been seen
             st.register_seen(fp.species_id)
-        self.ai = (GreedyAI(P2, st.rng) if not wild
+        self.ai = (self._trainer_ai(P2, items, ai) if not wild
                    else FleeingAI(P2, st.rng) if flees
                    else RandomAI(P2, st.rng))
         default = "battle_wild" if wild else "battle_trainer"
@@ -170,6 +187,13 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
         below = game.scenes[-1] if game.scenes else None
         self.intro_focus = getattr(below, "player_screen_pos", lambda: None)()
         self._enqueue_intro(trainer_name)
+
+    def _trainer_ai(self, side, items, ai: str):
+        smart = (ai or self.game.setting("trainer_ai", "basic")) == "smart"
+        if not smart and not items:
+            return GreedyAI(side, self.game.state.rng)
+        return TrainerAI(side, self.game.state.rng, items=items or (),
+                         smart=smart)
 
     # ── input ────────────────────────────────────────────────────────
     def handle(self, inp) -> None:
@@ -305,6 +329,8 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
         mon = self.game.state.party[idx]
         name = mon.nickname or mon.species_id.replace("-", " ").title()
         eng = self.eng
+        if mon.egg:
+            return "An EGG can't battle!"
         if mon.current_hp <= 0:
             return f"{name} has no energy left to battle!"
         if idx == eng.active_idx[P1] and not eng.parties[P1][idx].fainted:

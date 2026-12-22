@@ -50,6 +50,8 @@ def battle_usable(it) -> bool:
 
 def has_effect(it, mon) -> bool:
     """Would a heal / cure / revive item do anything for `mon`?"""
+    if mon.egg:
+        return False
     if it.revive:
         return mon.current_hp <= 0
     if mon.current_hp <= 0:
@@ -262,6 +264,8 @@ class BagScene(Scene):
         """Field use on party slot `idx`; result for the party picker."""
         st = self.game.state
         mon = st.party[idx]
+        if mon.egg:
+            return "It won't have any effect on an EGG."
         had = st.bag.get(item_id, 0)
         depth = len(self.game.scenes)
         self.note = ""
@@ -275,6 +279,8 @@ class BagScene(Scene):
     def _give_to(self, item_id, idx):
         st = self.game.state
         mon = st.party[idx]
+        if mon.egg:
+            return "An EGG can't hold an item."
         it = self.game.data.item(item_id)
         name = it.name if it else item_id
         if mon.held_item:
@@ -292,6 +298,8 @@ class BagScene(Scene):
         elif it.is_ball:
             if not bs.eng.wild:
                 self.note = "You can't catch another trainer's POKEMON!"
+            elif sum(not bp.fainted for bp in bs.eng.actives("p2")) > 1:
+                self.note = "You can't aim with two of them about!"
             else:
                 self.game.pop()
                 bs.use_bag_item(item_id, -1)
@@ -372,6 +380,13 @@ class BagScene(Scene):
         if item_id == "poke-radar":
             ow = self.game.overworld()
             self.note = ow.wild.use_radar() if ow else "It can't be used here."
+            if not self.note:
+                while self.game.top is not ow:
+                    self.game.pop()
+            return True
+        if item_id == "vs-seeker":
+            ow = self.game.overworld()
+            self.note = ow.rematches.seek() if ow else "It can't be used here."
             if not self.note:
                 while self.game.top is not ow:
                     self.game.pop()

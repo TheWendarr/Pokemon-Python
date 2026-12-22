@@ -56,7 +56,7 @@ class RandomAI:
         return out
 
     def choose_replacement(self, eng: BattleEngine, slot: int = 0) -> int:
-        return self.rng.choice(eng.bench(self.side))
+        return self.rng.choice(eng.bench(self.side, slot))
 
 
 class FleeingAI(RandomAI):
@@ -125,8 +125,10 @@ class GreedyAI:
             return self.rng.choice(moves)
         return best
 
-    def choose_actions(self, eng: BattleEngine, n: int = 1) -> list:
-        """Return n actions (1 for singles, 2 for doubles). In doubles each
+    def choose_actions(self, eng: BattleEngine, n: int = 1,
+                       slots=None) -> list:
+        """Return n actions (1 for singles, 2 for doubles), or one for each
+        of `slots` when someone else commands the rest. In doubles each
         battler scores every move against every standing foe, from its
         own stats, and takes the best (move, target). Damage planned by
         the battlers before it counts against the target, so a foe about
@@ -135,7 +137,7 @@ class GreedyAI:
         foes = eng.actives(foe_side)
         left = {i: bp.current_hp for i, bp in enumerate(foes)}
         out = []
-        for slot in range(n):
+        for slot in range(n) if slots is None else slots:
             user = eng.actives(self.side)[slot]
             moves = [a for a in eng.legal_actions(self.side, slot)
                      if isinstance(a, MoveAction)]
@@ -175,6 +177,6 @@ class GreedyAI:
 
     def choose_replacement(self, eng: BattleEngine, slot: int = 0) -> int:
         # Send the benched Pokemon with the highest remaining HP fraction.
-        bench = eng.bench(self.side)
+        bench = eng.bench(self.side, slot)
         return max(bench, key=lambda i: eng.parties[self.side][i].current_hp
                    / eng.parties[self.side][i].max_hp)

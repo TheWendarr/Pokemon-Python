@@ -68,9 +68,10 @@ class ChoiceScene(Scene):
                       (rect.x + 8 * S, rect.y + 6 * S + i * 12 * S))
         self._scroll()
         n = self.visible_rows()
-        orect = pygame.Rect(LOGICAL_W - 86 * S,
+        w = max(80 * S, 22 * S + max(font.size(x)[0] for x in self.labels))
+        orect = pygame.Rect(LOGICAL_W - 6 * S - w,
                             rect.y - self.ROW * n - 14 * S,
-                            80 * S, self.ROW * n + 10 * S)
+                            w, self.ROW * n + 10 * S)
         draw_box(surf, self.unfold.rect(orect))
         if not self.unfold.shown:
             return

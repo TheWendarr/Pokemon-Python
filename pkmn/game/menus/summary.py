@@ -5,7 +5,7 @@ import pygame
 
 from ..config import A, B, LEFT, LOGICAL_H, LOGICAL_W, RIGHT, SCALE as S
 from ..dialog import (BOX_BORDER, draw_hp_bar, draw_panel, draw_stat_bar,
-                      draw_type_badge,
+                      draw_type_badge, wrap_text,
                       PANEL_DARK, PANEL_MID, TYPE_PALETTE)
 from ..scene import Scene
 
@@ -210,8 +210,24 @@ class SummaryScene(Scene):
                                   else (216, 72, 64)),
                       (cell.x + 5 * S, cell.bottom - font.get_height() - 4 * S))
 
+    def _draw_egg(self, surf, font, big, m) -> None:
+        from ..raising import egg_image, egg_words
+        rect = pygame.Rect(6 * S, 6 * S, LOGICAL_W - 12 * S, LOGICAL_H - 12 * S)
+        draw_panel(surf, rect, PANEL_DARK, BOX_BORDER, radius=6 * S)
+        surf.blit(big.render(m.name, True, (255, 255, 255)),
+                  (rect.x + 8 * S, rect.y + 6 * S))
+        img = egg_image(self.game, 56 * S)
+        surf.blit(img, img.get_rect(center=(rect.centerx, rect.y + 62 * S)))
+        for i, ln in enumerate(wrap_text(font, egg_words(m),
+                                         rect.width - 24 * S)):
+            surf.blit(font.render(ln, True, (230, 240, 255)),
+                      (rect.x + 12 * S, rect.y + 108 * S + i * 14 * S))
+
     def draw(self, surf) -> None:
         m, font, big = self.mon, self.game.assets.font, self.game.assets.font_big
+        if m.egg:
+            self._draw_egg(surf, font, big, m)
+            return
         sp = m.species
         HDR_H = 52 * S
         rect = pygame.Rect(6 * S, 6 * S, LOGICAL_W - 12 * S, LOGICAL_H - 12 * S)

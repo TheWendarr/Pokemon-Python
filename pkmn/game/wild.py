@@ -98,8 +98,11 @@ class WildLife:
         if not (about and about.get("radar")):
             self.end_chain()
         self.fight = about
-        self.game.push(BattleScene(self.game, [mon], wild=True, flees=flees,
-                                   weather=self.ow.weather()))
+        mons = list(mon) if isinstance(mon, (list, tuple)) else [mon]
+        pair = {"format": "double", "partner": self.st.partner} \
+            if len(mons) > 1 else {}
+        self.game.push(BattleScene(self.game, mons, wild=True, flees=flees,
+                                   weather=self.ow.weather(), **pair))
 
     def roll(self, method: str) -> bool:
         """An encounter happens: with what? False if nothing lives here."""
@@ -108,7 +111,9 @@ class WildLife:
         table = self.table(method)
         if not table:
             return False
-        self.meet(self.make(*self.pick(table)))
+        # with someone along, they come in pairs
+        self.meet([self.make(*self.pick(table))
+                   for _ in range(2 if self.st.partner else 1)])
         return True
 
     def after_battle(self) -> None:

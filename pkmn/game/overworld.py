@@ -8,8 +8,9 @@ import random
 
 import pygame
 
+from ..battle.tactics import parse_items
 from ..core import friendship
-from . import anim, battle_fx, daytime
+from . import anim, battle_fx, daytime, raising
 from .config import (A, DIRS, DOWN, ENCOUNTER_CHANCE, LEFT,
                      LOGICAL_H, LOGICAL_W, RIGHT, START, TILE, TURN_FRAMES,
                      UP, WALK_SPEED, SCALE as S)
@@ -17,6 +18,8 @@ from .dialog import TEXT, DialogScene, draw_box
 from .keybinds import SELECT
 from .nav import CROSSINGS, Nav, Pos
 from .people import THINGS, Boulder, HiddenItem, Npc, Thing, Trainer, visible
+from .phone import Phone
+from .rematch import Rematches
 from .scene import Scene
 from .script import DONE, ScriptRunner, party_entries, resolve_script
 from .tilemap import TileMap, World
@@ -62,6 +65,8 @@ class OverworldScene(Scene):
         self.place = ""                     # the place name last arrived at
         self.place_sign = None              # {'text', 't'} while it shows
         self.wild = WildLife(self)          # what lives here (wild.py)
+        self.rematches = Rematches(self)    # who fights again (rematch.py)
+        self.phone = Phone(self)            # numbers and calls (phone.py)
         self.moving = False
         self.move_px = 0
         self.walk_t = 0.0
@@ -165,6 +170,7 @@ class OverworldScene(Scene):
                 msgs.append(f"scripts not reloaded: {e}")
             else:
                 self.scripts, self._encounters = scripts, encounters
+                self.phone = Phone(self)
                 msgs.append(f"scripts reloaded ({len(scripts)} scripts)")
         if "map" in parts:
             st = self.game.state
@@ -525,36 +531,47 @@ class OverworldScene(Scene):
             return bool(a.partner) and a.partner == b.name
         for n in self.people.get(trainer.map_id or self.map.id, ()):
             if isinstance(n, Trainer) and n is not trainer and not n.hidden \
-                    and n.flag not in self.game.state.flags \
+                    and self.rematches.open(n) \
                     and (pair(trainer, n) or pair(n, trainer)):
                 return n
         return None
 
     def _is_double(self, trainer: Trainer) -> bool:
-        return trainer.format == "double" \
+        return trainer.format == "double" or bool(self.game.state.partner) \
             or self._partner_of(trainer) is not None
 
     def _can_fight(self, trainer: Trainer) -> bool:
-        """A two-on-two battle needs two creatures fit to fight."""
+        """A two-on-two battle needs two creatures fit to fight, one if
+        someone is along."""
         able = sum(m.current_hp > 0 for m in self.game.state.party)
-        return able >= 2 or not self._is_double(trainer)
+        return able >= (1 if self.game.state.partner else 2) or not self._is_double(trainer)
 
     def _trainer_script(self, trainer: Trainer) -> list:
         """What a trainer says, and the battle; two partners fight as one
         team, their creatures side by side."""
         mate = self._partner_of(trainer)
-        battle = {"trainer": trainer.name, "party": trainer.party,
+        again = [n.flag for n in (trainer, mate)
+                 if n is not None and n.flag in self.game.state.flags]
+        battle = {"trainer": trainer.name,
+                  "party": self.rematches.party(trainer),
+                  "items": trainer.items, "ai": trainer.ai, "again": again,
                   "prize": trainer.prize, "flag": trainer.flag,
                   "music": trainer.music, "sprite": trainer.sprite}
         if self._is_double(trainer):
             battle["format"] = "double"
+            battle["partner"] = bool(self.game.state.partner)
         steps = [{"say": "|".join(trainer.before)}]
         if mate is not None and mate.flag != trainer.flag:
-            a, b = party_entries(trainer.party), party_entries(mate.party)
+            a = party_entries(self.rematches.party(trainer))
+            b = party_entries(self.rematches.party(mate))
             battle.update(
                 trainer=f"{trainer.name} & {mate.name}",
                 prize=trainer.prize + mate.prize,
-                party=a[:1] + b[:1] + a[1:] + b[1:])
+                party=a[:1] + b[:1] + a[1:] + b[1:],
+                owners=[0, 1] + [0] * (len(a) - 1) + [1] * (len(b) - 1),
+                items=parse_items(trainer.items) + parse_items(mate.items),
+                ai="smart" if "smart" in (trainer.ai, mate.ai)
+                else trainer.ai)
             return [*steps, {"say": "|".join(mate.before)},
                     {"battle": battle}, {"set_flag": mate.flag}]
         return [*steps, {"battle": battle}]
@@ -564,7 +581,7 @@ class OverworldScene(Scene):
         everyone = [n for people in list(self.people.values()) for n in people]
         for n in everyone:
             if not isinstance(n, Trainer) or n.hidden \
-                    or n.flag in self.game.state.flags or n.path \
+                    or not self.rematches.open(n) or n.path \
                     or not self._can_fight(n):
                 continue
             at = Pos(n.map_id or self.map.id, *n.tile)
@@ -865,8 +882,9 @@ class OverworldScene(Scene):
                 if not self.game.feature("trainers"):
                     self.game.push(DialogScene(self.game, npc.before))
                     return
-                if npc.flag in st.flags:
-                    self.start_script([{"say": "|".join(npc.after)}])
+                if not self.rematches.open(npc):
+                    self.start_script([{"say": "|".join(npc.after)},
+                                       *self.phone.offer(npc.phone)])
                 elif not self._can_fight(npc):
                     self.start_script([{"say":
                         "We only battle two on two! Come back with two "
@@ -1070,7 +1088,9 @@ class OverworldScene(Scene):
         st.steps += 1
         if st.steps % friendship.STEPS == 0:
             for mon in st.party:
-                friendship.change(mon, "walk")
+                if not mon.egg:
+                    friendship.change(mon, "walk")
+        raising.stepped(st)
         if self.map.is_seamless and not self.map.in_bounds(*st.tile):
             r = self.world.resolve(self.map.id, *st.tile)
             if r:
@@ -1096,7 +1116,7 @@ class OverworldScene(Scene):
                 return
         if self.game.feature("trainers") and self._check_trainer_los():
             return
-        if self.wild.stepped():
+        if raising.hatch_ready(self.game) or self.wild.stepped():
             return
         repel = st.repel_steps > 0                  # counts down every step
         if repel:
@@ -1115,8 +1135,10 @@ class OverworldScene(Scene):
                     self.game.setting("encounter_chance", ENCOUNTER_CHANCE)))
                 if st.can_flash:                     # Flash halves encounter rate
                     chance *= 2
-                if st.rng.randint(1, max(1, chance)) == 1:
-                    self._roll_encounter(method)
+                if st.rng.randint(1, max(1, chance)) == 1 \
+                        and self._roll_encounter(method):
+                    return
+        self.phone.stepped()
 
     def _enc_table(self, method: str):
         """Encounter slots open right now for the current map and method."""
@@ -1222,22 +1244,30 @@ class OverworldScene(Scene):
                 y -= self._tread_bob(npc.move_px / TILE)
         return self._snap(x), self._snap(y)
 
+    def _camera(self) -> tuple:
+        """The map pixel at the screen's top left corner: the player in
+        the middle, but a map with edges fills the screen."""
+        px, py = self._player_px()
+        x = px - LOGICAL_W // 2 + TILE // 2
+        y = py - LOGICAL_H // 2 + TILE // 2
+        if self.map.is_seamless:
+            return x, y
+        mw, mh = self.map.px_size
+        return (max(0, min(x, max(0, mw - LOGICAL_W))),
+                max(0, min(y, max(0, mh - LOGICAL_H))))
+
     def draw(self, surf) -> None:
         if self.backdrop is not None:      # a held cutscene shot (cutscene.py)
             self.backdrop.draw(surf)
             return
         px, py = self._player_px()
-        cx = px - LOGICAL_W // 2 + TILE // 2
-        cy = py - LOGICAL_H // 2 + TILE // 2
+        cam_x, cam_y = self._camera()
         player_z = self.game.state.z
         if self.map.is_seamless:
             # world scrolls under a centred player; neighbours fill the edges
-            self.world.draw(surf, self.map.id, cx, cy, player_z=player_z)
-            cam_x, cam_y = cx, cy
+            self.world.draw(surf, self.map.id, cam_x, cam_y,
+                            player_z=player_z)
         else:
-            mw, mh = self.map.px_size
-            cam_x = max(0, min(cx, max(0, mw - LOGICAL_W)))
-            cam_y = max(0, min(cy, max(0, mh - LOGICAL_H)))
             self.map.draw(surf, cam_x, cam_y, player_z=player_z)
         # whoever stands further down the screen is in front: people level
         # with the player or below are drawn after them
@@ -1269,8 +1299,7 @@ class OverworldScene(Scene):
             dov.fill(day)
             surf.blit(dov, (0, 0))
         if self.map.props.get("dark_cave") and not self.game.state.can_flash:
-            self._draw_dark_cave(surf, px - (cam_x if not self.map.is_seamless else cx),
-                                 py - (cam_y if not self.map.is_seamless else cy))
+            self._draw_dark_cave(surf, px - cam_x, py - cam_y)
         self._draw_place_sign(surf)
         self._draw_screen_fx(surf)
         self._draw_fade(surf)
@@ -1317,6 +1346,10 @@ class OverworldScene(Scene):
                 self._draw_alert(surf, nx - cam_x + TILE // 2,
                                  ny - cam_y - yoff - 2 * S,
                                  30 - self.cutscene["pause"])
+            elif isinstance(npc, Trainer) and npc.flag in self.rematches.ready \
+                    and self.cutscene is None and not npc.path:
+                self._draw_alert(surf, nx - cam_x + TILE // 2,
+                                 ny - cam_y - yoff - 2 * S, 30)
 
     def _draw_player(self, surf, px, py, cam_x: int, cam_y: int) -> None:
         st = self.game.state

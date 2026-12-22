@@ -76,6 +76,8 @@ def summarize(state: dict, place: str = "") -> dict:
     """What the slot picker shows, from a GameState dict."""
     party = []
     for p in state.get("party", []):
+        if p.get("egg"):
+            continue
         party.append([p.get("species_id") or p.get("species", "?"),
                       int(p.get("level", 1) or 1)])
     return {"place": place or _pretty(state.get("map_id", "")),

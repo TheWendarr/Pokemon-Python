@@ -74,6 +74,10 @@ class Trainer(Npc):
         self.music = getattr(spawn, "music", "")
         self.format = getattr(spawn, "format", "single")
         self.partner = getattr(spawn, "partner", "")
+        self.items = getattr(spawn, "items", "")
+        self.ai = getattr(spawn, "ai", "")
+        self.rematch = getattr(spawn, "rematch", "")
+        self.phone = getattr(spawn, "phone", "")
 
 
 # ── things ───────────────────────────────────────────────────────────

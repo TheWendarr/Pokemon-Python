@@ -141,7 +141,8 @@ OBJECT_TYPES: dict[str, set[str]] = {
                 "visible_unless", "visible_if", "sprite", "move", "range"},
     "trainer": {"display", "facing", "sight", "party", "prize", "flag",
                 "before", "after", "sprite", "visible_if", "visible_unless",
-                "music", "move", "range", "format", "partner"},
+                "music", "move", "range", "format", "partner",
+                "items", "ai", "rematch", "phone"},
     "item":        {"item", "qty", "flag", "sprite", "visible_if",
                     "visible_unless"},
     "hidden_item": {"item", "qty", "flag", "visible_if", "visible_unless"},
@@ -157,6 +158,11 @@ TRIGGER_WHEN: set[str] = {"step", "enter", "autorun", "parallel",
 # How people move about on their own (`move`): turn on the spot, walk
 # anywhere within `range` tiles of home, or only along one axis.
 NPC_MOVES: set[str] = {"look", "wander", "horizontal", "vertical"}
+
+# How trainers choose (`ai` on a trainer, `trainer_ai` for the game): the
+# hardest hit, or also status moves, switching and sending in good matches.
+# Both use the `items` a trainer carries.
+TRAINER_AI: set[str] = {"basic", "smart"}
 
 # ── scripts ──────────────────────────────────────────────────────────
 # Command keys the event runtime (pkmn/game/script.py) implements. A leaf
@@ -177,9 +183,11 @@ SCRIPT_COMMANDS: set[str] = {
     # world / npcs
     "warp", "move_npc", "move_route", "face_npc", "hide_npc", "screen",
     # player
-    "set_player", "ask_name",
+    "set_player", "ask_name", "partner", "phone",
     # trades
     "trade", "trade_machine",
+    # raising (raising.py)
+    "daycare", "relearn_move", "teach_move", "forget_move",
 }
 
 # ── manifest features / settings ─────────────────────────────────────
@@ -191,6 +199,7 @@ FEATURES: set[str] = {
     "menu_party", "menu_bag", "saving", "pokedex", "controls",
     "badges",   # badge display in the pause menu
     "region_map",  # MAP in the pause menu (default off)
+    "phone",    # PHONE in the pause menu, and calls (default off)
     "fly",      # Town Map / Fly scene accessible when can_fly is set
 }
 
@@ -205,6 +214,7 @@ SETTINGS: set[str] = {
     "stairs_speed",  # walk speed on stairs and ladders, x normal (default 0.75)
     "ruleset",       # "gen4": see RULESETS below
     "exp_formula",   # "scaled" (default, by level difference) or "flat"
+    "trainer_ai",    # "basic" (default) or "smart": see TRAINER_AI
     "exp_split",     # true: EXP is split among those who fought the foe
     "reusable_tms",  # false: a TM is used up by teaching it (default true)
     "shiny_odds",    # 1-in-N chance of a shiny creature (default 4096)
@@ -218,6 +228,7 @@ SETTINGS: set[str] = {
 RULESETS: dict[str, dict] = {
     "gen4": {
         "exp_formula": "flat",      # EXP doesn't depend on the winner's level
+        "trainer_ai": "smart",
         "exp_split": True,          # shared by everyone who fought the foe
         "reusable_tms": False,
         "shiny_odds": 8192,

@@ -12,7 +12,7 @@ Parts:
     map      maps/*.tmx, tilesets, tile art, elevation: the current map
              is rebuilt in place (position, elevation, facing, flags and
              party kept; NPCs go back to their spawn tiles)
-    scripts  scripts.json and encounters.json
+    scripts  scripts.json, encounters.json and phone.json
     songs    audio/songs.json (and audio/music files): the current track
              restarts with the new version
 
@@ -34,7 +34,7 @@ def part_of(rel: str) -> str | None:
     """Which part a file (relative to the game folder) belongs to."""
     rel = rel.replace(os.sep, "/")
     name = rel.rsplit("/", 1)[-1]
-    if name in ("scripts.json", "encounters.json"):
+    if name in ("scripts.json", "encounters.json", "phone.json"):
         return "scripts"
     if rel.startswith("audio/"):
         return "songs"
