@@ -55,10 +55,17 @@
    "species": "vespiquen",
    "trigger": "level-up",
    "level": 21,
-   "item": null
+   "item": null,
+   "gender": "female"
   }
  ],
  "ev_yield": {
   "speed": 1
- }
+ },
+ "egg_groups": [
+  "bug"
+ ],
+ "hatch_cycles": 15,
+ "base_friendship": 70,
+ "is_baby": false
 }

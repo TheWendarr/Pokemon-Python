@@ -153,5 +153,12 @@
  "evolves_to": [],
  "ev_yield": {
   "attack": 2
- }
+ },
+ "egg_groups": [
+  "water1",
+  "water3"
+ ],
+ "hatch_cycles": 15,
+ "base_friendship": 70,
+ "is_baby": false
 }

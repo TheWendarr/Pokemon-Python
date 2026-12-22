@@ -165,18 +165,26 @@
  "evolves_to": [
   {
    "species": "slowbro",
-   "trigger": "use-item",
-   "level": null,
-   "item": "galarica-cuff"
+   "trigger": "level-up",
+   "level": 37,
+   "item": null
   },
   {
    "species": "slowking",
-   "trigger": "use-item",
+   "trigger": "trade",
    "level": null,
-   "item": "galarica-wreath"
+   "item": null,
+   "held_item": "kings-rock"
   }
  ],
  "ev_yield": {
   "hp": 1
- }
+ },
+ "egg_groups": [
+  "monster",
+  "water1"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 70,
+ "is_baby": false
 }

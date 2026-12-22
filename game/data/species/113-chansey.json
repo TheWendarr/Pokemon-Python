@@ -184,10 +184,17 @@
    "species": "blissey",
    "trigger": "level-up",
    "level": null,
-   "item": null
+   "item": null,
+   "friendship": 220
   }
  ],
  "ev_yield": {
   "hp": 2
- }
+ },
+ "egg_groups": [
+  "fairy"
+ ],
+ "hatch_cycles": 40,
+ "base_friendship": 140,
+ "is_baby": false
 }

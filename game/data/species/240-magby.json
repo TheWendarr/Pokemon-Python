@@ -143,5 +143,11 @@
  ],
  "ev_yield": {
   "speed": 1
- }
+ },
+ "egg_groups": [
+  "no-eggs"
+ ],
+ "hatch_cycles": 25,
+ "base_friendship": 70,
+ "is_baby": true
 }

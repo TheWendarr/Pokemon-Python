@@ -90,5 +90,12 @@
  "evolves_to": [],
  "ev_yield": {
   "speed": 3
- }
+ },
+ "egg_groups": [
+  "ground",
+  "fairy"
+ ],
+ "hatch_cycles": 10,
+ "base_friendship": 70,
+ "is_baby": false
 }

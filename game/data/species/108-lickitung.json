@@ -163,10 +163,17 @@
    "species": "lickilicky",
    "trigger": "level-up",
    "level": null,
-   "item": null
+   "item": null,
+   "move": "rollout"
   }
  ],
  "ev_yield": {
   "hp": 2
- }
+ },
+ "egg_groups": [
+  "monster"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 70,
+ "is_baby": false
 }

@@ -156,5 +156,11 @@
  "evolves_to": [],
  "ev_yield": {
   "defense": 3
- }
+ },
+ "egg_groups": [
+  "mineral"
+ ],
+ "hatch_cycles": 15,
+ "base_friendship": 70,
+ "is_baby": false
 }

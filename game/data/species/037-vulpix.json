@@ -161,10 +161,16 @@
    "species": "ninetales",
    "trigger": "use-item",
    "level": null,
-   "item": "ice-stone"
+   "item": "fire-stone"
   }
  ],
  "ev_yield": {
   "speed": 1
- }
+ },
+ "egg_groups": [
+  "ground"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 70,
+ "is_baby": false
 }

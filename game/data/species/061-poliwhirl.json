@@ -137,10 +137,17 @@
    "species": "politoed",
    "trigger": "trade",
    "level": null,
-   "item": null
+   "item": null,
+   "held_item": "kings-rock"
   }
  ],
  "ev_yield": {
   "speed": 2
- }
+ },
+ "egg_groups": [
+  "water1"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 70,
+ "is_baby": false
 }

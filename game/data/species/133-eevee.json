@@ -151,28 +151,40 @@
    "species": "espeon",
    "trigger": "level-up",
    "level": null,
-   "item": null
+   "item": null,
+   "friendship": 220,
+   "time": "day"
   },
   {
    "species": "umbreon",
    "trigger": "level-up",
    "level": null,
-   "item": null
+   "item": null,
+   "friendship": 220,
+   "time": "night"
   },
   {
    "species": "leafeon",
    "trigger": "level-up",
    "level": null,
-   "item": null
+   "item": null,
+   "site": "moss"
   },
   {
    "species": "glaceon",
    "trigger": "level-up",
    "level": null,
-   "item": null
+   "item": null,
+   "site": "ice"
   }
  ],
  "ev_yield": {
   "special_defense": 1
- }
+ },
+ "egg_groups": [
+  "ground"
+ ],
+ "hatch_cycles": 35,
+ "base_friendship": 70,
+ "is_baby": false
 }

@@ -130,10 +130,17 @@
    "species": "accelgor",
    "trigger": "trade",
    "level": null,
-   "item": null
+   "item": null,
+   "trade_for": "karrablast"
   }
  ],
  "ev_yield": {
   "defense": 1
- }
+ },
+ "egg_groups": [
+  "bug"
+ ],
+ "hatch_cycles": 15,
+ "base_friendship": 70,
+ "is_baby": false
 }

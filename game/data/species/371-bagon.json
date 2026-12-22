@@ -134,5 +134,11 @@
  ],
  "ev_yield": {
   "attack": 1
- }
+ },
+ "egg_groups": [
+  "dragon"
+ ],
+ "hatch_cycles": 40,
+ "base_friendship": 35,
+ "is_baby": false
 }

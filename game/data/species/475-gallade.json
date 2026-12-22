@@ -193,5 +193,12 @@
  "evolves_to": [],
  "ev_yield": {
   "attack": 3
- }
+ },
+ "egg_groups": [
+  "humanshape",
+  "indeterminate"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 35,
+ "is_baby": false
 }

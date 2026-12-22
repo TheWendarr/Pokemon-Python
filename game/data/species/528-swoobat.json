@@ -161,5 +161,12 @@
  "evolves_to": [],
  "ev_yield": {
   "speed": 2
- }
+ },
+ "egg_groups": [
+  "ground",
+  "flying"
+ ],
+ "hatch_cycles": 15,
+ "base_friendship": 70,
+ "is_baby": false
 }

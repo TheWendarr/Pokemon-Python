@@ -125,5 +125,12 @@
  "evolves_to": [],
  "ev_yield": {
   "special_defense": 2
- }
+ },
+ "egg_groups": [
+  "water1",
+  "dragon"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 70,
+ "is_baby": false
 }

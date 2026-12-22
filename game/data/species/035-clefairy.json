@@ -196,5 +196,11 @@
  ],
  "ev_yield": {
   "hp": 2
- }
+ },
+ "egg_groups": [
+  "fairy"
+ ],
+ "hatch_cycles": 10,
+ "base_friendship": 140,
+ "is_baby": false
 }

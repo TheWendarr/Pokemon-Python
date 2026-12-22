@@ -141,5 +141,11 @@
  "ev_yield": {
   "attack": 1,
   "defense": 1
- }
+ },
+ "egg_groups": [
+  "mineral"
+ ],
+ "hatch_cycles": 15,
+ "base_friendship": 70,
+ "is_baby": false
 }

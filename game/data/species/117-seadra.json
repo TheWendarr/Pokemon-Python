@@ -126,11 +126,19 @@
    "species": "kingdra",
    "trigger": "trade",
    "level": null,
-   "item": null
+   "item": null,
+   "held_item": "dragon-scale"
   }
  ],
  "ev_yield": {
   "defense": 1,
   "special_attack": 1
- }
+ },
+ "egg_groups": [
+  "water1",
+  "dragon"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 70,
+ "is_baby": false
 }

@@ -151,5 +151,11 @@
  ],
  "ev_yield": {
   "attack": 1
- }
+ },
+ "egg_groups": [
+  "water3"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 70,
+ "is_baby": false
 }

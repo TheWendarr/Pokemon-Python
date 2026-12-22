@@ -147,10 +147,17 @@
    "species": "porygon-z",
    "trigger": "trade",
    "level": null,
-   "item": null
+   "item": null,
+   "held_item": "dubious-disc"
   }
  ],
  "ev_yield": {
   "special_attack": 2
- }
+ },
+ "egg_groups": [
+  "mineral"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 70,
+ "is_baby": false
 }

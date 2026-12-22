@@ -176,10 +176,17 @@
    "species": "mr-mime",
    "trigger": "level-up",
    "level": null,
-   "item": null
+   "item": null,
+   "move": "mimic"
   }
  ],
  "ev_yield": {
   "special_defense": 1
- }
+ },
+ "egg_groups": [
+  "no-eggs"
+ ],
+ "hatch_cycles": 25,
+ "base_friendship": 70,
+ "is_baby": true
 }

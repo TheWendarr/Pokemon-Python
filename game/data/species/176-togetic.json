@@ -170,5 +170,12 @@
  ],
  "ev_yield": {
   "special_defense": 2
- }
+ },
+ "egg_groups": [
+  "flying",
+  "fairy"
+ ],
+ "hatch_cycles": 10,
+ "base_friendship": 70,
+ "is_baby": false
 }

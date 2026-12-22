@@ -91,16 +91,24 @@
    "species": "huntail",
    "trigger": "trade",
    "level": null,
-   "item": null
+   "item": null,
+   "held_item": "deep-sea-tooth"
   },
   {
    "species": "gorebyss",
    "trigger": "trade",
    "level": null,
-   "item": null
+   "item": null,
+   "held_item": "deep-sea-scale"
   }
  ],
  "ev_yield": {
   "defense": 1
- }
+ },
+ "egg_groups": [
+  "water1"
+ ],
+ "hatch_cycles": 20,
+ "base_friendship": 70,
+ "is_baby": false
 }

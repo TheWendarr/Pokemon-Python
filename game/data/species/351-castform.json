@@ -126,5 +126,12 @@
  "evolves_to": [],
  "ev_yield": {
   "hp": 1
- }
+ },
+ "egg_groups": [
+  "fairy",
+  "indeterminate"
+ ],
+ "hatch_cycles": 25,
+ "base_friendship": 70,
+ "is_baby": false
 }

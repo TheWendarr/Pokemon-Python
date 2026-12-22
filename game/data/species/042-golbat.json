@@ -138,10 +138,17 @@
    "species": "crobat",
    "trigger": "level-up",
    "level": null,
-   "item": null
+   "item": null,
+   "friendship": 220
   }
  ],
  "ev_yield": {
   "speed": 2
- }
+ },
+ "egg_groups": [
+  "flying"
+ ],
+ "hatch_cycles": 15,
+ "base_friendship": 70,
+ "is_baby": false
 }
