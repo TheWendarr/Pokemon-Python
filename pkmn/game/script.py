@@ -35,8 +35,9 @@ import json
 
 import operator
 
+from ..core import breeding
 from ..core.pokemon import PokemonState
-from . import partners
+from . import partners, raising
 from .contract import SCRIPT_COMMANDS
 from .dialog import DialogScene
 
@@ -371,6 +372,8 @@ class ScriptRunner:
 
         def pick(idx):
             mine = st.party[idx]
+            if mine.egg:
+                return "An EGG can't be traded."
             if want and mine.species_id != want:
                 return f"That isn't {st.data.species(want).name}."
             got, target = mine, None
@@ -517,6 +520,11 @@ class ScriptRunner:
         if key in ("trade", "trade_machine"):
             return self._trade(step[key] if isinstance(step[key], dict) else {},
                                machine=key == "trade_machine")
+        if key in ("daycare", "relearn_move", "teach_move", "forget_move"):
+            if self.parallel or not (st.party or key == "daycare"):
+                return None
+            self.game.push(raising.command(self.game, key, step[key]))
+            return WAIT
         if key == "pc":
             if self.parallel:
                 return None
@@ -568,9 +576,12 @@ class ScriptRunner:
                 mon.held_item = g["item"]
             if g.get("nickname"):
                 mon.nickname = g["nickname"]
+            if g.get("egg"):
+                breeding.as_egg(mon)
             (st.party if len(st.party) < 6 else st.pc).append(mon)
             self.last_given = mon
-            st.register_caught(mon.species_id)
+            if not mon.egg:
+                st.register_caught(mon.species_id)
         elif key == "set_player":
             p = step["set_player"]
             st.player_name = p.get("name", st.player_name)

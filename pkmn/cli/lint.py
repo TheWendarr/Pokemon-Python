@@ -28,6 +28,7 @@ from ..game import elevation, partners, rematch, theme
 from ..game.assets import Assets
 from ..game.daytime import PHASES
 from ..game.phone import CONTACT_KEYS
+from ..game.raising import EGG_FLAG
 from ..game.wild import ANYWHERE, SLOT_KEYS
 from ..game.contract import (BASE_LAYER, DIRECTIONS, ELEVATION_LAYER,
                              ELEVATION_PROPS, ENGINE_VERSION, FEATURES,
@@ -81,6 +82,25 @@ class Lint:
             self.err(where, f"species {sid!r} not in the manifest dex subset")
         if level is not None and not 1 <= int(level) <= 100:
             self.err(where, f"bad level {level} for {sid}")
+
+    def check_lesson(self, where, key, spec):
+        """`relearn_move` / `teach_move`: the fee, and what is taught."""
+        if key == "relearn_move" and spec is True:
+            return
+        keys = {"item", "qty", "money"} | (
+            {"move", "moves", "species", "flag"} if key == "teach_move" else set())
+        if not isinstance(spec, dict) or set(spec) - keys:
+            self.err(where, f"{key} takes {', '.join(sorted(keys))}")
+            return
+        if spec.get("item") and self.data.item(spec["item"]) is None:
+            self.err(where, f"{key}: unknown item {spec['item']!r}")
+        if key == "teach_move":
+            moves = spec.get("moves") or [spec.get("move")]
+            for m in moves:
+                if not m or not self.data.has_move(m):
+                    self.err(where, f"{key}: unknown move {m!r}")
+            for s in spec.get("species") or ():
+                self.check_species(where, s)
 
     def check_party_spec(self, where, spec):
         if isinstance(spec, str) and spec.lstrip().startswith("["):
@@ -464,6 +484,9 @@ class Lint:
                         self.check_party_spec(where, [t["give"]])
                         if t.get("want"):
                             self.check_species(where, t["want"])
+                for k in ("relearn_move", "teach_move"):
+                    if k in step:
+                        self.check_lesson(where, k, step[k])
                 if "ask_name" in step:
                     a = step["ask_name"]
                     if not isinstance(a, dict) or set(a) - {
@@ -674,6 +697,8 @@ class Lint:
                 return
             if not isinstance(obj, dict):
                 return
+            if "daycare" in obj:
+                sets.setdefault(EGG_FLAG, where)
             for k, v in obj.items():
                 if not isinstance(v, str):
                     walk(v, where, k)
@@ -686,7 +711,8 @@ class Lint:
                 elif k == "caught_flag":
                     sets.setdefault(v, where)
                 elif k == "flag":
-                    (sets if parent in ("battle", "wild") else reads).setdefault(v, where)
+                    (sets if parent in ("battle", "wild", "trade",
+                                       "trade_machine", "teach_move") else reads).setdefault(v, where)
 
         for name, defn in self.scripts.items():
             walk(defn, f"scripts.json[{name}]")

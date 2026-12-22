@@ -58,6 +58,7 @@ class PokemonState:
     ot: str = ""                     # original trainer; "" is the player
     met: dict = field(default_factory=dict)      # {"place", "level"}
     contest: dict = field(default_factory=dict)  # condition: beauty, cool, ...
+    egg: int = 0                     # steps until it hatches; 0: not an egg
 
     # Derived (filled by bind()):
     stats: dict = field(default_factory=dict, repr=False)
@@ -127,7 +128,7 @@ class PokemonState:
 
     @property
     def name(self) -> str:
-        return self.nickname or self.species.name
+        return "EGG" if self.egg else self.nickname or self.species.name
 
     @property
     def max_hp(self) -> int:
@@ -176,6 +177,7 @@ class PokemonState:
             "ot": self.ot,
             "met": dict(self.met),
             "contest": dict(self.contest),
+            **({"egg": self.egg} if self.egg else {}),
         }
 
     @staticmethod
@@ -207,6 +209,7 @@ class PokemonState:
             ot=d.get("ot") or "",
             met=dict(d.get("met") or {}),
             contest=dict(d.get("contest") or {}),
+            egg=int(d.get("egg") or 0),
         )
         # Fill missing IV/EV keys so partial save data can't KeyError.
         from ..data.models import norm_stat

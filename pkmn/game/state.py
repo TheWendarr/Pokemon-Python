@@ -44,6 +44,8 @@ class GameState:
     rematch: dict = field(default_factory=dict)  # who fights again (rematch.py)
     phone: dict = field(default_factory=dict)  # numbers and calls (phone.py)
     partner: dict = field(default_factory=dict)  # who is along (partners.py)
+    daycare: list = field(default_factory=list)  # left there (raising.py)
+    nursery: dict = field(default_factory=dict)  # their levels, steps, egg
     names: dict = field(default_factory=dict)  # ask_name answers: {rival} in text
     playtime: float = 0.0     # seconds played (counted while not on the title)
 
@@ -81,7 +83,8 @@ class GameState:
     def heal_party(self) -> None:
         for p in self.party:
             p.bind(self.data)
-            p.current_hp = p.max_hp
+            if not p.egg:
+                p.current_hp = p.max_hp
             p.status = None
             for slot in p.moves:
                 slot.pp = slot.pp_max
@@ -168,6 +171,10 @@ class GameState:
                 "rematch": copy.deepcopy(self.rematch),
                 "phone": copy.deepcopy(self.phone),
                 "partner": copy.deepcopy(self.partner),
+                "daycare": [p.to_dict() for p in self.daycare],
+                "nursery": {**self.nursery, **(
+                    {"egg": self.nursery["egg"].to_dict()}
+                    if self.nursery.get("egg") else {})},
                 "playtime": round(self.playtime, 1)}
 
     @classmethod
@@ -201,6 +208,11 @@ class GameState:
         st.plots = {k: dict(v) for k, v in d.get("plots", {}).items()}
         for k in ("wild", "rematch", "phone", "partner"):
             setattr(st, k, copy.deepcopy(d.get(k) or {}))
+        st.daycare = [PokemonState.from_dict(p, data)
+                      for p in d.get("daycare", [])]
+        st.nursery = copy.deepcopy(d.get("nursery") or {})
+        if st.nursery.get("egg"):
+            st.nursery["egg"] = PokemonState.from_dict(st.nursery["egg"], data)
         st.names = {str(k): str(v) for k, v in d.get("names", {}).items()}
         st.playtime = float(d.get("playtime", 0) or 0)
         return st

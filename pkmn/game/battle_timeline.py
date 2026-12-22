@@ -7,6 +7,7 @@ from ..battle.events import E
 from ..battle.state import P1, P2
 from ..cli.battle_demo import format_event
 from ..core import friendship
+from ..core.breeding import POWER_ITEMS
 from ..core.ids import Status, Volatile
 from ..core.experience import battle_exp, exp_total
 from ..core.pokemon import gain_exp
@@ -87,12 +88,6 @@ def _status_kind(ev, k, me):
     if t == E.WEATHER_START:
         return "weather"
     return None
-
-
-# Held items that add 4 effort values to one stat per foe defeated.
-POWER_ITEMS = {"power-weight": "hp", "power-bracer": "attack",
-               "power-belt": "defense", "power-lens": "special_attack",
-               "power-band": "special_defense", "power-anklet": "speed"}
 
 
 class TimelineMixin:

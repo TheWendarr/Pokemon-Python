@@ -115,6 +115,12 @@ class Event:
     def trade(self, want, give, **kw):
         return self._add({"trade": {"want": want, "give": give, **kw}})
     def trade_machine(self, **kw): return self._add({"trade_machine": kw})
+    def daycare(self): return self._add({"daycare": True})
+    def relearn_move(self, **fee):
+        return self._add({"relearn_move": fee or True})
+    def teach_move(self, *moves, **kw):
+        return self._add({"teach_move": {"moves": list(moves), **kw}})
+    def forget_move(self): return self._add({"forget_move": True})
     def ask_name(self, who="player", **kw):
         return self._add({"ask_name": {"for": who, **kw}})
     def shop(self, items, prices=None):

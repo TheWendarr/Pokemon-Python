@@ -205,7 +205,8 @@ class Game:
         return Surroundings(
             time="night" if daytime.is_night(self.time_phase()) else "day",
             site=str(tm.props.get("evolution_site") or "") if tm else "",
-            party=tuple(p.species_id for p in self.state.party))
+            party=tuple(p.species_id for p in self.state.party
+                        if not p.egg))
 
     def apply_bindings(self, bindings: dict) -> None:
         """Adopt a new key->action mapping and persist it to controls_path."""

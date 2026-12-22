@@ -4,6 +4,14 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Raising
+- Day Care (script command `daycare`): two Pokémon grow as you walk and
+  may have an egg, with Gen 4's rules for species, moves, IVs and nature.
+- Eggs in the party and the PC, and a hatching scene. `give_pokemon` takes
+  `egg`.
+- Script commands `relearn_move`, `teach_move` and `forget_move`.
+- Fixed: long options ran out of the choice box.
+
 ### Trainers
 - Trainers can use `items`, and with `trainer_ai: "smart"` (the default of
   the `gen4` ruleset, or `ai` per trainer) status and stat moves,

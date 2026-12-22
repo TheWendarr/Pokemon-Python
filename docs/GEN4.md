@@ -52,8 +52,8 @@ is not started.
 | Exp. Share, Lucky Egg, EV items | Done | |
 | PC boxes, nicknames | Done | |
 | In-game trades | Done | |
-| Breeding, eggs, Day Care | None | egg groups and hatch times are in the data |
-| Move relearner, deleter, tutors | None | the learn-move screen exists |
+| Breeding, eggs, Day Care | Done | script command `daycare`; no better shiny odds for parents from different countries |
+| Move relearner, deleter, tutors | Done | who can learn what comes from the data, which has later tutors too |
 | Pokérus, ribbons, Seals, obedience | None | |
 
 ## Battle

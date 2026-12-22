@@ -264,6 +264,8 @@ class DoublesMixin:
         mon = self.game.state.party[idx]
         name = mon.nickname or mon.species_id.replace("-", " ").title()
         eng = self.eng
+        if mon.egg:
+            return "An EGG can't battle!"
         if mon.current_hp <= 0:
             return f"{name} has no energy left to battle!"
         if idx in eng.active_slots[P1]:
@@ -329,6 +331,8 @@ class DoublesMixin:
         eng = self.eng
         mon = self.game.state.party[idx]
         name = mon.nickname or mon.species_id.replace("-", " ").title()
+        if mon.egg:
+            return "An EGG can't battle!"
         if mon.current_hp <= 0:
             return f"{name} has no energy left to battle!"
         if idx not in eng.bench(P1, (self._pending_slots(P1) or [0])[0]):

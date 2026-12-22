@@ -10,7 +10,7 @@ import pygame
 
 from ..battle.tactics import parse_items
 from ..core import friendship
-from . import anim, battle_fx, daytime
+from . import anim, battle_fx, daytime, raising
 from .config import (A, DIRS, DOWN, ENCOUNTER_CHANCE, LEFT,
                      LOGICAL_H, LOGICAL_W, RIGHT, START, TILE, TURN_FRAMES,
                      UP, WALK_SPEED, SCALE as S)
@@ -1088,7 +1088,9 @@ class OverworldScene(Scene):
         st.steps += 1
         if st.steps % friendship.STEPS == 0:
             for mon in st.party:
-                friendship.change(mon, "walk")
+                if not mon.egg:
+                    friendship.change(mon, "walk")
+        raising.stepped(st)
         if self.map.is_seamless and not self.map.in_bounds(*st.tile):
             r = self.world.resolve(self.map.id, *st.tile)
             if r:
@@ -1114,7 +1116,7 @@ class OverworldScene(Scene):
                 return
         if self.game.feature("trainers") and self._check_trainer_los():
             return
-        if self.wild.stepped():
+        if raising.hatch_ready(self.game) or self.wild.stepped():
             return
         repel = st.repel_steps > 0                  # counts down every step
         if repel:

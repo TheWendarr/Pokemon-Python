@@ -50,6 +50,8 @@ def battle_usable(it) -> bool:
 
 def has_effect(it, mon) -> bool:
     """Would a heal / cure / revive item do anything for `mon`?"""
+    if mon.egg:
+        return False
     if it.revive:
         return mon.current_hp <= 0
     if mon.current_hp <= 0:
@@ -262,6 +264,8 @@ class BagScene(Scene):
         """Field use on party slot `idx`; result for the party picker."""
         st = self.game.state
         mon = st.party[idx]
+        if mon.egg:
+            return "It won't have any effect on an EGG."
         had = st.bag.get(item_id, 0)
         depth = len(self.game.scenes)
         self.note = ""
@@ -275,6 +279,8 @@ class BagScene(Scene):
     def _give_to(self, item_id, idx):
         st = self.game.state
         mon = st.party[idx]
+        if mon.egg:
+            return "An EGG can't hold an item."
         it = self.game.data.item(item_id)
         name = it.name if it else item_id
         if mon.held_item:

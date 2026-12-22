@@ -539,9 +539,30 @@ EXP again. `flag` is set if the player goes through with it, and the script
 carries on either way. `trade_machine` sends one creature away and straight
 back, so species that evolve by trading can evolve in a game with one player.
 
+**Raising**
+`daycare`, `relearn_move {item?, qty?, money?}`,
+`teach_move {move | moves, item?, qty?, money?, species?, flag?}`, `forget_move`
+
+`daycare` is the whole conversation with the Day Care: leave up to two
+Pokémon, take one back ($100 and $100 more for each level it grew), and
+collect the egg. The flag `daycare_egg` is set while an egg waits, so a
+second person outside can stand differently (`visible_if`) or say so. All
+`daycare` people look after the same two.
+
+They gain 1 EXP a step. Every 255 steps there may be an egg, more often
+for two of one species and for Pokémon from different trainers. It hatches
+after `hatch_cycles` x 255 steps in the party, twice as fast beside Flame
+Body or Magma Armor. An `egg.png` in the game's folder replaces the plain egg.
+
+`relearn_move` brings back a level-up move and `teach_move` teaches one of
+`moves`, for a fee paid only once the move is learned. A tutor teaches
+whoever has the move in its `tutor` or `machine` list, or just the
+`species` you name; `flag` is set after a lesson. `forget_move` deletes a
+move for free.
+
 **State mutation**
 `heal`, `give_item {item, qty}`, `give_money`, `take_money`,
-`give_pokemon {species, level, moves?, item?, nature?, ability?, ivs?, evs?, gender?, shiny?, nickname?}`,
+`give_pokemon {species, level, moves?, item?, nature?, ability?, ivs?, evs?, gender?, shiny?, nickname?, egg?}`,
 `set_flag`, `clear_flag`, `give_badge`, `set_var`, `add_var`, `set_self_switch`, `clear_self_switch`
 
 **Control flow**

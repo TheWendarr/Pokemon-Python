@@ -9,6 +9,7 @@ from ..dialog import (BOX_BORDER, draw_box, draw_hp_bar, draw_panel,
                       draw_status_badge, fit_text, PANEL_DARK, PANEL_MID,
                       status_badge_width,
                       TEXT, TYPE_PALETTE)
+from ..raising import egg_image
 from ..scene import Scene
 from ..ui import draw_backdrop, draw_cursor
 from .common import nav_list
@@ -62,7 +63,12 @@ class PartyScene(Scene):
 
     @property
     def actions(self) -> tuple:
-        return self.SWITCH_ACTIONS if self.purpose == "switch" else self.ACTIONS
+        if self.purpose == "switch":
+            return self.SWITCH_ACTIONS
+        party = self.game.state.party
+        if self.cursor < len(party) and party[self.cursor].egg:
+            return tuple(a for a in self.ACTIONS if a != "ITEM")
+        return self.ACTIONS
 
     def _close(self) -> None:
         if self.game.top is self:
@@ -210,12 +216,19 @@ class PartyScene(Scene):
         font = self.game.assets.font
         FH = font.get_height()
         is_sel, is_held = i == self.cursor, i == self.held
-        fainted = p.current_hp <= 0
+        fainted = p.current_hp <= 0 and not p.egg
         bg = ((92, 44, 52) if fainted else (52, 72, 118) if is_sel
               else (44, 56, 90) if is_held else PANEL_MID)
         border = ((248, 248, 255) if is_sel else (232, 160, 64) if is_held
                   else BOX_BORDER)
         draw_panel(surf, card, bg, border)
+        if p.egg:
+            icon = egg_image(self.game, card.height - 14 * S)
+            surf.blit(icon, icon.get_rect(center=(card.x + card.height // 2,
+                                                  card.centery)))
+            surf.blit(font.render(p.name, True, (255, 255, 255)),
+                      (card.x + card.height + 2 * S, card.centery - FH // 2))
+            return
 
         sp = self.game.data.species(p.species_id)
         ptype = sp.types[0] if sp and sp.types else "normal"

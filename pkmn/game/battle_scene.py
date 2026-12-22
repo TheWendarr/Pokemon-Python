@@ -329,6 +329,8 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
         mon = self.game.state.party[idx]
         name = mon.nickname or mon.species_id.replace("-", " ").title()
         eng = self.eng
+        if mon.egg:
+            return "An EGG can't battle!"
         if mon.current_hp <= 0:
             return f"{name} has no energy left to battle!"
         if idx == eng.active_idx[P1] and not eng.parties[P1][idx].fainted:

@@ -186,6 +186,8 @@ SCRIPT_COMMANDS: set[str] = {
     "set_player", "ask_name", "partner", "phone",
     # trades
     "trade", "trade_machine",
+    # raising (raising.py)
+    "daycare", "relearn_move", "teach_move", "forget_move",
 }
 
 # ── manifest features / settings ─────────────────────────────────────
