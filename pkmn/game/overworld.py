@@ -1299,8 +1299,7 @@ class OverworldScene(Scene):
             dov.fill(day)
             surf.blit(dov, (0, 0))
         if self.map.props.get("dark_cave") and not self.game.state.can_flash:
-            self._draw_dark_cave(surf, px - (cam_x if not self.map.is_seamless else cx),
-                                 py - (cam_y if not self.map.is_seamless else cy))
+            self._draw_dark_cave(surf, px - cam_x, py - cam_y)
         self._draw_place_sign(surf)
         self._draw_screen_fx(surf)
         self._draw_fade(surf)

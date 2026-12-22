@@ -486,3 +486,10 @@ def test_lint_checks_trainers_partners_and_the_phone(tmp_path, data):
     assert "beat_y" in errors(book={"joe": {**joe["joe"],
                                              "trainer": "beat_y"}})
     assert "partner needs" in errors([{"partner": {"name": "X"}}])
+
+
+def test_a_dark_cave_draws_on_seamless_and_single_maps(ow):
+    ow.map.props["dark_cave"] = True
+    for seamless in (True, False):
+        ow.map.is_seamless = seamless
+        ow.draw(pygame.Surface((1024, 768)))
