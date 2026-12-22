@@ -158,7 +158,7 @@ SCRIPT_COMMANDS: set[str] = {
     # world / npcs
     "warp", "move_npc", "move_route", "face_npc", "hide_npc", "screen",
     # player
-    "set_player",
+    "set_player", "ask_name",
 }
 
 # ── manifest features / settings ─────────────────────────────────────
@@ -180,6 +180,7 @@ SETTINGS: set[str] = {
     "font",          # TTF/OTF path in the game folder; default: built-in pixel font
     "text_speed",    # "slow" | "mid" | "fast" | "instant" (dialog reveal)
     "stairs_speed",  # walk speed on stairs and ladders, x normal (default 0.75)
+    "pc_boxes",      # number of PC boxes, 30 creatures each (default 18)
     "dev",           # true: hot reload (F5, file watcher, console `reload`)
 }
 

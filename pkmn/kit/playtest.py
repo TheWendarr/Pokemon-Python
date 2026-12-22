@@ -129,6 +129,7 @@ class Bot:
         playing whatever comes up on the way."""
         from ..game.battle_scene import BattleScene
         from ..game.dialog import DialogScene
+        from ..game.menus import NameEntryScene, PCScene
         from ..game.menus.choice import ChoiceScene
         g, ow = self.g, self.ow
         for _ in range(limit):
@@ -161,6 +162,12 @@ class Bot:
                 if self.idle():
                     return
                 g.tick()
+                continue
+            if isinstance(top, NameEntryScene):  # take the default name
+                top._key("OK")
+                continue
+            if isinstance(top, PCScene):
+                g.pop()
                 continue
             self.press_a()                       # any other menu: close it
         raise BeatFailed(f"stuck on {g.top}")

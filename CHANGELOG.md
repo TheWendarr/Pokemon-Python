@@ -4,6 +4,14 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Storage and names
+- PC storage has 18 boxes of 30 (setting `pc_boxes`) on a new screen:
+  move and swap creatures, give and take items, release, rename boxes
+  and change their wallpaper. Storing a creature restores it. Older
+  saves open with their creatures in the first boxes.
+- Name-entry keyboard and the `ask_name` script command: the player, a
+  creature's nickname, or a stored name such as `{rival}`.
+
 ### Seamless edges
 - Walking over a seamless edge now changes the music and battle
   background and adds the map to the Fly list, as a warp always did.

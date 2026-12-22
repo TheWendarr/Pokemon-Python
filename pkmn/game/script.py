@@ -243,6 +243,7 @@ class ScriptRunner:
         self.pending_battle: dict | None = None
         self.pending_choice: list | None = None     # entry addresses
         self.wait_frames = 0
+        self.last_given = None          # creature the last give_pokemon gave
 
     # ── conditions ───────────────────────────────────────────────────
     def eval_cond(self, cond) -> bool:
@@ -300,6 +301,39 @@ class ScriptRunner:
             if r == WAIT:
                 return WAIT
         return DONE
+
+    def _ask_name(self, spec):
+        """Open the name-entry screen; the answer is the player's name, a
+        party member's nickname, or a stored name ({rival} in text)."""
+        st = self.game.state
+        who = spec.get("for", "player")
+        mon = None
+        if who == "pokemon":
+            slot = spec.get("slot")
+            mon = self.last_given if slot is None else (
+                st.party[int(slot)] if 0 <= int(slot) < len(st.party) else None)
+            mon = mon or (st.party[-1] if st.party else None)
+            if mon is None:
+                return None
+        default = str(spec.get("default", mon.species.name if mon else ""))
+        prompt = spec.get("prompt") or (
+            f"{mon.species.name}'s nickname?" if mon else
+            "Your name?" if who == "player" else f"The {who}'s name?")
+        if mon is not None:
+            def done(name):
+                mon.nickname = name if name != mon.species.name else None
+        elif who == "player":
+            def done(name):
+                st.player_name = name or st.player_name
+        else:
+            def done(name):
+                st.names[who] = name
+        if self.parallel:
+            return None
+        from .menus import NameEntryScene
+        self.game.push(NameEntryScene(self.game, prompt, done, default=default,
+                                      max_len=int(spec.get("max", 10))))
+        return WAIT
 
     # ── leaf command execution ───────────────────────────────────────
     def exec_op(self, step):
@@ -379,6 +413,8 @@ class ScriptRunner:
             self.game.push(ShopScene(self.game, sh.get("items", []),
                                      sh.get("prices", {})))
             return WAIT
+        if key == "ask_name":
+            return self._ask_name(step["ask_name"])
         if key == "pc":
             if self.parallel:
                 return None
@@ -431,6 +467,7 @@ class ScriptRunner:
             if g.get("nickname"):
                 mon.nickname = g["nickname"]
             (st.party if len(st.party) < 6 else st.pc).append(mon)
+            self.last_given = mon
             st.register_caught(mon.species_id)
         elif key == "set_player":
             p = step["set_player"]

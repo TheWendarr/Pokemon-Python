@@ -164,12 +164,16 @@ def wrap_text(font, text, width) -> list:
 
 
 def fill_text(game, text: str) -> str:
-    """Substitute {player} with the chosen player name (set_player)."""
+    """Substitute {player} with the chosen player name (set_player), and
+    {rival} or any other key with the name an `ask_name` step stored."""
     if "{" not in text:
         return text
     st = getattr(game, "state", None)
     name = (getattr(st, "player_name", "") or "you") if st else "you"
-    return text.replace("{player}", name)
+    text = text.replace("{player}", name)
+    for key, value in (getattr(st, "names", None) or {}).items():
+        text = text.replace("{" + key + "}", value)
+    return text
 
 
 class DialogScene(Scene):

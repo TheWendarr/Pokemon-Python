@@ -112,6 +112,8 @@ class Event:
     def say(self, text): return self._add({"say": text})
     def wait(self, frames): return self._add({"wait": int(frames)})
     def pc(self): return self._add({"pc": True})
+    def ask_name(self, who="player", **kw):
+        return self._add({"ask_name": {"for": who, **kw}})
     def shop(self, items, prices=None):
         return self._add({"shop": {"items": list(items), "prices": prices or {}}})
 

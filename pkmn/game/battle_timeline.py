@@ -406,9 +406,9 @@ class TimelineMixin:
             if len(st.party) < 6:
                 st.party.append(mon)
             else:
-                st.pc.append(mon)
-                self._say_page([f"{mon.nickname or mon.species_id.title()}"
-                                " was sent to the PC box."])
+                box, _ = st.pc.append(mon)
+                self._say_page([f"{mon.name} was sent to "
+                                f"{st.pc.boxes[box].name} on the PC."])
         # Filter to valid evos (P1 won, mon still conscious).
         # The cutscene (EvolutionScene) handles the evolve() call and text.
         self._pending_evos = [

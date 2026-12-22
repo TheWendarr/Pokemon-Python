@@ -292,6 +292,12 @@ class Lint:
                 if "warp" in step and step["warp"].get("map") not in self.maps:
                     self.err(where, f"warp to unknown map "
                                     f"{step['warp'].get('map')!r}")
+                if "ask_name" in step:
+                    a = step["ask_name"]
+                    if not isinstance(a, dict) or set(a) - {
+                            "for", "prompt", "default", "max", "slot"}:
+                        self.err(where, "ask_name takes for, prompt, default, "
+                                        "max and slot")
                 if "cutscene" in step:
                     self.check_cutscene(where, step["cutscene"])
                 if "choice" in step and not step["choice"].get("options"):

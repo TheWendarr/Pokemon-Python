@@ -136,6 +136,9 @@ Override `daynight` at launch: `--time auto|off|morning|day|evening|night|<hour 
 `text_speed`: how fast dialog and battle text appear letter by letter —
 `"slow"`, `"mid"` (default), `"fast"`, or `"instant"`. Holding A or B speeds it up;
 the first press shows the whole page, the next advances.
+`pc_boxes`: how many PC boxes there are, 30 creatures each (default 18).
+If every slot is taken a box is added, so nothing caught is lost.
+Storing a creature restores it fully.
 `font`: path (inside the game folder) to a `.ttf`/`.otf` to use instead of the
 built-in pixel font. A missing or unreadable file falls back to the pixel font.
 
@@ -382,7 +385,14 @@ See `examples/seamless` for a worked example.
 Scripts are command lists run by a compiled VM. All state persists in saves.
 
 **Dialogue / UI**
-`say`, `choice {prompt, options: [{label, then}]}`, `shop {items, prices?}`, `pc`, `wait`
+`say`, `choice {prompt, options: [{label, then}]}`, `shop {items, prices?}`, `pc`, `wait`,
+`ask_name {for, prompt?, default?, max?, slot?}`
+
+`ask_name` opens the name-entry keyboard. `for` is `"player"` (sets
+`{player}`), `"pokemon"` (nicknames the creature the script just gave, or
+the party member at `slot`), or any other word, such as `"rival"`: the
+answer is saved and `{rival}` stands for it in all dialog. `default` is
+used when the player leaves it blank.
 
 **State mutation**
 `heal`, `give_item {item, qty}`, `give_money`, `take_money`,

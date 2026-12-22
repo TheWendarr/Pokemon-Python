@@ -1,73 +1,13 @@
-"""Mart shopping and the PC box."""
+"""Mart shopping."""
 from __future__ import annotations
 
 import pygame
 
-from ..config import A, B, LEFT, LOGICAL_H, LOGICAL_W, RIGHT, SCALE as S
+from ..config import A, B, SCALE as S
 from ..dialog import BOX_BORDER, draw_box, TEXT
 from ..scene import Scene
 from ..ui import draw_cursor
 from .common import nav_list
-
-
-class PCScene(Scene):
-    """Two-column storage: A moves the selected mon between party/box."""
-    translucent = True
-
-    def __init__(self, game):
-        super().__init__(game)
-        self.col = 0       # 0=party, 1=box
-        self.cursor = 0
-
-    def _lists(self):
-        return self.game.state.party, self.game.state.pc
-
-    def handle(self, inp) -> None:
-        party, box = self._lists()
-        cols = (party, box)
-        before_col = self.col
-        if LEFT in inp.pressed:
-            self.col = 0
-        if RIGHT in inp.pressed:
-            self.col = 1
-        if self.col != before_col:
-            self.game.audio.play_sfx("menu_move")
-        cur = cols[self.col]
-        nav_list(self, inp, len(cur))
-        self.cursor = min(self.cursor, max(0, len(cur) - 1))
-        if B in inp.pressed:
-            self.game.pop()
-            return
-        if A in inp.pressed and cur:
-            mon = cur[self.cursor]
-            if self.col == 0:
-                able = [p for p in party if p.current_hp > 0 and p is not mon]
-                if len(party) > 1 and able:        # never strand the player
-                    party.remove(mon)
-                    box.append(mon)
-            else:
-                if len(party) < 6:
-                    box.remove(mon)
-                    party.append(mon)
-
-    def draw(self, surf) -> None:
-        font, big = self.game.assets.font, self.game.assets.font_big
-        rect = pygame.Rect(8 * S, 8 * S, LOGICAL_W - 16 * S, LOGICAL_H - 40 * S)
-        draw_box(surf, rect)
-        party, box = self._lists()
-        for c, (label, rows) in enumerate((("PARTY", party), ("BOX", box))):
-            x = rect.x + 8 * S + c * (rect.width // 2)
-            surf.blit(big.render(label, True, TEXT), (x, rect.y + 6 * S))
-            for i, p in enumerate(rows[:9]):
-                y = rect.y + 24 * S + i * 14 * S
-                if c == self.col and i == self.cursor:
-                    draw_cursor(surf, x - 8 * S + 7 * S, y + font.get_height() // 2, TEXT)
-                surf.blit(font.render(
-                    f"{(p.nickname or p.species_id.title())} Lv{p.level}",
-                    True, TEXT), (x, y))
-        tip = "A: move   LEFT/RIGHT: column   B: close"
-        surf.blit(font.render(tip, True, BOX_BORDER),
-                  (rect.x + 8 * S, rect.bottom + 6 * S))
 
 
 class ShopScene(Scene):
