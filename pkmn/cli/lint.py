@@ -297,6 +297,10 @@ class Lint:
             for key in props:
                 if key not in MAP_PROPS:
                     self.warn(f"maps/{mid}", f"unknown map property {key!r}")
+            harsh = props.get("step_damage", 0)
+            if not str(harsh).isdigit():
+                self.err(f"maps/{mid}", f"step_damage {harsh!r} is not a "
+                                        "number of steps")
             site = tm.properties.get("evolution_site")
             if site and site not in EVOLUTION_SITES:
                 self.err(f"maps/{mid}", f"evolution_site {site!r} is not one "

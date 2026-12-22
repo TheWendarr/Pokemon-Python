@@ -118,6 +118,7 @@ MAP_PROPS: set[str] = (
      "cave_encounters",  # bool: every step rolls the map's `cave` table
      "evolution_site",  # "moss", "ice" or "magnetic": levelling up here
                         # evolves the species that need such a place
+     "step_damage",     # int N: every N steps here wear the party down
      "bike",            # bool: cycling allowed (default: on seamless maps)
      "safari",          # bool: wild Pokemon are met the Safari Zone's way
      "follower",        # bool: whoever walks behind may (default: yes)

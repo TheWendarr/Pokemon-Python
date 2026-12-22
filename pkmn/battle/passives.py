@@ -23,7 +23,9 @@ WEATHER_SETTERS = {"drizzle": "rain", "drought": "sun",
                    "sand-stream": "sandstorm", "snow-warning": "hail"}
 WEATHER_SPEED = {"swift-swim": "rain", "chlorophyll": "sun",
                  "sand-rush": "sandstorm"}
-SAND_IMMUNE_ABILITIES = ("sand-rush", "sand-veil", "sand-force", "overcoat")
+SAND_IMMUNE_ABILITIES = ("sand-rush", "sand-veil", "sand-force", "overcoat",
+                         "magic-guard")
+HAIL_IMMUNE_ABILITIES = ("ice-body", "snow-cloak", "overcoat", "magic-guard")
 
 # Sound moves: blocked by Soundproof
 SOUND_MOVES = {
@@ -834,15 +836,20 @@ def survives_lethal(bp):
     return None
 
 
+def weathers(kind: str, types, ability) -> bool:
+    """Does a creature of these types stand "sandstorm" or "hail" unhurt?"""
+    if kind == "hail":
+        return "ice" in types or ability in HAIL_IMMUNE_ABILITIES
+    return any(t in ("rock", "ground", "steel") for t in types) \
+        or ability in SAND_IMMUNE_ABILITIES
+
+
 def sand_immune(bp) -> bool:
-    return (any(t in ("rock", "ground", "steel") for t in bp.types)
-            or abil(bp) in SAND_IMMUNE_ABILITIES
-            or abil(bp) == "magic-guard")
+    return weathers("sandstorm", bp.types, abil(bp))
 
 
 def hail_immune(bp) -> bool:
-    return "ice" in bp.types or abil(bp) in ("ice-body", "snow-cloak",
-                                              "overcoat", "magic-guard")
+    return weathers("hail", bp.types, abil(bp))
 
 
 def magic_guard(bp) -> bool:
