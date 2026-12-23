@@ -23,12 +23,24 @@ def fly_to(game, map_id: str, tile) -> None:
         game.pop()
 
 
+def travel_words(game) -> dict:
+    """What the destination screens say: Fly, or the game's Fast Travel."""
+    if game.feature("fast_travel", False):
+        return {"title": "FAST TRAVEL", "go": "A: travel there   B: cancel",
+                "no": "You can't travel there.",
+                "unseen": "You haven't discovered this place yet."}
+    no = "You can't fly there."
+    return {"title": "FLY TO WHERE?", "go": "A: fly there   B: cancel",
+            "no": no, "unseen": no}
+
+
 class TownMapScene(Scene):
     translucent = False
 
     def __init__(self, game, fly: bool = False, regions=None):
         super().__init__(game)
         self.fly = fly
+        self.words = travel_words(game)
         self.t = 0
         self.world = game.overworld().world
         self.regions = regions if regions is not None else regionmap.for_game(
@@ -128,7 +140,7 @@ class TownMapScene(Scene):
                        self.world.get(self.spot.fly).spawn)
             else:
                 self.game.audio.play_sfx("bump")
-                self.note = "You can't fly there."
+                self.note = self.words["unseen" if self.spot.fly else "no"]
 
     # ── drawing ──────────────────────────────────────────────────────
     def _px(self, x: float, y: float) -> tuple:
@@ -139,7 +151,7 @@ class TownMapScene(Scene):
         font, big = self.game.assets.font, self.game.assets.font_big
         draw_backdrop(surf, self.t)
         r = self.region
-        title = "FLY TO WHERE?" if self.fly else (r and r.name or "TOWN MAP").upper()
+        title = self.words["title"] if self.fly else (r and r.name or "TOWN MAP").upper()
         surf.blit(big.render(title, True, WHITE), (10 * S, 7 * S))
         foot = pygame.Rect(6 * S, LOGICAL_H - 32 * S, LOGICAL_W - 12 * S, 28 * S)
         draw_box(surf, foot)
@@ -176,7 +188,7 @@ class TownMapScene(Scene):
         surf.blit(font.render(self.spot.name, True, TEXT),
                   (foot.x + 8 * S, foot.y + 3 * S))
         line = self.note or (self.spot.about if seen else "") or (
-            "A: fly there   B: cancel" if self.fly and self._can_land(self.spot)
+            self.words["go"] if self.fly and self._can_land(self.spot)
             else "B: back" if seen else "You haven't been here yet.")
         surf.blit(font.render(fit_text(font, line, foot.w - 16 * S), True,
                               BOX_BORDER), (foot.x + 8 * S, foot.y + 15 * S))

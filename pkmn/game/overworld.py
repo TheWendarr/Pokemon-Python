@@ -233,6 +233,14 @@ class OverworldScene(Scene):
         one, out of doors (seamless maps) yes and indoors no."""
         return bool(self.map.props.get("bike", self.map.is_seamless))
 
+    def can_fast_travel(self) -> bool:
+        """May the player fast travel from here? A map's `fast_travel`
+        property says; without one, out of doors (seamless maps and Fly
+        destinations) yes, in houses and caves no. Never on a Safari visit."""
+        props = self.map.props
+        return not self.game.state.safari and bool(props.get(
+            "fast_travel", self.map.is_seamless or props.get("fly_name")))
+
     def get_off(self) -> None:
         if self.game.state.bike:
             self.game.state.bike = ""
