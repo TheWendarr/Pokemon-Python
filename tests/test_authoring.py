@@ -52,12 +52,13 @@ def test_lint_catches_broken_content(data, tmp_path):
     }, open(broken / "scripts.json", "w"))
     manifest = json.load(open(broken / "game.json"))
     manifest["starter"] = {"species": "mewtwo", "level": 70}  # not in dex
+    manifest["on_continue"] = "no-such-script"
     json.dump(manifest, open(broken / "game.json", "w"))
     lint = Lint(str(broken), data)
     assert lint.run() == 1
     text = "\n".join(lint.errors)
     for needle in ("frobnicate", "missingno", "atlantis", "not-an-item",
-                   "dex subset"):
+                   "dex subset", "no-such-script"):
         assert needle in text
 
 

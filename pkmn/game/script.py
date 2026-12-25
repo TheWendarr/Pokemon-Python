@@ -40,7 +40,7 @@ from ..core.pokemon import PokemonState
 from . import (partners, poketch, raising, ribbons, safari, seals,
                trainer_class, weather)
 from .contract import SCRIPT_COMMANDS
-from .dialog import DialogScene
+from .dialog import DialogScene, fill_text
 
 WAIT, DONE = "wait", "done"
 
@@ -329,7 +329,9 @@ class ScriptRunner:
                     continue
                 from .menus import ChoiceScene
                 self.pending_choice = instr[3]
-                self.game.push(ChoiceScene(self.game, instr[1], instr[2]))
+                self.game.push(ChoiceScene(
+                    self.game, fill_text(self.game, instr[1]),
+                    [fill_text(self.game, label) for label in instr[2]]))
                 return WAIT
             # op == "OP"
             r = self.exec_op(instr[1])
@@ -353,7 +355,9 @@ class ScriptRunner:
             mon = mon or (st.party[-1] if st.party else None)
             if mon is None:
                 return None
-        default = str(spec.get("default", mon.species.name if mon else ""))
+        default = str(spec.get("default", mon.species.name if mon else
+                               st.player_name if who == "player" else
+                               st.names.get(who, "")))
         prompt = spec.get("prompt") or (
             f"{mon.species.name}'s nickname?" if mon else
             "Your name?" if who == "player" else f"The {who}'s name?")
@@ -362,7 +366,7 @@ class ScriptRunner:
                 mon.nickname = name if name != mon.species.name else None
         elif who == "player":
             def done(name):
-                st.player_name = name or st.player_name
+                st.player_name = name
         else:
             def done(name):
                 st.names[who] = name

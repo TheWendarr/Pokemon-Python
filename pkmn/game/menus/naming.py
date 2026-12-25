@@ -19,7 +19,8 @@ KEYS = ("CASE", "SPACE", "DELETE", "OK")
 
 class NameEntryScene(Scene):
     """Pick letters with the d-pad. A types, B deletes, START jumps to OK.
-    `on_done(name)` gets the trimmed name, or `default` if it is blank."""
+    `on_done(name)` gets the trimmed name, or `default` if it is blank.
+    Without a default OK does nothing until there is a name."""
     translucent = False
 
     def __init__(self, game, prompt: str, on_done, *, default: str = "",
@@ -88,10 +89,12 @@ class NameEntryScene(Scene):
             self._type(" ")
         elif key == "DELETE":
             self._delete()
+        elif not (self.text.strip() or self.default):
+            self.game.audio.play_sfx("bump")
         else:
             self.game.audio.play_sfx("confirm")
-            self.game.pop()
             self.on_done(self.text.strip() or self.default)
+            self.game.pop()                  # a script goes on: name it first
 
     def draw(self, surf) -> None:
         font, big = self.game.assets.font, self.game.assets.font_big

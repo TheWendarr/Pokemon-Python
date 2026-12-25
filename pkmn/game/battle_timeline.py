@@ -24,7 +24,7 @@ from .battle_timing import (CATCH_BREAK_DUR, CATCH_CLICK_DUR,
 from .config import LOGICAL_W, SCALE as S
 
 TRAINER_SLIDE_DUR = 16   # frames for trainer art to leave / come back
-from .dialog import wrap_chunks
+from .dialog import fill_text, wrap_chunks
 
 # Sheet animation played on a battler for each status condition.
 STATUS_FX = {Status.BURN: "burn", Status.POISON: "poison_bubbles",
@@ -525,10 +525,10 @@ class TimelineMixin:
             st.heal_party()
             st.map_id, st.tile, st.facing = self.game.whiteout_location()
             if lost:
-                self._say_page([f"You panicked and dropped ${lost}..."]
-                               if self.wild else
-                               [f"You paid ${lost} to the winner..."])
-            self._say_page(["You whited out!",
+                self._say_page([fill_text(self.game, "{player} " + (
+                    f"panicked and dropped ${lost}..." if self.wild else
+                    f"paid ${lost} to the winner..."))])
+            self._say_page([fill_text(self.game, "{player} whited out!"),
                             "You rushed back home to recover."])
         elif self.partner and self.partner.get("heal"):
             st.heal_party()

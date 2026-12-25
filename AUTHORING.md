@@ -71,6 +71,7 @@ yourgame/
 | `dex` | Restricts which species your content may reference. Omit to allow the full 649-species catalog. |
 | `types` | Opt-in extra types, e.g. `["fairy"]`. Omit for the Gen 5 chart. See [types and species patches](#types-and-species-patches). |
 | `species` | Per-game species patches, e.g. a new `evolves_to`. See [types and species patches](#types-and-species-patches). |
+| `on_continue` | A script that runs when a saved game is continued, before the player can move. For what an update adds to older saves: guard it with a flag, since it runs every time. |
 | `title` | Optional title screen: `text`, `music` (default `title`), `art` (one still image), `hide_text`, and an animated `scene` (below). |
 
 The title `scene` is drawn at its own pixel `size` (default 256×192) and
@@ -142,9 +143,9 @@ words, with no flag, Pokémon or badge needed. Only maps with a `fly_name` that 
 player has been to can be picked. It works out of doors; a map's `fast_travel`
 property allows or forbids it there. `fly` has no effect while it is on.
 `region_map: true` adds MAP; see *Region map*.
-`trainer_card: true` adds CARD: name, ID number, money, Pokédex, time and,
-on the back, the badges. List your badges in order as `"badges": ["coal", ...]`
-at the top level of `game.json`, and give each a picture in
+`trainer_card: true` adds CARD, written as the player's name once there is
+one: name, ID number, money, Pokédex, time and, on the back, the badges.
+List your badges in order as `"badges": ["coal", ...]` at the top level of `game.json`, and give each a picture in
 `badges/<id>.png` (without one it is a coloured gem). Raise the variable
 `card_stars` (`add_var`) for great deeds, up to 5: each adds a star and
 changes the card's colour.
@@ -637,7 +638,20 @@ Scripts are command lists run by a compiled VM. All state persists in saves.
 `{player}`), `"pokemon"` (nicknames the creature the script just gave, or
 the party member at `slot`), or any other word, such as `"rival"`: the
 answer is saved and `{rival}` stands for it in all dialog. `default` is
-used when the player leaves it blank.
+used when the player leaves it blank; without one, a name must be given.
+Every new game also draws a trainer ID, `{trainer_id}` in text. It stands
+on the trainer card and, with the name, on each Pokémon's summary (OT, ID).
+
+To name the player the Diamond and Pearl way, ask in the opening script and
+ask again until the name is right:
+
+```json
+{"label": "name"},
+{"ask_name": {"for": "player", "max": 7}},
+{"choice": {"prompt": "So you're {player}?", "options": [
+  {"label": "YES", "then": []},
+  {"label": "NO", "then": [{"goto": "name"}]}]}}
+```
 
 `trade` offers an in-game trade: the player picks a party member of the
 species `want` and gets `give` (`{"species": "gengar", "nickname": "Boo"}`,
@@ -773,7 +787,8 @@ doesn't. The next map change plays that map's music again.
 **Player**
 `set_player {name?, sprite?}` — renames the player and swaps the walking
 sheet (`"hero-wren"` loads `hero-wren.png`; a missing sheet falls back to
-`player.png`). Both are saved. Any dialog text may use `{player}`.
+`player.png`). Both are saved. Any dialog text, choice or prompt may use
+`{player}` and `{trainer_id}`.
 
 Steps after a `battle` command run only on victory. `format: "double"`
 starts a double battle (the player needs two able Pokémon).

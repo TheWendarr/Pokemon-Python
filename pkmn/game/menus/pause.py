@@ -136,6 +136,11 @@ class PauseScene(Scene):
             surf.blit(font.render(ln, True, (235, 248, 255)),
                       (r.x + 8 * S, r.y + (5 + 14 * i) * S))
 
+    def label(self, option: str) -> str:
+        """How an entry is written: the card goes by its owner's name."""
+        return (self.game.state.player_name or option) if option == "CARD" \
+            else option
+
     def draw(self, surf) -> None:
         font = self.game.assets.font
         if self.game.state.safari:
@@ -158,7 +163,7 @@ class PauseScene(Scene):
             ab = pygame.Rect(rect.x + 4 * S, y + 3 * S, 4 * S, ROW - 6 * S)
             draw_panel(surf, ab, accent, None, radius=S)
             col = (255, 255, 255) if i == self.cursor else (230, 242, 255)
-            surf.blit(font.render(label, True, col),
+            surf.blit(font.render(self.label(label), True, col),
                       (rect.x + 14 * S, y + (ROW - font.get_height()) // 2))
             if i == self.cursor:
                 draw_cursor(surf, rect.right - 9 * S, y + ROW // 2,

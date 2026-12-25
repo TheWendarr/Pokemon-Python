@@ -112,6 +112,7 @@ class OverworldScene(Scene):
         self.fade_in = 0                    # frames of fade-in left after a load
         self._booted = False                # first load_map defers entry events
         self._pending_entry = None          # (steps, event_key) to fire on boot
+        self._welcome = None                # the manifest's on_continue script
         self.load_map(game.state.map_id, game.state.tile)
         self._booted = True
 
@@ -170,6 +171,11 @@ class OverworldScene(Scene):
                     self.start_script(steps, event_key=ek)
                 else:               # spawn-map event: fire once we're on top
                     self._pending_entry = (steps, ek)
+
+    def welcome_back(self, script) -> None:
+        """A saved game goes on: run `script` before the player can move,
+        after whatever the map itself starts."""
+        self._welcome = script or None
 
     # ── hot reload (pkmn/game/hotreload.py) ──────────────────────────
     def reload_content(self, parts) -> list[str]:
@@ -673,7 +679,8 @@ class OverworldScene(Scene):
         st = self.game.state
         if self.fade_out is not None:
             return  # mid-warp: the screen is going dark
-        if self.cutscene is not None or self.script is not None:
+        if self.cutscene is not None or self.script is not None \
+                or self._welcome:
             return  # events own the player during cutscenes
         if self.moving or self.fleet.riding():
             return  # committed to the current grid step, or being carried
@@ -1041,6 +1048,9 @@ class OverworldScene(Scene):
             steps, ek = self._pending_entry
             self._pending_entry = None
             self.start_script(steps, event_key=ek)
+        elif self._welcome and self.script is None and self.cutscene is None:
+            name, self._welcome = self._welcome, None
+            self.start_script(self.scripts.get(name, []), event_key=name)
         self._update_cutscene()
         self._roam()
         self._update_npc_walks()

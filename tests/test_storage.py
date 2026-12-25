@@ -15,7 +15,8 @@ from pkmn.core.pokemon import PokemonState  # noqa: E402
 from pkmn.game.boxes import BOX_COUNT, BOX_SIZE, Boxes  # noqa: E402
 from pkmn.game.config import A, B, DOWN, LEFT, RIGHT, START, UP  # noqa: E402
 from pkmn.game.dialog import fill_text  # noqa: E402
-from pkmn.game.menus import ChoiceScene, NameEntryScene, PCScene  # noqa: E402
+from pkmn.game.menus import (ChoiceScene, NameEntryScene, PCScene,  # noqa: E402
+                             SummaryScene)
 from pkmn.game.overworld import OverworldScene  # noqa: E402
 from pkmn.game.scene import Game  # noqa: E402
 from pkmn.game.state import GameState  # noqa: E402
@@ -160,6 +161,10 @@ def test_ask_name_names_the_player_the_rival_and_a_gift(game):
         {"set_flag": "named"}])
     assert isinstance(game.top, NameEntryScene)
     game.top.draw(pygame.Surface((1024, 768)))
+    press(game, START, A)                            # a blank name won't do
+    assert isinstance(game.top, NameEntryScene) and not game.state.player_name
+    press(game, UP, UP, UP, UP)
+    game.top.col = 0
     press(game, A, RIGHT, A, START, A)               # "Ab"
     assert game.state.player_name == "Ab"
     press(game, START, A)                            # blank: the default
@@ -169,3 +174,42 @@ def test_ask_name_names_the_player_the_rival_and_a_gift(game):
     assert "named" in game.state.flags
     back = GameState.from_dict(game.data, game.state.to_dict())
     assert back.names == {"rival": "Barry"}
+
+
+def test_naming_the_player_until_it_is_right(game):
+    ow = game.top
+    game.state.trainer_id = 42
+    ow.start_script([
+        {"label": "name"},
+        {"ask_name": {"for": "player", "max": 7}},
+        {"choice": {"prompt": "{player}, No. {trainer_id}?", "options": [
+            {"label": "I'm {player}", "then": []},
+            {"label": "NO", "then": [{"goto": "name"}]}]}},
+        {"set_flag": "named"}])
+    press(game, A, START, A)                         # "A"
+    assert isinstance(game.top, ChoiceScene)
+    assert game.top.prompt == "A, No. 00042?"
+    assert game.top.labels == ["I'm A", "NO"]
+    press(game, B)                                   # no: ask again
+    assert isinstance(game.top, NameEntryScene) and game.top.text == ""
+    press(game, RIGHT, *[A] * 9, START, A)           # seven letters at most
+    assert game.state.player_name == "B" + "b" * 6
+    press(game, A)
+    assert "named" in game.state.flags
+
+
+def test_text_without_a_name(game):
+    assert fill_text(game, "{player} found it!") == "You found it!"
+    assert fill_text(game, "Is that {player}?") == "Is that you?"
+
+
+def test_the_summary_names_the_first_trainer(game):
+    st = game.state
+    st.player_name, st.trainer_id = "Wren", 7
+    own, traded = mon(game), mon(game)
+    traded.ot = "Kay"
+    assert SummaryScene(game, own).owner() == [("OT", "Wren"), ("ID", "00007")]
+    ot, number = SummaryScene(game, traded).owner()
+    assert ot == ("OT", "Kay") and len(number[1]) == 5
+    assert SummaryScene(game, traded).owner()[1] == number   # always the same
+    SummaryScene(game, traded).draw(pygame.Surface((1024, 768)))

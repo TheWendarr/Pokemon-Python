@@ -2,11 +2,13 @@
 (pkmn/game/save.py, pkmn/game/menus/slots.py)."""
 import json
 import os
+from types import SimpleNamespace
 
 import pytest
 
 from pkmn.game import save
 from pkmn.game.config import A, B, DOWN, START
+from pkmn.game.dialog import DialogScene
 from pkmn.game.menus.slots import SlotsScene
 from pkmn.game.overworld import OverworldScene
 from pkmn.game.scene import Game
@@ -103,6 +105,50 @@ def test_new_game_in_a_slot_then_continue(tmp_path):
     assert isinstance(g2.top, OverworldScene)
     assert g2.state.map_id == saved_map and g2.slot == 2
     assert g2.state.playtime > 0
+
+
+def test_on_continue_runs_for_saved_games_only(tmp_path):
+    older_save = [{"if_flag": "named", "then": [], "else": [
+        {"say": "Who are you?"},
+        {"set_player": {"name": "Wren"}}, {"set_flag": "named"}]}]
+
+    def boot():
+        g = game(saves_dir=str(tmp_path))
+        g.manifest["on_continue"] = "older_save"
+        read = g.fs.read_json
+        g.fs.read_json = lambda path, *a, **kw: (
+            {"older_save": older_save} if path == "scripts.json"
+            else read(path, *a, **kw))
+        title_menu(g)
+        return g
+
+    g = boot()
+    press(g, A)                                     # NEW GAME, slot 1
+    press(g, A)
+    for _ in range(5):
+        g.tick()
+    assert isinstance(g.top, OverworldScene) and not g.state.player_name
+    g.save()
+    for asked in (True, False):                     # once, then never again
+        g = boot()
+        press(g, DOWN)                              # CONTINUE
+        g.input.release(DOWN)
+        press(g, A)
+        press(g, A)
+        g.tick()
+        assert isinstance(g.top, DialogScene) == asked
+        while isinstance(g.top, DialogScene):
+            press(g, A)
+        assert isinstance(g.top, OverworldScene)
+        assert g.state.player_name == "Wren"
+        g.save()
+    ow = g.top
+    ow.welcome_back("older_save")
+    ow.handle(SimpleNamespace(held=set(), pressed={START}))
+    assert g.top is ow                              # no menu before it has run
+    ow.update()
+    ow.handle(SimpleNamespace(held=set(), pressed={START}))
+    assert g.top is not ow
 
 
 def test_title_time_is_not_playtime(tmp_path):
