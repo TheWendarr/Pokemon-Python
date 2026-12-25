@@ -13,6 +13,8 @@ All user-visible changes are documented here.
 - Maps share their tile images and keep only the tiles they use, so games with
   a large tileset and many maps take far less memory, in play and in
   `pkmn-lint` and `pkmn-check`.
+- A tileset file is read once, not again for every map, so walking into a new
+  map or opening the TOWN MAP no longer stops the game for a moment.
 
 ### Map edges
 - Fixed: open edges showed some other tile than the one `border` names. The

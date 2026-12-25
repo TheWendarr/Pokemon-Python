@@ -3,7 +3,7 @@
 Lints a content folder (manifest, maps, scripts, encounters, trainers)
 against the dataset and the engine's command set — the authoring
 equivalent of `pkmn.cli.audit` for data. Runs headless (no pygame):
-maps are parsed with pytmx's base loader.
+maps are parsed without their images.
 
     pkmn-lint examples/isleton [--data game/data] [--strict]
 
@@ -31,7 +31,7 @@ from ..game.daytime import PHASES
 from ..game.follower import FOLDER
 from ..game.phone import CONTACT_KEYS
 from ..game.raising import EGG_FLAG
-from ..game.tmxload import drop_unused
+from ..game.tmxload import load_map
 from ..game.wild import ANYWHERE, SLOT_KEYS
 from ..game.contract import (BASE_LAYER, DIRECTIONS, ELEVATION_LAYER,
                              ELEVATION_PROPS, ENGINE_VERSION, FEATURES,
@@ -285,11 +285,10 @@ class Lint:
                     continue
                 seen[mid] = rel
                 try:
-                    tm = pytmx.TiledMap(os.path.join(dirpath, fn))
-                    # looked for now: tiles the map doesn't use go next
-                    bad_flags[mid] = [key for tp in tm.tile_properties.values()
-                                      for key in tp if key not in allowed]
-                    self.maps[mid] = drop_unused(tm)
+                    tm = load_map(os.path.join(dirpath, fn), images=False)
+                    bad_flags[mid] = [key for key in tm.tile_flags.elements()
+                                      if key not in allowed]
+                    self.maps[mid] = tm
                 except Exception as e:
                     self.err(rel, f"failed to parse ({e})")
         for mid, tm in self.maps.items():
