@@ -9,6 +9,13 @@ All user-visible changes are documented here.
   needs no flag and goes to any place with a `fly_name` the player has been to.
   It works out of doors; the map property `fast_travel` overrides that.
 
+### Memory
+- Maps share their tile images and keep only the tiles they use, so games with
+  a large tileset and many maps take far less memory, in play and in
+  `pkmn-lint` and `pkmn-check`.
+- A tileset file is read once, not again for every map, so walking into a new
+  map or opening the TOWN MAP no longer stops the game for a moment.
+
 ### Map edges
 - Fixed: open edges showed some other tile than the one `border` names. The
   border may also be animated, or a tile the map uses nowhere else.

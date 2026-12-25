@@ -3,7 +3,7 @@
 Lints a content folder (manifest, maps, scripts, encounters, trainers)
 against the dataset and the engine's command set — the authoring
 equivalent of `pkmn.cli.audit` for data. Runs headless (no pygame):
-maps are parsed with pytmx's base loader.
+maps are parsed without their images.
 
     pkmn-lint examples/isleton [--data game/data] [--strict]
 
@@ -31,6 +31,7 @@ from ..game.daytime import PHASES
 from ..game.follower import FOLDER
 from ..game.phone import CONTACT_KEYS
 from ..game.raising import EGG_FLAG
+from ..game.tmxload import load_map
 from ..game.wild import ANYWHERE, SLOT_KEYS
 from ..game.contract import (BASE_LAYER, DIRECTIONS, ELEVATION_LAYER,
                              ELEVATION_PROPS, ENGINE_VERSION, FEATURES,
@@ -269,6 +270,9 @@ class Lint:
         if not os.path.isdir(mdir):
             self.err("maps/", "missing directory")
             return
+        # tile flags: typos here silently disable collision/grass
+        allowed = TILE_FLAGS | RENDER_FLAGS | ELEVATION_PROPS | TILE_META
+        bad_flags = {}
         seen = {}
         for dirpath, _dirs, files in os.walk(mdir):
             for fn in sorted(files):
@@ -281,7 +285,10 @@ class Lint:
                     continue
                 seen[mid] = rel
                 try:
-                    self.maps[mid] = pytmx.TiledMap(os.path.join(dirpath, fn))
+                    tm = load_map(os.path.join(dirpath, fn), images=False)
+                    bad_flags[mid] = [key for key in tm.tile_flags.elements()
+                                      if key not in allowed]
+                    self.maps[mid] = tm
                 except Exception as e:
                     self.err(rel, f"failed to parse ({e})")
         for mid, tm in self.maps.items():
@@ -307,14 +314,10 @@ class Lint:
             if site and site not in EVOLUTION_SITES:
                 self.err(f"maps/{mid}", f"evolution_site {site!r} is not one "
                                         f"of {', '.join(EVOLUTION_SITES)}")
-            # tile flags: typos here silently disable collision/grass
-            allowed = TILE_FLAGS | RENDER_FLAGS | ELEVATION_PROPS | TILE_META
-            for tp in getattr(tm, "tile_properties", {}).values():
-                for key in tp:
-                    if key not in allowed:
-                        self.err(f"maps/{mid}",
-                                 f"unknown tile flag {key!r} "
-                                 f"(known: {sorted(TILE_FLAGS | RENDER_FLAGS)})")
+            for key in bad_flags[mid]:
+                self.err(f"maps/{mid}",
+                         f"unknown tile flag {key!r} "
+                         f"(known: {sorted(TILE_FLAGS | RENDER_FLAGS)})")
 
     def check_elevation(self):
         """Staircases on `elevation` layers must join two heights along
