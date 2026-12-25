@@ -7,13 +7,13 @@ from dataclasses import dataclass
 
 import pygame
 from pytmx import TiledTileLayer
-from pytmx.util_pygame import load_pygame
 
 from . import platforms
 from .config import ASSET_DIR, TILE
 from .elevation import LAYER as ELEV_LAYER, Cell, cell_from_props
 from .contract import (BASE_LAYER, DIR_BLOCK_FLAGS, DIRECTIONS,
                        LEDGE_FLAGS, rebase)
+from .tmxload import load_map
 
 
 @dataclass
@@ -133,7 +133,7 @@ def resolve_map_path(root: str, map_id: str) -> str:
 class TileMap:
     def __init__(self, map_id: str, root: str = ASSET_DIR):
         self.id = map_id
-        self.tmx = load_pygame(resolve_map_path(root, map_id))
+        self.tmx = load_map(resolve_map_path(root, map_id))
         self.props = dict(getattr(self.tmx, "properties", {}) or {})
         self.width = self.tmx.width
         self.height = self.tmx.height
