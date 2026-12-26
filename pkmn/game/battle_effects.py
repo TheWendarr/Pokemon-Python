@@ -18,6 +18,7 @@ from .battle_doubles import side_of
 from .battle_timing import (_BACKDROPS, _WEATHER_SKY, INTRO_CLOSE,
                             INTRO_FLASH, INTRO_HOLD, SKY_FADE)
 from .config import LOGICAL_H, LOGICAL_W, SCALE as S
+from .contract import battle_bg_base
 from .dialog import PANEL_DARK, draw_panel, hp_color
 from .weather_fx import KINDS, Weather
 
@@ -49,6 +50,7 @@ class EffectsMixin:
         # wild foes stand on their platform as silhouettes from the start
         self.appear = ({k: OPEN_AT for k in self._keys() if side_of(k) == P2}
                        if self.wild else {})
+        self.landed: dict = {}                    # key -> frame it came out
         self.banners: list = []
         self.sky_weather = self.eng.weather       # the weather on show
         self._sky_from = None                     # (old weather, frame t)
@@ -114,7 +116,10 @@ class EffectsMixin:
         return self._weather
 
     def _sky_colors(self, weather):
-        sky, ground = _BACKDROPS.get(self.backdrop, _BACKDROPS["field"])
+        sky, ground = _BACKDROPS.get(battle_bg_base(self.backdrop),
+                                     _BACKDROPS["field"])
+        ground = battle_fx.picture_ground(
+            self.backdrop, getattr(self.game, "game_dir", None)) or ground
         return _WEATHER_SKY.get(weather, sky), ground
 
     def _draw_sky_fade(self, surf, biome, layout) -> None:

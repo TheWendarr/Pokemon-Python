@@ -19,7 +19,7 @@ from .config import (A, DIRS, DOWN, ENCOUNTER_CHANCE, LEFT,
 from .dialog import TEXT, DialogScene, draw_box
 from .follower import Follower
 from .keybinds import SELECT
-from .contract import SPINS
+from .contract import ENCLOSED_BGS, SPINS, battle_bg_base
 from .nav import CROSSINGS, Nav, Pos
 from .platforms import Fleet
 from .people import THINGS, Boulder, HiddenItem, Npc, Thing, Trainer, visible
@@ -293,6 +293,19 @@ class OverworldScene(Scene):
     def weather_fx(self):
         """The particles on show (weather_fx.Weather), if any."""
         return self.sky.fx
+
+    def battle_ground(self) -> str:
+        """The backdrop of a battle starting where the player stands:
+        open water while surfing, else the tile's own, else the map's.
+        Caves and rooms look the same all over."""
+        own = self.map.props.get("battle_bg", "field")
+        base = battle_bg_base(own)
+        if base in ENCLOSED_BGS:
+            return own
+        if self.surfing:
+            return own if base == "water" else "water"
+        st = self.game.state
+        return self.map.battle_bg(*st.tile, st.z) or own
 
     def battle_weather(self) -> str | None:
         """The same as a battle starting here has it."""

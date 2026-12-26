@@ -294,6 +294,10 @@ class TileMap:
     def is_grass(self, x: int, y: int, player_z: int = 0) -> bool:
         return bool(self._merged(x, y, player_z).get("grass"))
 
+    def battle_bg(self, x: int, y: int, player_z: int = 0) -> str:
+        """The battle backdrop this tile asks for, or ""."""
+        return self._merged(x, y, player_z).get("battle_bg") or ""
+
     def is_surf(self, x: int, y: int, player_z: int = 0) -> bool:
         return bool(self._merged(x, y, player_z).get("surf"))
 

@@ -32,6 +32,7 @@ from .battle_draw import DrawMixin
 from .battle_effects import EffectsMixin
 from .battle_timeline import TimelineMixin
 from .config import A, B, DOWN, LEFT, RIGHT, UP
+from .contract import battle_bg_base
 from .dialog import text_speed, TextReveal
 from .scene import Scene
 # Re-exported so existing imports from battle_scene keep working.
@@ -119,7 +120,10 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
         self.t = 0
         game.audio.play_sfx("battle_start")
         self.doubles = format == "double"
-        self.backdrop = backdrop or getattr(game, "battle_bg", "field")
+        here = getattr(game.scenes[-1] if game.scenes else None,
+                       "battle_ground", None)
+        self.backdrop = (backdrop or (here and here())
+                         or getattr(game, "battle_bg", "field"))
         mine, sides = list(st.party), {P2: owners} if owners else {}
         if self.partner:
             help_ = partners.team(self.partner, game.data)
@@ -129,7 +133,7 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
                                 wild=wild, rng=st.rng,
                                 dex_caught=len(st.caught), format=format,
                                 owners=sides)
-        self.eng.terrain = self.backdrop      # for Nature Power
+        self.eng.terrain = battle_bg_base(self.backdrop)  # for Nature Power
         self.eng.obey_cap = obedience.cap(
             game.setting("obedience", False), len(st.badges))
         self.bursts: dict = {}           # battler key -> seals.Burst

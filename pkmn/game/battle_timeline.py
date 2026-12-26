@@ -608,6 +608,8 @@ class TimelineMixin:
                     self.revealed[self.anim["side"]] = False
                 elif kind == "appear":
                     self.appear.pop(self.anim["side"], None)
+                elif kind == "throw":
+                    self.landed[self.anim["side"]] = self.t
                 elif kind == "trainer_slide":
                     self.portrait_off = self.anim["to"]
                 elif kind == "banner_size":

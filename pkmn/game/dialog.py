@@ -17,7 +17,7 @@ TEXT = (40, 44, 52)
 GREEN      = (88,  200,  96)
 YELLOW     = (232, 200,  64)
 RED        = (216,  72,  64)
-PANEL_DARK = (22,  27,  40)   # main dark panel background
+PANEL_DARK = ui.PANEL_DARK    # main dark panel background
 PANEL_MID  = (34,  42,  60)   # slightly lighter panel
 PANEL_SEL  = (48,  70, 110)   # selected-row highlight
 

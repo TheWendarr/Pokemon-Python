@@ -185,6 +185,26 @@ def test_skin_uses_a_games_nine_slice_override(tmp_path):
     assert f.get_at((100, 50))[:3] == (0, 0, 255)       # tiled centre
 
 
+def test_a_games_dark_panel_art_leaves_coloured_panels_alone(tmp_path):
+    from pkmn.game import theme, ui
+    from pkmn.game.dialog import PANEL_DARK, PANEL_SEL
+    (tmp_path / "ui").mkdir()
+    img = pygame.Surface((6, 6), pygame.SRCALPHA)
+    img.fill((255, 0, 0))
+    pygame.image.save(img, str(tmp_path / "ui" / "panel.png"))
+    skin = ui.Skin(str(tmp_path))
+    edge = (200, 200, 200)
+    assert skin.frame((60, 60), PANEL_DARK, edge).get_at((30, 30))[:3] == (255, 0, 0)
+    for own in (PANEL_SEL, (176, 60, 52)):              # a row, FIGHT
+        assert skin.frame((60, 60), own, edge).get_at((30, 30))[:3] == own
+    try:                                                # a themed panel too
+        theme.apply({"colors": {"panel": [9, 8, 7]}})
+        skin = ui.Skin(str(tmp_path))
+        assert skin.frame((60, 60), (9, 8, 7), edge).get_at((30, 30))[:3] == (255, 0, 0)
+    finally:
+        theme.apply(None)
+
+
 @needs_data
 def test_party_grid_navigation_is_reading_order():
     from pkmn.core.pokemon import PokemonState
