@@ -104,6 +104,12 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
         self.portrait = (None if wild else
                          game.assets.trainer_portrait(portrait))
         self.portrait_off = 0.0
+        # a trainer with a banner picture (assets.trainer_banner) stands
+        # large in front of it and the field, not on the platform
+        self.banner_art = (game.assets.trainer_banner(portrait)
+                           if self.portrait is not None else None)
+        self.banner_size = 1.0               # its height, 0 = gone
+        self._portrait_shadow = None         # drawn once, then kept
         st = game.state
         self.wild = wild
         self.format = format

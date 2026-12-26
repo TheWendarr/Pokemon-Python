@@ -42,6 +42,23 @@ def lunge_offset(t: int) -> float:
     return 0.0
 
 
+def _floor_shadow(img, lean: float = 0.62, squash: float = 0.24):
+    """The shadow a standing figure throws back and to the right: its
+    outline laid over the floor, one flat tone on the 1x grid."""
+    w, h = img.get_width() // S, img.get_height() // S
+    mask = pygame.mask.from_surface(pygame.transform.scale(img, (w, h)))
+    row = mask.to_surface(setcolor=(0, 0, 0, 255), unsetcolor=(0, 0, 0, 0))
+    out = pygame.Surface((w + int(h * lean) + 1, int(h * squash) + 1),
+                         pygame.SRCALPHA)
+    for y in range(h):
+        up = h - 1 - y
+        out.blit(row, (int(up * lean), out.get_height() - 1 - int(up * squash)),
+                 (0, y, w, 1))
+    out.set_alpha(105)
+    return pygame.transform.scale(out, (out.get_width() * S,
+                                        out.get_height() * S))
+
+
 # Where a status / stat / heal sheet sits on a battler, as fractions of
 # the sprite box from its top-left (the sheet's anchor goes there).
 _FX_PLACE = {"burn": (0.5, 0.95), "poison_bubbles": (0.5, 0.9),
@@ -156,11 +173,15 @@ class DrawMixin:
         self._draw_weather(surf)
         self._crit_shake(surf)
         self._draw_banners(surf)                     # under the info boxes
-        if self.doubles:
+        if (getattr(self, "banner_art", None) is not None
+                and (self._portrait_slide() < 1.0 or self._banner_open() > 0)):
+            pass                                     # the trainer's moment
+        elif self.doubles:
             self._draw_doubles_info(surf)
         else:
             self._draw_info(surf, P2, self._info_rect(P2))
             self._draw_info(surf, P1, self._info_rect(P1), numbers=True)
+        self._draw_banner_intro(surf)                # over all but the text
         rect = pygame.Rect(4 * S, LOGICAL_H - 52 * S, LOGICAL_W - 8 * S, 48 * S)
         draw_panel(surf, rect, PANEL_DARK, BOX_BORDER, radius=5 * S)
         if self.mode in ("anim", "done"):
@@ -183,14 +204,9 @@ class DrawMixin:
         """The opposing trainer's art standing on the foe's platform; it
         slides off to the right (portrait_off 0 -> 1) and back."""
         img = getattr(self, "portrait", None)
-        if img is None:
+        if img is None or getattr(self, "banner_art", None) is not None:
             return
-        off = self.portrait_off
-        a = self.anim
-        if a and a.get("type") == "trainer_slide":
-            u = min(1.0, a["t"] / max(1, a["dur"]))
-            k = anim.ease_out(u) if a["to"] < a["from"] else u * u
-            off = a["from"] + (a["to"] - a["from"]) * k
+        off = self._portrait_slide()
         if off >= 1.0:
             return
         if self.doubles:
@@ -201,6 +217,52 @@ class DrawMixin:
         w, h = img.get_size()
         x = ax - w // 2 + int(off * (LOGICAL_W - ax + w // 2))
         surf.blit(img, (x, ay - h))
+
+    def _portrait_slide(self) -> float:
+        """How far the trainer's art is off its spot, 0..1, mid-slide too."""
+        a = self.anim
+        if a and a.get("type") == "trainer_slide":
+            u = min(1.0, a["t"] / max(1, a["dur"]))
+            k = anim.ease_out(u) if a["to"] < a["from"] else u * u
+            return a["from"] + (a["to"] - a["from"]) * k
+        return self.portrait_off
+
+    BANNER_TOP = 8 * S             # field showing above the banner
+
+    def _banner_open(self) -> float:
+        """How much of its height the trainer's banner has, 0..1."""
+        a = self.anim
+        if a and a.get("type") == "banner_size":
+            u = anim.ease_out(min(1.0, a["t"] / max(1, a["dur"])))
+            return a["from"] + (a["to"] - a["from"]) * u
+        return self.banner_size
+
+    def _draw_banner_intro(self, surf) -> None:
+        """A trainer with a banner picture: a strip across the top of the
+        screen, and the trainer full size in front of it and of the field,
+        feet just above the text box. The trainer is swiped off to the
+        right, then the banner shrinks to a line and is gone; when they
+        lose it opens again and they come back."""
+        strip = getattr(self, "banner_art", None)
+        if strip is None:
+            return
+        w, h = strip.get_size()
+        tall = round(h * self._banner_open() / S) * S
+        if tall > 0:
+            if tall != h:
+                strip = pygame.transform.scale(strip, (w, tall))
+            surf.blit(strip, (0, self.BANNER_TOP + (h - tall) // 2 // S * S))
+        off = self._portrait_slide()
+        if off >= 1.0:
+            return
+        img, (w, h) = self.portrait, self.portrait.get_size()
+        x = (LOGICAL_W - w) // 2 + int(off * (LOGICAL_W + w) / 2)
+        feet = LOGICAL_H - 53 * S
+        if self._portrait_shadow is None:
+            self._portrait_shadow = _floor_shadow(img)
+        shadow = self._portrait_shadow
+        surf.blit(shadow, (x, feet - shadow.get_height()))
+        surf.blit(img, (x, feet - h))
 
     def _draw_msg(self, surf, rect) -> None:
         font = self.game.assets.font

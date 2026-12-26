@@ -104,13 +104,25 @@ class Assets:
         sprite name: "npc-john" looks for trainers/npc-john.png, then
         trainers/john.png. Art is drawn on the 1x grid and scaled up
         to the canvas (SCALE), like the walk sheets."""
+        return self._trainer_art(name)
+
+    def trainer_banner(self, name: str | None) -> pygame.Surface | None:
+        """The banner behind a trainer's large battle art, or None: a
+        second picture named like the portrait plus "-banner"
+        (trainers/john.png, trainers/john-banner.png), 256 wide on the 1x
+        grid and usually 48 tall, a quarter of the screen."""
+        return self._trainer_art(name, "-banner")
+
+    def _trainer_art(self, name, suffix: str = ""):
         if not name:
             return None
-        if name in self._portraits:
-            return self._portraits[name]
+        key = name + suffix
+        if key in self._portraits:
+            return self._portraits[key]
         base = name[4:] if name.startswith("npc-") else name
-        tries = ([name] if "/" in name or os.path.splitext(name)[1]
-                 else [f"trainers/{name}", f"trainers/{base}"])
+        stem, ext = os.path.splitext(name)
+        tries = ([stem + suffix + ext] if "/" in name or ext
+                 else [f"trainers/{name}{suffix}", f"trainers/{base}{suffix}"])
         surf = None
         for t in tries:
             path = self.sheet_path(self.root, t)
@@ -122,7 +134,7 @@ class Assets:
                 w, h = img.get_size()
                 surf = pygame.transform.scale(img, (w * SCALE, h * SCALE))
                 break
-        self._portraits[name] = surf
+        self._portraits[key] = surf
         return surf
 
     @staticmethod
