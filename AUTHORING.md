@@ -268,7 +268,7 @@ evolution item is an error.
 | `step_damage_item` | item id, such as `"go-goggles"`: no `step_damage` for a player who has it in the bag. Battles don't change |
 | `encounter_chance` | 1-in-N per grass/surf step (overrides manifest setting) |
 | `music` | track name for this map |
-| `battle_bg` | battle backdrop: `"field"` (default), `"forest"`, `"cave"`, `"water"`, `"sand"`, `"snow"`, `"mountain"`, `"indoor"`; Nature Power, Secret Power and Camouflage follow it |
+| `battle_bg` | battle backdrop: `"field"` (default), `"forest"`, `"cave"`, `"water"`, `"sand"` (desert), `"beach"`, `"snow"`, `"mountain"`, `"indoor"`, or a version of one with your own picture (`"field-dry"`, see [Battle presentation](#battle-presentation)); Nature Power, Secret Power and Camouflage follow it. A tile's own `battle_bg` and surfing overrule it |
 | `border` | GID of the tile filling unconnected edges on a seamless map |
 | `heal_point` | JSON `{"map": "id", "tile": [x, y]}` — whiteout respawn for this map (beats the manifest's `whiteout`) |
 | `cave_encounters` | `true` — every step (not just grass) rolls the map's `cave` table |
@@ -299,6 +299,7 @@ A tile with no flags is plain walkable ground.
 | `bike_only` | Rail or cycling road — entered only on the bicycle, and the player can't get off on it |
 | `mud_slope` | Moving up it needs the bicycle in high gear; every other direction is open |
 | `counter` | Solid; pressing A at it talks to the NPC standing on the far side (nurses, clerks) |
+| `battle_bg` | Not a flag but a name: the backdrop of a battle that starts with the player on this tile, whatever the map says (a beach along a meadow). Caves and rooms (`"cave"`, `"indoor"`) keep the map's |
 | `headbutt_tree` | Rolls the map's `headbutt` encounter table when A is pressed with `can_headbutt` |
 | `ledge_down / _up / _left / _right` | One-way ledge: hop two tiles in that direction; blocked from any other side |
 | `ice` | Slides the player on until something is in the way or the ice ends |
@@ -1075,7 +1076,9 @@ Every window, panel and button is drawn as a pixel-art frame on the same
 
 A 9-slice image is a 3×3 grid of equal cells (e.g. 24×24 with 8px cells),
 drawn at art scale. Corners are used as-is; edges and the centre tile to
-fill any size. Frames you don't supply keep the built-in style.
+fill any size. Frames you don't supply keep the built-in style. Panels with
+a colour of their own (battle buttons, type badges, the selected row) keep
+it: `ui/panel.png` only replaces the dark panel.
 
 ### Theme
 
@@ -1116,13 +1119,27 @@ when text and background contrast is under 4.5:1 (`panel_text` on
 
 ## Battle presentation
 
-Battles are drawn on a painted backdrop chosen by the map's `battle_bg`
-(`pkmn/game/battle_fx.py`): a sky, a horizon layer (hills, tree line,
-open water, dunes, peaks, cave rock or an indoor wall) and banded ground,
-with a platform under each battler. Weather recolours the sky and the
-day/night tint washes over it. To use your own art for a biome, add
-`battle/<biome>.png` (256×192 at art scale, or 1024×768); the platforms
-are drawn on top in single battles.
+Battles are drawn on a painted backdrop (`pkmn/game/battle_fx.py`): a
+sky, a horizon layer (hills, tree line, open water, a shore, dunes, peaks,
+cave rock or an indoor wall) and banded ground, with a platform under each
+battler. Weather recolours the sky and the day/night tint washes over it.
+
+The backdrop is that of the spot the player stands on: open water while
+surfing, else the tile's `battle_bg`, else the map's. In the kit,
+`Look.battle_bgs` (ground name to backdrop, `{"sand": "beach"}`) writes it
+on every tile that shows that ground.
+
+To use your own art for a backdrop, add `battle/<backdrop>.png` (256×192
+at art scale, or 1024×768). The land starts at row 70, and the platforms
+are drawn on top in the picture's own ground colour. Leave the sky
+transparent and the engine paints it, so it still turns with the weather.
+For a place that needs a look of its own, name a version of a backdrop:
+`"field-dry"` shows `battle/field-dry.png` and counts as `field` for
+Nature Power. `pkmn-lint` warns about unknown backdrops and missing
+pictures.
+
+While nothing else happens, battlers and the opposing trainer breathe, and
+creatures drawn in the air drift over their shadow (`pkmn/game/idle.py`).
 
 Battlers are cropped to their visible pixels and drawn at the canvas's
 pixel scale (one sprite pixel = 4 screen pixels, as on the DS), stepping

@@ -8,7 +8,7 @@ import pygame
 
 from ..battle.state import P1, P2
 from ..core.ids import Status
-from . import anim, battle_fx, daytime, ui
+from . import anim, battle_fx, daytime, idle, ui
 from .battle_doubles import side_of
 from .battle_effects import OPEN_AT, outline, silhouette
 from .battle_timing import (_BACKDROPS, BALL_D, CATCH_ABSORB,
@@ -17,6 +17,7 @@ from .battle_timing import (_BACKDROPS, BALL_D, CATCH_ABSORB,
                             INTRO_DUR, INTRO_FLASH, INTRO_OPEN, LUNGE_AMP,
                             LUNGE_DUR, LUNGE_HIT, PLAYER_BOX, THROW_ARC)
 from .config import LOGICAL_H, LOGICAL_W, SCALE as S
+from .contract import battle_bg_base
 from .dialog import (BOX_BORDER, draw_more_marker, draw_panel,
                      draw_status_badge, draw_type_badge, fit_text,
                      PANEL_DARK, PANEL_SEL, status_badge_width, TYPE_PALETTE)
@@ -84,7 +85,8 @@ class DrawMixin:
         """The painted biome backdrop (battle_fx), sky recoloured by the
         weather, with platforms in singles, under the day/night wash."""
         sky, ground = self._sky_colors(self.sky_weather)
-        biome = self.backdrop if self.backdrop in _BACKDROPS else "field"
+        biome = (self.backdrop if battle_bg_base(self.backdrop) in _BACKDROPS
+                 else "field")
         layout = "double" if self.doubles else "single"
         slide = self._platform_slide()
         game_dir = getattr(self.game, "game_dir", None)
@@ -214,6 +216,7 @@ class DrawMixin:
             ax, ay = (x0 + x1) // 2, max(y0, y1)
         else:
             ax, ay = self._anchor(P2)
+        img = self._trainer_pose(img)
         w, h = img.get_size()
         x = ax - w // 2 + int(off * (LOGICAL_W - ax + w // 2))
         surf.blit(img, (x, ay - h))
@@ -262,7 +265,15 @@ class DrawMixin:
             self._portrait_shadow = _floor_shadow(img)
         shadow = self._portrait_shadow
         surf.blit(shadow, (x, feet - shadow.get_height()))
-        surf.blit(img, (x, feet - h))
+        img = self._trainer_pose(img)
+        surf.blit(img, (x, feet - img.get_height()))
+
+    def _trainer_pose(self, img):
+        """The trainer's art, breathing while they stand there."""
+        a = self.anim
+        if a and a.get("type") == "trainer_slide":
+            return img
+        return idle.breathe(img, self.t, foe=True, build=idle.PERSON)
 
     def _draw_msg(self, surf, rect) -> None:
         font = self.game.assets.font
@@ -594,6 +605,10 @@ class DrawMixin:
             img, lift, squash = self._appear_img(side, img)
             y -= lift * S
             busy = self.t - self.appear[side] < anim.WILD_DUR
+        elif self.t - self.landed.get(side, -99) < anim.HOP_DUR:
+            lift, squash = anim.hop(self.t - self.landed[side])
+            y -= lift * S                            # out of the ball: a hop
+            busy = True
         if a and a.get("type") == "recall" and a.get("side") == side:
             _beam, k = anim.recall(a["t"])          # 1.9: red, shrinking
             if k <= 0:
@@ -637,11 +652,17 @@ class DrawMixin:
         if (mine and self.doubles and side == (P1, self.pick_slot)
                 and self.mode in ("menu", "moves", "d_target")):
             y -= S if (self.t // 12) % 2 else 0      # whose command it is
-        elif (not busy and a is None and prog == 0
-              and self.mode in ("menu", "moves", "d_target")):
-            asleep = (self.display_mon.get(side) or self._mon(side)
-                      ).state.status == Status.SLEEP
-            squash = anim.breath(self.t, foe=not mine, asleep=asleep)
+        else:                                        # 1.4 idle
+            bp = self.display_mon.get(side) or self._mon(side)
+            asleep = bp.state.status == Status.SLEEP
+            if idle.floats(self._identity(side, bp)[0]):
+                lift = anim.hover(self.t, foe=not mine, asleep=asleep)
+                if scale == 1.0 and prog == 0 and side not in self.appear:
+                    idle.shadow(surf, x + sw // 2, pos[1] + sh, sw, lift)
+                y -= int(lift * (1 - prog)) * S
+            elif not busy and a is None and prog == 0:
+                img = idle.breathe(img, self.t, foe=not mine, asleep=asleep)
+                y -= img.get_height() - sh
         if white:
             img = silhouette(img, (255, 255, 255))
         if scale != 1.0:                             # materialise / absorb

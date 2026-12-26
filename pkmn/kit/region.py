@@ -98,6 +98,9 @@ class Look:
               before the kit's cliffs: key is the elevation key
               (kind, ground, style, ...) as paint_elev gets it; return
               True when it painted the tile (e.g. from a sheet)
+    battle_bgs  ground name -> battle backdrop ("sand": "beach"):
+              written on every tile that shows the ground, so a battle
+              looks like the spot it starts on, whatever the map says
     sized_buildings  styles whose parts are named by cell with the
               footprint's size and door column, r{row}c{col}w{w}h{h}d{door},
               so one painter can fit sheet art to any footprint
@@ -125,6 +128,7 @@ class Look:
     props_on_path: bool = False
     elev_art: Callable | None = None
     sized_buildings: set = field(default_factory=set)
+    battle_bgs: dict = field(default_factory=dict)
 
     def __post_init__(self):
         for legend in (self.outdoor, self.room):
@@ -312,6 +316,18 @@ class Tileset:
             look.building(top, style, part)
             s.blit(top, (0, 0))
 
+    def _battle_bg(self, key) -> str:
+        """The backdrop of the first ground named in a tile's key: the
+        patch before what it lies on, the road before its verge."""
+        for part in key[1:]:
+            if isinstance(part, tuple):
+                bg = self._battle_bg(("", *part))
+            else:
+                bg = self.look.battle_bgs.get(str(part).partition("^")[0])
+            if bg:
+                return bg
+        return ""
+
     def write(self, out: str, name: str) -> None:
         n = len(self.keys)
         rows = -(-n // self.COLS)
@@ -327,6 +343,10 @@ class Tileset:
             props = "".join(
                 f'<property name="{k}" type="bool" value="true"/>'
                 for k, v in sorted(fl.items()) if v is True)
+            if self.look.battle_bgs and not fl.get("blocked"):
+                bg = self._battle_bg(self.keys[i])
+                if bg:
+                    props += f'<property name="battle_bg" value="{bg}"/>'
             anim = self.anim.get(i)
             if not props and not anim:
                 continue

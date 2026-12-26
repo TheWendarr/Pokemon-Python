@@ -12,6 +12,9 @@ PNGs to its folder:
     ui/box.png     light text box (dialog, signs, shop, PC)
     ui/panel.png   dark panel (menus, battle boxes)
 
+Coloured panels (battle buttons, type badges, the selected row) keep
+their own colour with either file.
+
 A 9-slice image is split into a 3x3 grid of equal cells: corners are
 drawn as-is, edges and the centre are tiled to fill the frame. Draw it at
 art scale (e.g. 24x24 with 8px cells); it is upscaled by SCALE.
@@ -29,6 +32,7 @@ CORNER_STEP = 2          # frame corners: 0 square, 1 or 2 pixel steps
 BEVEL = True             # light/dark edge inside dark panels
 ACCENT = (255, 255, 255)  # the ▶ cursor on dark panels
 CURSOR_NUDGE = True      # the cursor nudges every half second
+PANEL_DARK = (22, 27, 40)  # the dark panel, the one ui/panel.png replaces
 
 
 class Unfold:
@@ -113,7 +117,8 @@ class Skin:
         if hit is not None:
             return hit
         img = self.box_img if light else (
-            self.panel_img if border is not None else None)
+            self.panel_img if border is not None
+            and tuple(bg[:3]) == tuple(PANEL_DARK[:3]) else None)
         if img is not None:
             out = self._nine_slice(img, w, h)
         else:

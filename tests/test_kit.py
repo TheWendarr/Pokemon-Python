@@ -195,6 +195,26 @@ def test_region_rejects_bad_layouts():
         m.cell(2, 0)
 
 
+def test_region_writes_the_battle_backdrop_of_each_ground(tmp_path):
+    look = looks.basic(battle_bgs={"sand": "beach"})
+    R = Region(str(tmp_path), look)
+    (tmp_path / "maps").mkdir()
+    R.add(Map("shore", [".s.", "TsT", ".s."], ground="sand", path="grass",
+              markers={"s": {"spawn": {}, "tile": "@path"}}))
+    R.build()
+    from pkmn.game.tilemap import TileMap
+    m = TileMap("shore", str(tmp_path))
+    assert m.battle_bg(0, 0) == "beach"
+    ids = {k: i for k, i in R.ts.index.items()}
+    tsx = (tmp_path / "tiles.tsx").read_text()
+    for key, i in ids.items():                     # walls don't need one
+        line = next((ln for ln in tsx.splitlines()
+                     if f'<tile id="{i}">' in ln), "")
+        blocked = 'name="blocked"' in line
+        names_sand = "sand" in str(key)
+        assert ('value="beach"' in line) == (names_sand and not blocked), key
+
+
 # ── music and story ──────────────────────────────────────────────────
 
 def test_music_build_writes_songs(tmp_path):

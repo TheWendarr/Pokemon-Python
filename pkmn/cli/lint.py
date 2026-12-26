@@ -33,14 +33,14 @@ from ..game.phone import CONTACT_KEYS
 from ..game.raising import EGG_FLAG
 from ..game.tmxload import load_map
 from ..game.wild import ANYWHERE, SLOT_KEYS
-from ..game.contract import (BASE_LAYER, DIRECTIONS, ELEVATION_LAYER,
+from ..game.contract import (BASE_LAYER, BATTLE_BGS, DIRECTIONS, ELEVATION_LAYER,
                              ELEVATION_PROPS, ENGINE_VERSION, FEATURES,
                              MAP_PROPS, NPC_MOVES, OBJECT_TYPES, OPPOSITE,
                              PLATFORM_WHEN,
                              RENDER_FLAGS, RULESETS, SCRIPT_COMMANDS, SETTINGS,
-                             TILE_FLAGS, TILE_META, TRAINER_AI, TRAINER_STYLES,
-                             TRIGGER_WHEN,
-                             WEATHERS, compatible)
+                             TILE_FLAGS, TILE_META, TILE_NAMES, TRAINER_AI,
+                             TRAINER_STYLES, TRIGGER_WHEN,
+                             WEATHERS, battle_bg_base, compatible)
 
 DIRS = {"up", "down", "left", "right"}      # sprite facings (not map edges)
 
@@ -271,7 +271,9 @@ class Lint:
             self.err("maps/", "missing directory")
             return
         # tile flags: typos here silently disable collision/grass
-        allowed = TILE_FLAGS | RENDER_FLAGS | ELEVATION_PROPS | TILE_META
+        allowed = (TILE_FLAGS | TILE_NAMES | RENDER_FLAGS | ELEVATION_PROPS
+                   | TILE_META)
+        grounds = {}                 # battle_bg -> the first place naming it
         bad_flags = {}
         seen = {}
         for dirpath, _dirs, files in os.walk(mdir):
@@ -310,6 +312,11 @@ class Lint:
                                         "number of steps")
             if props.get("step_damage_item"):
                 self.check_item(f"maps/{mid}", props["step_damage_item"])
+            for bg in [props.get("battle_bg")] + [
+                    (p or {}).get("battle_bg")
+                    for p in tm.tile_properties.values()]:
+                if bg:
+                    grounds.setdefault(bg, mid)
             site = tm.properties.get("evolution_site")
             if site and site not in EVOLUTION_SITES:
                 self.err(f"maps/{mid}", f"evolution_site {site!r} is not one "
@@ -318,6 +325,15 @@ class Lint:
                 self.err(f"maps/{mid}",
                          f"unknown tile flag {key!r} "
                          f"(known: {sorted(TILE_FLAGS | RENDER_FLAGS)})")
+        for bg, mid in grounds.items():
+            base = battle_bg_base(bg)
+            if base not in BATTLE_BGS:
+                self.warn(f"maps/{mid}", f"unknown battle_bg {bg!r}: battles "
+                          f"show 'field' (known: {', '.join(BATTLE_BGS)})")
+            elif bg != base and not os.path.exists(
+                    os.path.join(self.dir, "battle", f"{bg}.png")):
+                self.warn(f"maps/{mid}", f"battle_bg {bg!r} has no picture "
+                          f"battle/{bg}.png: battles show {base!r}")
 
     def check_elevation(self):
         """Staircases on `elevation` layers must join two heights along
