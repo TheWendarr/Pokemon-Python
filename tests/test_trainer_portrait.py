@@ -1,5 +1,6 @@
 """Trainer battle art: found by sprite name, shown on the foe's platform
-for the intro, slid off before the foe sends out its Pokemon."""
+for the intro (or large, before a banner), slid off before the foe
+sends out its Pokemon."""
 import os
 
 os.environ["SDL_VIDEODRIVER"] = "dummy"
@@ -71,6 +72,59 @@ def test_trainer_art_shows_then_slides_off_before_the_send_out(tmp_path):
     assert bs.mode == "menu" and bs.portrait_off == 1.0
     g.draw()
     assert tuple(g.canvas.get_at((ax, ay - 5 * SCALE)))[:3] != RED
+
+
+def test_a_banner_shows_the_trainer_large_until_the_text_is_dismissed(tmp_path):
+    from pkmn.core.pokemon import PokemonState
+    from pkmn.game.battle_scene import INTRO_DUR, BattleScene
+    from pkmn.game.config import LOGICAL_H, LOGICAL_W
+    from pkmn.game.overworld import OverworldScene
+    g = _game(tmp_path)
+    BLUE = (20, 40, 200)
+    strip = pygame.Surface((256, 24))
+    strip.fill(BLUE)
+    pygame.image.save(strip, str(tmp_path / "trainers" / "ace-banner.png"))
+    for name in ("npc-ace", "ace", "trainers/ace.png"):
+        assert g.assets.trainer_banner(name).get_size() == (256 * SCALE,
+                                                            24 * SCALE), name
+    assert g.assets.trainer_banner("npc-nobody") is None
+    g.push(OverworldScene(g))
+    g.draw()
+    foe = PokemonState.generate(g.data, "patrat", 3, rng=g.state.rng)
+    foe2 = PokemonState.generate(g.data, "patrat", 3, rng=g.state.rng)
+    for fmt, party in (("single", [foe]), ("double", [foe, foe2])):
+        g.push(BattleScene(g, party, wild=False, trainer_name="Ace",
+                           portrait="npc-ace", format=fmt))
+        bs = g.top
+        px = lambda x, y: tuple(g.canvas.get_at((x, y)))[:3]
+        feet = (LOGICAL_W // 2, LOGICAL_H - 60 * SCALE)
+        on_banner = [(5, 20 * SCALE), (LOGICAL_W - 5, 20 * SCALE)]
+        for _ in range(INTRO_DUR + 900):             # nobody presses: it waits
+            g.tick()
+        g.draw()
+        assert bs.portrait_off == 0.0 and not any(bs.revealed.values())
+        assert px(*feet) == RED                      # in the middle, not on
+        assert [px(*p) for p in on_banner] == [BLUE, BLUE]   # the platform
+        assert px(5, 4 * SCALE) != BLUE              # the field above it
+        assert px(5, 36 * SCALE) != BLUE             # and below
+        g.input.press(A); g.tick(); g.input.release(A)
+        for _ in range(8):
+            g.tick()
+        g.draw()                                     # swiped to the right
+        assert px(*on_banner[0]) != BLUE and px(*on_banner[1]) == BLUE
+        assert not any(bs.revealed.values())         # Pokemon come after it
+        for _ in range(3000):
+            if bs.mode == "menu":
+                break
+            g.input.press(A); g.tick(); g.input.release(A)
+        assert bs.mode == "menu" and bs.portrait_off == 1.0
+        g.draw()
+        assert BLUE not in [px(*p) for p in on_banner]
+        bs.portrait_off = 0.0                        # back when they lose
+        g.draw()
+        assert [px(*p) for p in on_banner] == [BLUE, BLUE]
+        assert px(*feet) == RED
+        g.pop()
 
 
 def test_wild_battles_and_missing_art_show_no_portrait(tmp_path):

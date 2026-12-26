@@ -4,6 +4,11 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Trainer banner
+- A picture `trainers/<name>-banner.png` beside a trainer's art shows them large
+  in front of a banner when the battle starts. The "wants to battle!" text waits
+  for a press, and the trainer is swiped off before any Pokémon is sent out.
+
 ### Names and trainer IDs
 - `on_continue` in game.json names a script that runs when a saved game is
   continued, so that an update can give older saves what it added, such as a

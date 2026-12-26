@@ -287,6 +287,8 @@ class TimelineMixin:
                   if e.type not in (E.BATTLE_START, E.SEND_IN)]
         if trainer_name:
             self._say(f"{trainer_name} wants to battle!")
+            if getattr(self, "banner_art", None) is not None:
+                self.steps[-1]["wait"] = True    # until A or B is pressed
         if getattr(self, "portrait", None) is not None:
             self.steps.append({"kind": "trainer_slide", "to": 1.0})
         self._enqueue(p2_sendins)   # foe comes out first (trainer throws / wild appears)
@@ -545,6 +547,7 @@ class TimelineMixin:
                 self.reveal.finish()
                 return
             self.text_hold = 0
+            self.cur.pop("wait", None)
             if self.anim and self.anim["type"] == "lunge":
                 self.anim = None
         elif k == "hp":
@@ -615,7 +618,7 @@ class TimelineMixin:
     def _step_done(self) -> bool:
         k = self.cur["kind"]
         if k == "text":
-            if not self.reveal.done:
+            if not self.reveal.done or self.cur.get("wait"):
                 return False
             if self.text_hold > 0:
                 self.text_hold -= 4 if getattr(self, "_ff", False) else 1
