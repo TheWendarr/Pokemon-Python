@@ -614,7 +614,8 @@ class OverworldScene(Scene):
             "trainer_class": trainer.trainer_class,
             "items": trainer.items, "ai": trainer.ai, "style": trainer.style,
             "prize": trainer.prize, "flag": trainer.flag,
-            "music": trainer.music, "sprite": trainer.sprite})
+            "music": trainer.music, "last_music": trainer.last_music,
+            "sprite": trainer.sprite})
 
     def _trainer_script(self, trainer: Trainer) -> list:
         """What a trainer says, and the battle; two partners fight as one

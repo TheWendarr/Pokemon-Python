@@ -188,6 +188,7 @@ class BattleEngine:
         return Event(E.SEND_IN, side, {"pokemon": bp.name, "level": bp.level,
                                        "hp": bp.current_hp, "max_hp": bp.max_hp,
                                        "party_index": idx, "slot": slot,
+                                       "bench": len(self.bench(side)),
                                        **passives.looks(bp)}, slot)
 
     def crit_chance_for(self, user: BattlePokemon, move,

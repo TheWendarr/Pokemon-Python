@@ -947,14 +947,15 @@ class Lint:
         need("game.json bike_music",
              (self.manifest.get("settings") or {}).get("bike_music"))
         for cid, c in trainer_class.known(self.manifest).items():
-            for k in ("music", "victory"):
+            for k in ("music", "last_music", "victory"):
                 need(f"game.json trainer_classes[{cid}] {k}", c.get(k))
         for mid, tm in self.maps.items():
             need(f"maps/{mid} music", (getattr(tm, "properties", {}) or {}).get("music"))
             for obj in tm.objects:
                 if obj.name == "trainer":
-                    need(f"maps/{mid} trainer {obj.properties.get('display', '')!r}",
-                         obj.properties.get("music"))
+                    for k in ("music", "last_music"):
+                        need(f"maps/{mid} trainer {obj.properties.get('display', '')!r}",
+                             obj.properties.get(k))
 
         def walk(obj, where):
             if isinstance(obj, list):
@@ -965,7 +966,8 @@ class Lint:
                     m = obj["music"]
                     need(where, m.get("name") if isinstance(m, dict) else m)
                 if isinstance(obj.get("battle"), dict):
-                    need(where, obj["battle"].get("victory"))
+                    for k in ("last_music", "victory"):
+                        need(where, obj["battle"].get(k))
                 for k, v in obj.items():
                     if isinstance(v, (list, dict)) and k != "music":
                         walk(v, where)

@@ -379,9 +379,97 @@ def test_the_linter_knows_them(ow, tmp_path, data):
     scripts["x"] = [{"move_platform": "lift"}, {"move_platform": "boat"},
                     {"move_platform": {"name": "lift", "to": 7}},
                     {"battle": {"party": "krabby:5", "style": "odd",
+                                "last_music": "nowhere",
                                 "trainer_class": "nobody"}}]
     (folder / "scripts.json").write_text(json.dumps(scripts))
     errors = lint()
     for part in ("no platform called 'boat'", "no stop 7", "unknown style",
-                 "not in game.json"):
+                 "unknown song 'nowhere'", "not in game.json"):
         assert part in errors
+
+
+# ── the song for the last Pokemon ────────────────────────────────────
+@pytest.fixture
+def heard(ow, make_mon, monkeypatch):
+    """Runs a `battle` step and wins it, a foe (in a double, two) a turn.
+    Returns the songs asked for and, among them, who came in for the foe.
+    `foe`: what the trainer does on the first turn instead of attacking."""
+    def run(battle, foe=None):
+        log, game = [], ow.game
+        monkeypatch.setattr(game.audio, "has_music", lambda n: bool(n) and n != "nowhere")
+        monkeypatch.setattr(game.audio, "play_music", lambda n, loop=True: log.append(n))
+        game.state.party[:] = [make_mon("snorlax", 100, moves=["swift"])
+                               for _ in range(2)]
+        ow.start_script([{"battle": {"trainer": "Ann", "music": "battle_leader",
+                                     **battle}}])
+        scene = game.top
+        assert isinstance(scene, BattleScene)
+        show = scene._show_battler
+
+        def shown(step):
+            if step["side"] in (P2, (P2, 0), (P2, 1)):
+                log.append("+" + step["name"].lower())
+            show(step)
+        monkeypatch.setattr(scene, "_show_battler", shown)
+        choose = scene.ai.choose_action
+        for _ in range(30000):
+            scene.update()
+            if scene.mode == "done":
+                return log
+            if scene.steps or scene.cur or scene.mode not in ("menu", "moves"):
+                continue
+            for bp in scene.eng.actives(P2):
+                bp.state.current_hp = 1
+            first, foe = foe, None
+            scene.ai.choose_action = (lambda eng: first) if first else choose
+            if scene.doubles:
+                scene.pending_actions = [MoveAction("swift"), MoveAction("swift")]
+                scene._submit_doubles()
+            else:
+                scene._submit(MoveAction("swift"))
+        raise AssertionError("the battle never ended")
+    return run
+
+
+def test_the_last_pokemon_brings_its_own_song(heard):
+    log = heard({"party": "patrat:3|onix:4|bidoof:5", "last_music": "battle_last"})
+    assert log[:2] == ["battle_leader", "+patrat"] and log[2][0] == "+"
+    assert log[3] == "battle_last" and log[4][0] == "+"
+    assert log[5].startswith("victory") and len(log) == 6
+
+
+def test_a_switch_is_not_the_last_pokemon(heard):
+    """Patrat makes way for Onix, who falls: only then is Patrat the last."""
+    log = heard({"party": "patrat:3|onix:4", "last_music": "battle_last"},
+                foe=SwitchAction(1))
+    assert log[:5] == ["battle_leader", "+patrat", "+onix", "battle_last", "+patrat"]
+
+
+def test_two_on_two_the_song_waits_for_the_bench_to_empty(heard):
+    log = heard({"party": "patrat:3|onix:4|bidoof:5|starly:5", "format": "double",
+                 "last_music": "battle_last"})
+    assert log[:3] == ["battle_leader", "+patrat", "+onix"]
+    assert log[3][0] == "+" and log[4] == "battle_last" and log[5][0] == "+"
+
+
+def test_without_a_last_song_the_first_plays_on(heard):
+    for battle in ({"party": "patrat:3|onix:4"},
+                   {"party": "patrat:3|onix:4", "last_music": "nowhere"},
+                   {"party": "onix:4", "last_music": "battle_last"}):   # an only Pokemon
+        log = heard(battle)
+        assert [s for s in log if s[0] != "+" and not s.startswith("victory")] \
+            == ["battle_leader"], battle
+
+
+def test_the_last_song_comes_from_class_trainer_or_step(ow):
+    ow.game.manifest["trainer_classes"] = {
+        "leader": {"music": "battle_leader", "last_music": "battle_last"}}
+    ann = TrainerSpawn((9, 5), "Ann", "left", 0, "onix:14", 0, "beat_ann", ["Hi!"],
+                       ["Bye."], trainer_class="leader")
+    bo = TrainerSpawn((9, 7), "Bo", "left", 0, "onix:14", 0, "beat_bo", ["Hi!"],
+                      ["Bye."], last_music="battle_bo")
+    ow.map.trainers += [ann, bo]
+    ow._place_people(ow.map)
+    got = [ow._trainer_script(n)[-1]["battle"]["last_music"]
+           for n in ow.npcs if n.name in ("Ann", "Bo")]
+    assert got == ["battle_last", "battle_bo"]
