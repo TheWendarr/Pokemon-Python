@@ -442,6 +442,10 @@ To use your own picture, add `region_map.json` to the game folder:
    "x": 3, "y": 5, "w": 2, "h": 1, "about": "A windy harbour."}]}
 ```
 
+The script command `town_map` opens it too, for a map on a wall: put it in a
+script and give the sign that script. It is only to look at, with no Fly or
+Fast Travel, whatever the player may do from the pause menu.
+
 `x`, `y`, `w`, `h` count cells of `cell` pixels. `about` shows once the
 player has been there. A list of such objects makes several regions, and
 Select turns the page.
@@ -631,7 +635,7 @@ See `examples/seamless` for a worked example.
 Scripts are command lists run by a compiled VM. All state persists in saves.
 
 **Dialogue / UI**
-`say`, `choice {prompt, options: [{label, then}]}`, `shop {items, prices?}`, `pc`, `wait`, `trade {want, give, ot?, flag?}`, `trade_machine`,
+`say`, `choice {prompt, options: [{label, then}]}`, `shop {items, prices?}`, `pc`, `town_map`, `wait`, `trade {want, give, ot?, flag?}`, `trade_machine`,
 `ask_name {for, prompt?, default?, max?, slot?}`
 
 `ask_name` opens the name-entry keyboard. `for` is `"player"` (sets

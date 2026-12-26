@@ -20,6 +20,10 @@ All user-visible changes are documented here.
   needs no flag and goes to any place with a `fly_name` the player has been to.
   It works out of doors; the map property `fast_travel` overrides that.
 
+### Region map
+- The script command `town_map` opens the region map to look at, for a map on a
+  wall. Nobody can Fly or Fast Travel from it.
+
 ### Memory
 - Maps share their tile images and keep only the tiles they use, so games with
   a large tileset and many maps take far less memory, in play and in

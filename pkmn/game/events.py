@@ -118,6 +118,7 @@ class Event:
     def say(self, text): return self._add({"say": text})
     def wait(self, frames): return self._add({"wait": int(frames)})
     def pc(self): return self._add({"pc": True})
+    def town_map(self): return self._add({"town_map": True})
     def trade(self, want, give, **kw):
         return self._add({"trade": {"want": want, "give": give, **kw}})
     def trade_machine(self, **kw): return self._add({"trade_machine": kw})
