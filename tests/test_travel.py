@@ -244,6 +244,39 @@ def test_fly_from_the_region_map():
     pygame.quit()
 
 
+def test_a_map_on_the_wall_is_only_to_look_at():
+    g, o = start("examples/velmire")
+    travel(g)                                    # both ways to travel are on
+    g.state.flags.add("can_fly")
+    o.load_map("mossgrave_clinic", o.world.get("mossgrave_clinic").spawn)
+    g.state.visited_maps |= {"ferrows_landing", "mossgrave"}
+    at = g.state.map_id, g.state.tile
+    o.start_script([{"town_map": True}, {"set_flag": "looked"}])
+    g.tick()
+    s = g.top
+    assert isinstance(s, TownMapScene) and not s.fly
+    assert s.spot.name == "Mossgrave"            # you are here, indoors too
+    assert "looked" not in g.state.flags         # the script waits for it
+    s.draw(g.canvas)
+    s.spot = next(p for p in s.region.spots if p.fly == "ferrows_landing")
+    s.draw(g.canvas)
+    press(g, A)
+    for _ in range(5):
+        g.tick()
+    assert g.top is o and "looked" in g.state.flags
+    assert not g.pending_warp and (g.state.map_id, g.state.tile) == at
+    pygame.quit()
+
+
+def test_a_map_on_the_wall_of_a_game_without_one(monkeypatch):
+    g, o = start("examples/velmire")
+    monkeypatch.setattr(TownMapScene, "can_show", classmethod(lambda cls, game: []))
+    o.start_script([{"town_map": True}])
+    g.tick()
+    assert not isinstance(g.top, TownMapScene) and g.top is not o
+    pygame.quit()
+
+
 def travel(g, on=True):
     g.manifest.setdefault("features", {}).update(fast_travel=on, fly=True)
 

@@ -585,6 +585,13 @@ class ScriptRunner:
             from .menus import PCScene
             self.game.push(PCScene(self.game))
             return WAIT
+        if key == "town_map":                         # to look at, not to travel
+            if self.parallel:
+                return None
+            from .menus import TownMapScene
+            self.game.push(TownMapScene(self.game) if TownMapScene.can_show(self.game)
+                           else DialogScene(self.game, ["There is no map of this place."]))
+            return WAIT
         # --- non-blocking state mutations ---
         if key == "heal":
             st.heal_party()
