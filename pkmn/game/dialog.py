@@ -164,14 +164,19 @@ def wrap_text(font, text, width) -> list:
 
 
 def fill_text(game, text: str) -> str:
-    """Substitute {player} with the chosen player name (set_player), and
-    {rival} or any other key with the name an `ask_name` step stored.
-    {swarm} and {swarm_place} are today's swarm."""
+    """Substitute {player} with the player's name (ask_name, set_player),
+    {trainer_id} with their ID number, and {rival} or any other key with the
+    name an `ask_name` step stored. {swarm} and {swarm_place} are today's
+    swarm."""
     if "{" not in text:
         return text
     st = getattr(game, "state", None)
     name = (getattr(st, "player_name", "") or "you") if st else "you"
+    if name == "you" and text.startswith("{player}"):
+        text = "You" + text[len("{player}"):]
     text = text.replace("{player}", name)
+    if st:
+        text = text.replace("{trainer_id}", st.id_no)
     for key, value in (getattr(st, "names", None) or {}).items():
         text = text.replace("{" + key + "}", value)
     if "{swarm" in text and game.overworld() is not None:

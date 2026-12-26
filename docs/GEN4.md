@@ -52,6 +52,7 @@ is not started.
 | Friendship | Done | the gym-leader bonus needs a trainer class with `leader` |
 | Exp. Share, Lucky Egg, EV items | Done | |
 | PC boxes, nicknames | Done | |
+| Player's name, trainer ID, OT on the summary | Done | script command `ask_name`; `on_continue` can name older saves; no secret ID |
 | In-game trades | Done | |
 | Breeding, eggs, Day Care | Done | script command `daycare`; no better shiny odds for parents from different countries |
 | Move relearner, deleter, tutors | Done | who can learn what comes from the data, which has later tutors too |

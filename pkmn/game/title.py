@@ -109,7 +109,7 @@ class TitleScene(Scene):
                 self.game.push(SlotsScene(self.game, "new", self._new_game))
             return
         if choice == "CONTINUE":
-            self._launch()
+            self._launch(saved=True)
         else:  # NEW GAME
             self.game.state = GameState.new_game(
                 self.game.data,
@@ -119,15 +119,17 @@ class TitleScene(Scene):
 
     def _continue(self, n: int) -> None:
         self.game.load_slot(n)
-        self._launch()
+        self._launch(saved=True)
 
     def _new_game(self, n: int) -> None:
         self.game.new_game_in(n)
         self._launch()
 
-    def _launch(self) -> None:
+    def _launch(self, saved: bool = False) -> None:
         from .overworld import OverworldScene
         ow = OverworldScene(self.game)
+        if saved:
+            ow.welcome_back(self.game.manifest.get("on_continue"))
         # Replace TitleScene in-place so the stack is never empty
         # (an empty stack during pop() sets running=False and exits the loop).
         idx = self.game.scenes.index(self)

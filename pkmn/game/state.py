@@ -35,7 +35,7 @@ class GameState:
     repel_steps: int = 0                      # remaining steps of repel
     badges: set = field(default_factory=set)  # earned badge ids (strings)
     visited_maps: set = field(default_factory=set)  # map ids seen (for Fly)
-    player_name: str = ""     # chosen with set_player; fills {player} in text
+    player_name: str = ""     # ask_name or set_player; fills {player} in text
     player_sprite: str = ""   # character sheet; "" -> the game's player.png
     steps: int = 0            # tiles walked, ever
     bike: str = ""            # "" on foot, else the gear: "low" or "high"
@@ -106,6 +106,11 @@ class GameState:
             if p.current_hp > 0:
                 return p
         return None
+
+    @property
+    def id_no(self) -> str:
+        """The trainer ID as it is written: five digits."""
+        return f"{self.trainer_id:05d}"
 
     # field-move capabilities, granted like HMs via flags
     @property

@@ -1,6 +1,8 @@
 """The creature summary: info, stats, moves, and its ribbons if any."""
 from __future__ import annotations
 
+import zlib
+
 import pygame
 
 from .. import ribbons
@@ -60,6 +62,14 @@ class SummaryScene(Scene):
         if A in inp.pressed or B in inp.pressed:
             self.game.pop()
 
+    def owner(self) -> list[tuple[str, str]]:
+        """Its first trainer and their ID No. A traded one's trainer has a
+        number too, the same every time."""
+        st, ot = self.game.state, self.mon.ot
+        if not ot:
+            return [("OT", st.player_name or "PLAYER"), ("ID", st.id_no)]
+        return [("OT", ot), ("ID", f"{zlib.crc32(ot.encode()) % 65536:05d}")]
+
     # ── shared header ──────────────────────────────────────────────────
     def _draw_header(self, surf, font, big, m, sp, rect) -> None:
         draw_panel(surf, rect, PANEL_DARK, BOX_BORDER, radius=6 * S)
@@ -116,6 +126,12 @@ class SummaryScene(Scene):
             dex=getattr(sp, "dex", None))
         surf.blit(img, (body.right - 40 * S - img.get_width() // 2,
                         body.y + 66 * S - img.get_height()))
+        for i, (lbl, val) in enumerate(self.owner()):
+            y = body.y + (70 + 11 * i) * S
+            surf.blit(font.render(lbl, True, (210, 228, 252)),
+                      (body.right - 76 * S, y))
+            surf.blit(font.render(val, True, (230, 240, 255)),
+                      (body.right - 56 * S, y))
         y = body.y + 8 * S
         x = body.x + 8 * S
         # metadata lines

@@ -44,7 +44,7 @@ class TrainerCardScene(Scene):
     def rows(self) -> list[tuple[str, str]]:
         st = self.game.state
         out = [("NAME", st.player_name or "PLAYER"),
-               ("ID No.", f"{st.trainer_id:05d}"), ("MONEY", f"${st.money}")]
+               ("ID No.", st.id_no), ("MONEY", f"${st.money}")]
         if self.game.feature("pokedex"):
             out.append(("POKEDEX", str(len(st.caught))))
         out.append(("TIME", format_playtime(st.playtime)))

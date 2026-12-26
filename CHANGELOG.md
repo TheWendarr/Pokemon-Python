@@ -4,6 +4,17 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Names and trainer IDs
+- `on_continue` in game.json names a script that runs when a saved game is
+  continued, so that an update can give older saves what it added, such as a
+  name for the player.
+- `{trainer_id}` stands for the player's ID number in text, and choices may use
+  `{player}`, `{trainer_id}` and other names like any dialog.
+- A Pokémon's summary shows its original trainer and their ID number.
+- The trainer card's entry in the pause menu is the player's name.
+- When the player whites out, the battle text uses their name.
+- The name screen doesn't take a blank name unless there is a default.
+
 ### Fast travel
 - Feature `fast_travel` puts FAST TRAVEL in the pause menu in place of FLY. It
   needs no flag and goes to any place with a `fly_name` the player has been to.

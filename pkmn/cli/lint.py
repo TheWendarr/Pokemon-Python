@@ -721,6 +721,9 @@ class Lint:
             elif loc.get("tile") and self._blocked(self.maps[loc["map"]],
                                                    *loc["tile"]):
                 self.err("game.json", f"{key} tile {loc['tile']} is blocked")
+        again = m.get("on_continue")
+        if again and again not in self.scripts:
+            self.err("game.json", f"on_continue script {again!r} not found")
         for key in m.get("features", {}):
             if key not in FEATURES:
                 self.err("game.json features",

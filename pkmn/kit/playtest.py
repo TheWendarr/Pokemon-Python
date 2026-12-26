@@ -173,6 +173,7 @@ class Bot:
                 g.tick()
                 continue
             if isinstance(top, NameEntryScene):  # take the default name
+                top.text = top.text or top.default or "Bot"
                 top._key("OK")
                 continue
             if isinstance(top, PartyScene) and top.purpose == "item":
