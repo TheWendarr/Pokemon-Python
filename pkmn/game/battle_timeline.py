@@ -24,6 +24,7 @@ from .battle_timing import (CATCH_BREAK_DUR, CATCH_CLICK_DUR,
 from .config import LOGICAL_W, SCALE as S
 
 TRAINER_SLIDE_DUR = 16   # frames for trainer art to leave / come back
+BANNER_SIZE_DUR = 14     # frames for its banner to shrink away / open
 from .dialog import fill_text, wrap_chunks
 
 # Sheet animation played on a battler for each status condition.
@@ -291,6 +292,8 @@ class TimelineMixin:
                 self.steps[-1]["wait"] = True    # until A or B is pressed
         if getattr(self, "portrait", None) is not None:
             self.steps.append({"kind": "trainer_slide", "to": 1.0})
+            if getattr(self, "banner_art", None) is not None:
+                self.steps.append({"kind": "banner_size", "to": 0.0})
         self._enqueue(p2_sendins)   # foe comes out first (trainer throws / wild appears)
         self._enqueue(p1_sendins)   # player sends out second
         self._enqueue(others)       # entry ability/weather effects after both are on field
@@ -497,6 +500,8 @@ class TimelineMixin:
             self.game.audio.play_music(
                 getattr(self, "victory_music", "victory"), loop=False)
             if getattr(self, "portrait", None) is not None:
+                if getattr(self, "banner_art", None) is not None:
+                    self.steps.append({"kind": "banner_size", "to": 1.0})
                 self.steps.append({"kind": "trainer_slide", "to": 0.0})
         if self.eng.winner == "caught" and self.eng.caught_pokemon is not None:
             mon = self.eng.caught_pokemon
@@ -605,6 +610,8 @@ class TimelineMixin:
                     self.appear.pop(self.anim["side"], None)
                 elif kind == "trainer_slide":
                     self.portrait_off = self.anim["to"]
+                elif kind == "banner_size":
+                    self.banner_size = self.anim["to"]
                 self.anim = None
         if self.mode != "anim":
             return
@@ -629,7 +636,7 @@ class TimelineMixin:
                     and self.flash[s] == 0)
         if k in ("faint", "fx", "throw", "exp", "levelup", "catch_throw",
                  "catch_shake", "catch_click", "catch_break", "recall",
-                 "appear", "trainer_slide"):
+                 "appear", "trainer_slide", "banner_size"):
             return self.anim is None
         return True
 
@@ -719,6 +726,10 @@ class TimelineMixin:
                 self.anim = {"type": "trainer_slide", "t": 0,
                              "dur": TRAINER_SLIDE_DUR,
                              "from": self.portrait_off, "to": step["to"]}
+            elif kind == "banner_size":
+                self.anim = {"type": "banner_size", "t": 0,
+                             "dur": BANNER_SIZE_DUR,
+                             "from": self.banner_size, "to": step["to"]}
             elif kind == "banner":
                 self._add_banner(step)
                 if step.get("looks"):

@@ -110,7 +110,7 @@ class Assets:
         """The banner behind a trainer's large battle art, or None: a
         second picture named like the portrait plus "-banner"
         (trainers/john.png, trainers/john-banner.png), 256 wide on the 1x
-        grid and usually 24 tall, an eighth of the screen."""
+        grid and usually 48 tall, a quarter of the screen."""
         return self._trainer_art(name, "-banner")
 
     def _trainer_art(self, name, suffix: str = ""):

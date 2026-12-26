@@ -784,12 +784,12 @@ can name it with `portrait` (`"john"` or `"trainers/john.png"`), or
 pass `sprite`. No art, no portrait: the battle runs as before.
 
 A second picture named like the art plus `-banner`
-(`trainers/john-banner.png`, 256 wide and 24 tall: an eighth of the
+(`trainers/john-banner.png`, 256 wide and 48 tall: a quarter of the
 screen) gives that trainer a larger intro. The banner runs across the top
 of the screen, 8 px down, and the art stands in the middle of the field in
 front of it; it can be up to 138 px tall. "<trainer> wants to battle!"
-then waits for A or B, which swipes the trainer and the banner off before
-the first Pokémon is sent out.
+then waits for A or B. The trainer is swiped off, the banner shrinks
+until it is gone, and the first Pokémon is sent out.
 
 **Audio**
 `music "name"` (or `{name, loop}`) — switch the music now, e.g. for a

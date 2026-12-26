@@ -81,12 +81,12 @@ def test_a_banner_shows_the_trainer_large_until_the_text_is_dismissed(tmp_path):
     from pkmn.game.overworld import OverworldScene
     g = _game(tmp_path)
     BLUE = (20, 40, 200)
-    strip = pygame.Surface((256, 24))
+    strip = pygame.Surface((256, 48))
     strip.fill(BLUE)
     pygame.image.save(strip, str(tmp_path / "trainers" / "ace-banner.png"))
     for name in ("npc-ace", "ace", "trainers/ace.png"):
         assert g.assets.trainer_banner(name).get_size() == (256 * SCALE,
-                                                            24 * SCALE), name
+                                                            48 * SCALE), name
     assert g.assets.trainer_banner("npc-nobody") is None
     g.push(OverworldScene(g))
     g.draw()
@@ -106,21 +106,29 @@ def test_a_banner_shows_the_trainer_large_until_the_text_is_dismissed(tmp_path):
         assert px(*feet) == RED                      # in the middle, not on
         assert [px(*p) for p in on_banner] == [BLUE, BLUE]   # the platform
         assert px(5, 4 * SCALE) != BLUE              # the field above it
-        assert px(5, 36 * SCALE) != BLUE             # and below
+        assert px(5, 60 * SCALE) != BLUE             # and below
         g.input.press(A); g.tick(); g.input.release(A)
-        for _ in range(8):
+        while bs.portrait_off < 1.0:                 # the trainer goes first
+            assert bs.banner_size == 1.0
             g.tick()
-        g.draw()                                     # swiped to the right
-        assert px(*on_banner[0]) != BLUE and px(*on_banner[1]) == BLUE
+        g.draw()
+        assert px(*feet) != RED
+        assert [px(*p) for p in on_banner] == [BLUE, BLUE]
+        for _ in range(4):
+            g.tick()
+        g.draw()                                     # then the banner shrinks
+        mid = 32 * SCALE
+        assert px(5, 10 * SCALE) != BLUE and px(5, mid) == BLUE
         assert not any(bs.revealed.values())         # Pokemon come after it
         for _ in range(3000):
             if bs.mode == "menu":
                 break
             g.input.press(A); g.tick(); g.input.release(A)
         assert bs.mode == "menu" and bs.portrait_off == 1.0
+        assert bs.banner_size == 0.0
         g.draw()
         assert BLUE not in [px(*p) for p in on_banner]
-        bs.portrait_off = 0.0                        # back when they lose
+        bs.portrait_off, bs.banner_size = 0.0, 1.0   # back when they lose
         g.draw()
         assert [px(*p) for p in on_banner] == [BLUE, BLUE]
         assert px(*feet) == RED

@@ -174,7 +174,7 @@ class DrawMixin:
         self._crit_shake(surf)
         self._draw_banners(surf)                     # under the info boxes
         if (getattr(self, "banner_art", None) is not None
-                and self._portrait_slide() < 1.0):
+                and (self._portrait_slide() < 1.0 or self._banner_open() > 0)):
             pass                                     # the trainer's moment
         elif self.doubles:
             self._draw_doubles_info(surf)
@@ -229,19 +229,34 @@ class DrawMixin:
 
     BANNER_TOP = 8 * S             # field showing above the banner
 
+    def _banner_open(self) -> float:
+        """How much of its height the trainer's banner has, 0..1."""
+        a = self.anim
+        if a and a.get("type") == "banner_size":
+            u = anim.ease_out(min(1.0, a["t"] / max(1, a["dur"])))
+            return a["from"] + (a["to"] - a["from"]) * u
+        return self.banner_size
+
     def _draw_banner_intro(self, surf) -> None:
         """A trainer with a banner picture: a strip across the top of the
         screen, and the trainer full size in front of it and of the field,
-        feet just above the text box. Both are swiped off to the right,
-        the trainer a little ahead, and come back when they lose."""
+        feet just above the text box. The trainer is swiped off to the
+        right, then the banner shrinks to a line and is gone; when they
+        lose it opens again and they come back."""
         strip = getattr(self, "banner_art", None)
-        off = self._portrait_slide() if strip is not None else 1.0
+        if strip is None:
+            return
+        w, h = strip.get_size()
+        tall = round(h * self._banner_open() / S) * S
+        if tall > 0:
+            if tall != h:
+                strip = pygame.transform.scale(strip, (w, tall))
+            surf.blit(strip, (0, self.BANNER_TOP + (h - tall) // 2 // S * S))
+        off = self._portrait_slide()
         if off >= 1.0:
             return
-        x0 = int(off * LOGICAL_W)
-        surf.blit(strip, (x0, self.BANNER_TOP))
         img, (w, h) = self.portrait, self.portrait.get_size()
-        x = x0 + (LOGICAL_W - w) // 2 + int(off * w)
+        x = (LOGICAL_W - w) // 2 + int(off * (LOGICAL_W + w) / 2)
         feet = LOGICAL_H - 53 * S
         if self._portrait_shadow is None:
             self._portrait_shadow = _floor_shadow(img)
