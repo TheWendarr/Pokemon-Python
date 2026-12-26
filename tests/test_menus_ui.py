@@ -13,7 +13,8 @@ from pkmn.battle.state import ItemAction                  # noqa: E402
 from pkmn.core.pokemon import PokemonState                # noqa: E402
 from pkmn.game.battle_scene import BattleScene            # noqa: E402
 from pkmn.game.config import A, B, RIGHT                  # noqa: E402
-from pkmn.game.menus import BagScene, PartyScene, SummaryScene  # noqa: E402
+from pkmn.game.menus import (BagScene, PartyScene, PokedexScene,  # noqa: E402
+                             SummaryScene)
 from pkmn.game.menus.item_icons import item_icon          # noqa: E402
 from pkmn.game.scene import Game                          # noqa: E402
 
@@ -174,3 +175,41 @@ def test_each_game_has_its_own_save(tmp_path):
     assert json.loads(path.read_text())["state"]["map_id"] == "route_canopy"
     from pkmn.game.title import TitleScene
     assert not TitleScene(g)._has_save
+
+
+@needs_data
+def test_dex_numbers_are_national_or_the_regions_own(game, monkeypatch):
+    """`regional_numbers`: the place in the game's `dex`, on the summary and
+    in the Pokedex, and no number for one from somewhere else."""
+    st = game.state
+    st.regiondex = ["zubat", "pidgey"]
+    st.seen, st.caught = {"zubat", "pidgey", "rattata"}, set()
+    font, drawn = game.assets.font, []
+
+    class Font:
+        def __getattr__(self, name):
+            return getattr(font, name)
+
+        def render(self, text, *a):
+            drawn.append(text)
+            return font.render(text, *a)
+
+    monkeypatch.setattr(game.assets, "font", Font())
+
+    def shown(scene):
+        drawn.clear()
+        game.push(scene)
+        game.draw()
+        game.pop()
+        return [t for t in drawn if t.startswith("#")]
+
+    zubat = PokemonState.generate(game.data, "zubat", 5, rng=st.rng)
+    rattata = PokemonState.generate(game.data, "rattata", 5, rng=st.rng)
+    assert shown(SummaryScene(game, zubat)) == ["#041"]
+    names = [t.split()[0] for t in shown(PokedexScene(game))]
+    assert names == ["#016", "#019", "#041"]
+    game.manifest["features"] = {"regional_numbers": True}
+    assert shown(SummaryScene(game, zubat)) == ["#001"]
+    assert shown(SummaryScene(game, rattata)) == ["#---"]
+    names = [t.split()[0] for t in shown(PokedexScene(game))]
+    assert names == ["#001", "#002", "#---"]
