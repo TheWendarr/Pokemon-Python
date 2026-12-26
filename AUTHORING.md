@@ -40,6 +40,7 @@ yourgame/
   title/*.png        optional animated title-scene layers (see "title" below)
   ui/box.png         optional 9-slice art for text boxes (see "UI skin")
   ui/panel.png       optional 9-slice art for dark menu / battle panels
+  ui/boxes/<id>/     optional sets of both for the player to choose from
   battle/<biome>.png optional battle backdrop art (see "Battle presentation")
 ```
 
@@ -72,6 +73,7 @@ yourgame/
 | `types` | Opt-in extra types, e.g. `["fairy"]`. Omit for the Gen 5 chart. See [types and species patches](#types-and-species-patches). |
 | `species` | Per-game species patches, e.g. a new `evolves_to`. See [types and species patches](#types-and-species-patches). |
 | `on_continue` | A script that runs when a saved game is continued, before the player can move. For what an update adds to older saves: guard it with a flag, since it runs every time. |
+| `text_boxes` | Text boxes the player can choose from in the menu. See [text boxes to choose from](#text-boxes-to-choose-from). |
 | `title` | Optional title screen: `text`, `music` (default `title`), `art` (one still image), `hide_text`, and an animated `scene` (below). |
 
 The title `scene` is drawn at its own pixel `size` (default 256×192) and
@@ -1117,6 +1119,29 @@ drawing. `pkmn-lint` rejects unknown tokens and bad values, and warns
 when text and background contrast is under 4.5:1 (`panel_text` on
 `panel`, `panel_mid` and `panel_sel`; `box_text` on `box`).
 
+### Text boxes to choose from
+
+With two or more `text_boxes` in `game.json`, the pause menu has OPTIONS in
+place of CONTROLS. There the player picks how every window looks, and gets to
+the controls. A new game starts with the first one, and the choice is saved
+with the game.
+
+```json
+"text_boxes": [
+  {"id": "wood", "name": "Old wood",
+   "colors": {"box": [244, 234, 208], "box_text": [64, 48, 44],
+              "panel": [74, 48, 40]}},
+  {"id": "plain", "name": "Plain"}
+]
+```
+
+- `colors` takes the colour tokens of the theme above, laid over the game's own.
+- The art is `ui/boxes/<id>/box.png` and `ui/boxes/<id>/panel.png`, 9-slice as
+  above. A missing file falls back to the game's `ui/` art, then to the built-in
+  frame, so an entry with neither art nor colours is the game's usual look.
+- `pkmn-lint` checks the ids, the colours and their contrast, and warns about a
+  folder that isn't in the list.
+
 ## Battle presentation
 
 Battles are drawn on a painted backdrop (`pkmn/game/battle_fx.py`): a
@@ -1224,7 +1249,7 @@ pkmn-audio --render-wav out/wav   # audition as .wav
 ## Controls
 
 Input is expressed as logical actions — fully rebindable in-game from the CONTROLS
-screen in the pause menu, or by editing `controls.json`.
+screen in the pause menu (under OPTIONS if the game has one), or by editing `controls.json`.
 
 Defaults: arrows / WASD move; Z / Space confirm; X / Backspace / Escape cancel;
 Enter = Start; Right Shift = Select. F11 toggles fullscreen (reserved).

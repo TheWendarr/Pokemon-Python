@@ -18,7 +18,8 @@ from .party import HeldItemPicker
 from .townmap import TownMapScene
 from .phone import PhoneScene
 from .card import TrainerCardScene
+from .options import OptionsScene
 
 __all__ = ["nav_list", "PauseScene", "PartyScene", "SummaryScene", "PokedexScene", "BagScene", "PCScene", "ChoiceScene", "ShopScene", "ControlsScene", "BadgesScene", "FlyScene", "HeldItemPicker",
            "NameEntryScene", "TownMapScene", "PhoneScene",
-           "TrainerCardScene"]
+           "TrainerCardScene", "OptionsScene"]

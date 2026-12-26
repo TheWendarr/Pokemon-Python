@@ -37,7 +37,6 @@ from .config import A, B, DOWN, LOGICAL_H, LOGICAL_W, SCALE as S, START, UP
 from .ui import draw_cursor
 from .dialog import BOX_BORDER, BOX_BG, TEXT, draw_box
 from .scene import Scene
-from .state import GameState
 
 
 class TitleScene(Scene):
@@ -111,10 +110,7 @@ class TitleScene(Scene):
         if choice == "CONTINUE":
             self._launch(saved=True)
         else:  # NEW GAME
-            self.game.state = GameState.new_game(
-                self.game.data,
-                manifest=self.game.manifest,
-                seed=self.game._seed)
+            self.game.new_game_in(None)
             self._launch()
 
     def _continue(self, n: int) -> None:

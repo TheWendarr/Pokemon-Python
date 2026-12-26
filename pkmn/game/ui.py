@@ -13,7 +13,8 @@ PNGs to its folder:
     ui/panel.png   dark panel (menus, battle boxes)
 
 Coloured panels (battle buttons, type badges, the selected row) keep
-their own colour with either file.
+their own colour with either file. A game that lets the player choose a
+text box (text_boxes.py) has a set for each in ui/boxes/<id>/.
 
 A 9-slice image is split into a 3x3 grid of equal cells: corners are
 drawn as-is, edges and the centre are tiled to fill the frame. Draw it at
@@ -83,10 +84,13 @@ def _notched(surf, color, rect: pygame.Rect, step: int) -> None:
 class Skin:
     """Frame renderer with an optional per-game 9-slice override."""
 
-    def __init__(self, game_dir: str | None = None):
+    def __init__(self, game_dir: str | None = None, box: str = ""):
+        """`box`: the text box whose own art comes before the game's."""
         self._cache: dict[tuple, pygame.Surface] = {}
-        self.box_img = self._load(game_dir, "box.png")
-        self.panel_img = self._load(game_dir, "panel.png")
+        own = os.path.join("boxes", box) if box else ""
+        self.box_img, self.panel_img = (
+            (own and self._load(game_dir, os.path.join(own, name)))
+            or self._load(game_dir, name) for name in ("box.png", "panel.png"))
 
     @staticmethod
     def _load(game_dir, name):

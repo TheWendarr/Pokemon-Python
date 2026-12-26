@@ -1,5 +1,5 @@
 """The pause menu and the small screens it opens directly:
-controls, badges and the fly map."""
+controls, badges and the fly map. (OPTIONS is in options.py.)"""
 from __future__ import annotations
 
 import pygame
@@ -15,6 +15,7 @@ from .card import TrainerCardScene
 from .choice import ask
 from .common import nav_list
 from .dex import PokedexScene
+from .options import OptionsScene
 from .party import PartyScene
 from .phone import PhoneScene
 from .townmap import TownMapScene, fly_to, travel_words
@@ -27,6 +28,7 @@ _PAUSE_ACCENTS = {
     "POKEDEX":  (216,  72,  64),
     "BADGES":   (224, 160,  64),
     "CONTROLS": (136, 136, 160),
+    "OPTIONS":  (136, 136, 160),
     "FLY":      (168, 144, 240),
     "FAST TRAVEL": (168, 144, 240),
     "MAP":      ( 96, 192, 200),
@@ -52,8 +54,10 @@ class PauseScene(Scene):
             o for o, feat, default in (
                 ("POKEMON", "menu_party", True), ("BAG", "menu_bag", True),
                 ("SAVE", "saving", True), ("POKEDEX", "pokedex", True),
-                ("BADGES", "badges", False), ("CONTROLS", "controls", True))
+                ("BADGES", "badges", False))
             if game.feature(feat, default)) + (
+            ("OPTIONS",) if OptionsScene.wanted(game) else       # controls too
+            ("CONTROLS",) if game.feature("controls", True) else ()) + (
             ("MAP",) if game.feature("region_map", False) else ()) + (
             ("CARD",) if game.feature("trainer_card", False) else ()) + (
             ("POKETCH",) if poketch.has(game.state) else ()) + (
@@ -100,6 +104,8 @@ class PauseScene(Scene):
                 self.game.push(PhoneScene(self.game))
             elif pick == "CONTROLS":
                 self.game.push(ControlsScene(self.game))
+            elif pick == "OPTIONS":
+                self.game.push(OptionsScene(self.game))
             elif pick == "POKEMON":
                 self.game.push(PartyScene(self.game))
             elif pick == "BAG":

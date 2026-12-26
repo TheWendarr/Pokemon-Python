@@ -22,6 +22,11 @@ All user-visible changes are documented here.
   text is on screen, and the opposing trainer breathes too. Creatures drawn in
   the air drift over a shadow, and a Pokémon hops when it leaves its ball.
 
+### Text boxes to choose from
+- A game can list several `text_boxes` in game.json, each with its own window art
+  and colours. The pause menu then has OPTIONS, where the player picks one and
+  finds the controls. The choice is kept in the save.
+
 ### Window art
 - A game's `ui/panel.png` replaces only the dark panel. Battle buttons, type
   badges and the selected row used to lose their colours to it.
