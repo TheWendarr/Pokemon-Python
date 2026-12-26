@@ -224,6 +224,9 @@ class TimelineMixin:
                     self.steps.append({"kind": "appear", **step})
                     self._say(f"A wild {name} appeared!")
                 else:                                # trainer sends a ball
+                    if self.last_music and d.get("bench") == 0:
+                        self.steps.append({"kind": "music",
+                                           "name": self.last_music})
                     self._say(f"{name} was sent out!")
                     self.steps.append({"kind": "throw", **step})
             elif t == E.CATCH_ATTEMPT:
@@ -244,6 +247,7 @@ class TimelineMixin:
             else:
                 self._say(format_event(ev))
 
+    last_music = None        # song for a trainer's last Pokemon
     _gusted = False          # one gust per end-of-turn weather damage
 
     def _move_sheets(self, move_id):
@@ -716,6 +720,10 @@ class TimelineMixin:
                 self._add_banner(step)
                 if step.get("looks"):
                     self.shown[step["side"]] = (step["looks"], step["name"])
+                self.cur = None
+                continue
+            elif kind == "music":
+                self.game.audio.play_music(step["name"])
                 self.cur = None
                 continue
             elif kind == "gust":

@@ -16,12 +16,13 @@ with `trainer_class`; whatever the trainer gives itself wins.
     items      what they use in battle
     prize      money per level of the last Pokemon in the party
     music, victory   songs
+    last_music       takes over from `music` with the last Pokemon sent out
     leader     true: Pokemon sent against them grow fonder of the player
 """
 from __future__ import annotations
 
 KEYS = {"title", "sprite", "portrait", "ai", "style", "items", "prize",
-        "music", "victory", "leader"}
+        "music", "last_music", "victory", "leader"}
 PRIZE = 100                     # for a trainer whose class has no `prize`
 
 
@@ -35,7 +36,8 @@ def fill(game, battle: dict) -> dict:
     from .script import party_entries
     out = dict(battle)
     cls = known(game.manifest).get(out.pop("trainer_class", None)) or {}
-    for k in ("ai", "style", "items", "music", "victory", "leader"):
+    for k in ("ai", "style", "items", "music", "last_music", "victory",
+              "leader"):
         if cls.get(k) and not out.get(k):
             out[k] = cls[k]
     if not (out.get("portrait") or out.get("sprite")):

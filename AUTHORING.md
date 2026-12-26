@@ -494,15 +494,15 @@ holds what trainers of a kind have in common:
 "trainer_classes": {
   "gym-leader": {"title": "Leader", "style": "setup", "prize": 120,
                  "items": "hyper-potion:2", "music": "battle_leader",
-                 "leader": true},
+                 "last_music": "battle_leader_last", "leader": true},
   "youngster":  {"title": "Youngster", "sprite": "npc-youngster",
                  "ai": "basic", "prize": 16}}
 ```
 
 A class may set `title` (goes before the name in battle), `sprite`,
-`portrait`, `ai`, `style`, `items`, `music`, `victory`, `leader` (Pokémon sent
-out against a gym leader grow friendlier) and `prize`: money per level of the
-last Pokémon in the party. Whatever a trainer sets itself wins. A `battle`
+`portrait`, `ai`, `style`, `items`, `music`, `last_music`, `victory`, `leader`
+(Pokémon sent out against a gym leader grow friendlier) and `prize`: money per
+level of the last Pokémon in the party. Whatever a trainer sets itself wins. A `battle`
 step in a script takes `trainer_class` and `style` too, and a partner `style`.
 
 `rematch` lets a beaten trainer fight again, with a list of later parties
@@ -762,9 +762,10 @@ move for free.
 **World / NPC**
 `warp {map, x, y, facing}`, `move_npc {name, to}`, `face_npc {name, facing}`, `hide_npc`,
 `move_route`, `screen {kind, color, frames, alpha}`,
-`battle {trainer, party, prize, flag, format?, music?, victory?, portrait?}` — `music`
-and `victory` name the battle song and win fanfare (defaults:
+`battle {trainer, party, prize, flag, format?, music?, last_music?, victory?, portrait?}` —
+`music` and `victory` name the battle song and win fanfare (defaults:
 `battle_trainer` and `victory_trainer`, falling back to `victory`);
+`last_music` takes over when the trainer sends in the last of their Pokémon;
 `portrait` names the trainer art (see "Trainer art")
 
 **Trainer art**
@@ -1152,7 +1153,10 @@ Built-in songs: `title`, `town`, `route`, `battle_wild`, `battle_trainer`, `vict
 
 Battles also look for `victory_wild` / `victory_trainer` and fall back to
 `victory`. A trainer object or `battle` step can name any song as its
-`music` (a boss theme, say).
+`music` (a boss theme, say), and another as `last_music`: it starts when they
+have no other Pokémon left to send in. A trainer with a single Pokémon keeps
+`music`, and so does one in a double battle until a fallen Pokémon's place is
+taken by the last on the bench.
 
 **Songbook.** A game can ship its own synthesized music as data in
 `<game>/audio/songs.json`; its songs override built-ins of the same name

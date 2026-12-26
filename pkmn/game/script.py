@@ -485,6 +485,7 @@ class ScriptRunner:
                                        style=b.get("style", ""),
                                        leader=bool(b.get("leader")),
                                        music=b.get("music") or None,
+                                       last_music=b.get("last_music") or None,
                                        victory=b.get("victory") or None,
                                        portrait=(b.get("portrait")
                                                  or b.get("sprite") or None)))

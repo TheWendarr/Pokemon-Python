@@ -72,6 +72,7 @@ class Trainer(Npc):
         self.before = spawn.before
         self.after = spawn.after
         self.music = getattr(spawn, "music", "")
+        self.last_music = getattr(spawn, "last_music", "")
         self.format = getattr(spawn, "format", "single")
         self.partner = getattr(spawn, "partner", "")
         self.items = getattr(spawn, "items", "")

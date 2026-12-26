@@ -85,6 +85,7 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
                  trainer_name: str | None = None, weather: str | None = None,
                  backdrop: str | None = None, format: str = "single",
                  music: str | None = None, victory: str | None = None,
+                 last_music: str | None = None,
                  portrait: str | None = None, flees: bool = False,
                  items=None, ai: str = "", owners: list | None = None,
                  partner: dict | None = None, style: str = "",
@@ -93,7 +94,8 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
         (contract.TRAINER_AI, `style`: TRAINER_STYLES). `leader`: a gym
         leader, whom it means something to face. `owners`: which of two foes each party
         member belongs to. `partner`: who fights at the player's side
-        (partners.py), always two on two."""
+        (partners.py), always two on two. `last_music`: the song from the
+        moment a trainer sends in the last of several Pokemon."""
         super().__init__(game)
         self.partner = partner or None
         # the opposing trainer's battle art (assets.trainer_portrait):
@@ -199,6 +201,9 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
         below = game.scenes[-1] if game.scenes else None
         self.intro_focus = getattr(below, "player_screen_pos", lambda: None)()
         self._enqueue_intro(trainer_name)
+        # set after the intro: whoever brings one Pokemon keeps `music`
+        if not wild and game.audio.has_music(last_music or ""):
+            self.last_music = last_music
 
     def _trainer_ai(self, side, items, ai: str, style: str = ""):
         smart = (ai or self.game.setting("trainer_ai", "basic")) == "smart"

@@ -82,9 +82,10 @@ def warp_to(map_id, marker, facing):
 
 # ── battles and Pokémon ──────────────────────────────────────────────
 def battle(name, party, flag_=None, prize=0, fmt="single", music=None,
-           victory="victory_boss"):
+           victory="victory_boss", last_music=None):
     """A scripted battle. Story battles are boss fights: they take a boss
-    `music` and the boss victory fanfare (victory=None for the default)."""
+    `music` and the boss victory fanfare (victory=None for the default).
+    `last_music` takes over when they send out their last Pokemon."""
     b = {"trainer": name, "party": party, "prize": prize}
     if flag_:
         b["flag"] = flag_
@@ -92,6 +93,8 @@ def battle(name, party, flag_=None, prize=0, fmt="single", music=None,
         b["format"] = fmt
     if music:
         b["music"] = music
+    if last_music:
+        b["last_music"] = last_music
     if victory:
         b["victory"] = victory
     return {"battle": b}

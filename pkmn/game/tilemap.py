@@ -64,6 +64,7 @@ class TrainerSpawn:
     phone: str = ""                # phone.json entry they offer to swap
     trainer_class: str = ""        # game.json trainer_classes
     style: str = ""                # contract.TRAINER_STYLES
+    last_music: str = ""           # battle song for their last Pokemon
 
 
 @dataclass
@@ -215,7 +216,8 @@ class TileMap:
                     p.get("format", "single"), p.get("partner", ""),
                     p.get("items", ""), p.get("ai", ""),
                     p.get("rematch", ""), p.get("phone", ""),
-                    p.get("trainer_class", ""), p.get("style", "")))
+                    p.get("trainer_class", ""), p.get("style", ""),
+                    p.get("last_music", "")))
             elif obj.name in ("item", "hidden_item", "boulder", "berry_plot",
                               "honey_tree"):
                 self.things.append(ThingSpawn(

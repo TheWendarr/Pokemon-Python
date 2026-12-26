@@ -32,6 +32,8 @@ All user-visible changes are documented here.
   border may also be animated, or a tile the map uses nowhere else.
 
 ### Trainers and gyms
+- `last_music` on a trainer, a `battle` step or a trainer class: the song that
+  takes over when they send in their last Pokémon.
 - Smart trainers switch in double battles, send in who does best against both
   foes, and keep Earthquake and the like from hurting their partner.
 - `trainer_classes` in game.json: title, sprite, AI, items, music and prize
