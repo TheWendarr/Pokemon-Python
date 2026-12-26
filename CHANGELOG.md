@@ -4,6 +4,28 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Trainer banner
+- A picture `trainers/<name>-banner.png` beside a trainer's art shows them large
+  in front of a banner when the battle starts. The "wants to battle!" text waits
+  for a press; then the trainer is swiped off, the banner shrinks away and the
+  first Pokémon is sent out.
+
+### Battle backdrops and idle movement
+- A battle looks like the spot it starts on: a tile can name its own
+  `battle_bg`, and battles while surfing are on open water. The kit writes it
+  from `Look.battle_bgs`.
+- New backdrop `beach`. Games can add versions of any backdrop, such as
+  `field-dry`, with a picture `battle/field-dry.png`.
+- A backdrop picture may leave its sky transparent; the engine's sky shows
+  there and follows the weather. Platforms take the picture's ground colour.
+- Battlers breathe from the chest up instead of being squashed, also while
+  text is on screen, and the opposing trainer breathes too. Creatures drawn in
+  the air drift over a shadow, and a Pokémon hops when it leaves its ball.
+
+### Window art
+- A game's `ui/panel.png` replaces only the dark panel. Battle buttons, type
+  badges and the selected row used to lose their colours to it.
+
 ### Regional Pokédex numbers
 - Feature `regional_numbers` counts Pokémon by their place in the game's `dex`
   list on their summary and in the Pokédex, instead of by National number.

@@ -9,6 +9,11 @@ and a banded ground. A game can replace any biome with its own picture:
 
     battle/<biome>.png     e.g. battle/forest.png (256x192 or 1024x768)
 
+and add versions of one for other places: `battle_bg: field-dry` shows
+battle/field-dry.png. Where a picture is transparent, the sky above is
+painted and follows the weather. The platforms take the picture's own
+ground colour.
+
 Move effects follow docs/ANIMATIONS.md. They are drawn from the sprite
 sheets in pkmn/game/fx/ (rendered by tools/make_battle_fx.js with
 codixel): physical moves burst on the target at the lunge's contact
@@ -27,7 +32,9 @@ import random
 
 import pygame
 
+from .battle_timing import _BACKDROPS
 from .config import LOGICAL_H, LOGICAL_W, SCALE as S
+from .contract import battle_bg_base
 
 AW, AH = LOGICAL_W // S, LOGICAL_H // S      # art resolution (256 x 192)
 HORIZON = 70                                  # art-pixel row of the horizon
@@ -41,6 +48,7 @@ PLATFORM = {"foe": (190, 84, 104, 22), "player": (66, 136, 140, 30)}
 DOUBLE_PLATFORMS = {"foe": [(222, 80, 76, 16), (164, 86, 76, 16)],
                     "player": [(48, 128, 92, 20), (112, 136, 100, 22)]}
 
+_WATER = _BACKDROPS["water"][1]
 FX_DUR = 30                                   # frames of a move effect
 
 _cache: dict[tuple, pygame.Surface] = {}
@@ -68,13 +76,19 @@ def backdrop(biome: str, sky, ground, *, game_dir: str | None = None,
     hit = _cache.get(key)
     if hit is not None:
         return hit
-    custom = _custom(game_dir, biome)
+    custom = _picture(game_dir, biome)
+    biome = battle_bg_base(biome)
     if custom is not None:
-        out = custom
+        out = pygame.Surface((LOGICAL_W, LOGICAL_H))
+        if custom.get_at((LOGICAL_W // 2, 0))[3] < 255:    # its sky is open
+            art = pygame.Surface((AW, AH))
+            _open_sky(art, biome, tuple(sky), random.Random(biome))
+            out.blit(pygame.transform.scale(art, (LOGICAL_W, LOGICAL_H)),
+                     (0, 0))
+        out.blit(custom, (0, 0))
         if platforms:
             art = pygame.Surface((AW, AH), pygame.SRCALPHA)
             _platforms(art, biome, ground, platforms)
-            out = out.copy()
             out.blit(pygame.transform.scale(art, (LOGICAL_W, LOGICAL_H)),
                      (0, 0))
     else:
@@ -89,17 +103,49 @@ def backdrop(biome: str, sky, ground, *, game_dir: str | None = None,
     return out
 
 
-def _custom(game_dir, biome):
+_pictures: dict[tuple, pygame.Surface | None] = {}
+
+
+def _picture(game_dir, biome):
+    """The game's own picture of a backdrop at screen size, or None. A
+    version without one ("field-dry") has the plain backdrop's."""
     if not game_dir:
         return None
-    path = os.path.join(game_dir, "battle", f"{biome}.png")
-    if not os.path.exists(path):
+    key = (game_dir, biome)
+    if key not in _pictures:
+        img = None
+        for name in dict.fromkeys((biome, battle_bg_base(biome))):
+            path = os.path.join(game_dir, "battle", f"{name}.png")
+            if os.path.exists(path):
+                try:
+                    img = pygame.transform.scale(
+                        pygame.image.load(path), (LOGICAL_W, LOGICAL_H))
+                    break
+                except pygame.error:
+                    pass
+        _pictures[key] = img
+    return _pictures[key]
+
+
+_grounds: dict[tuple, tuple] = {}
+
+
+def picture_ground(biome: str, game_dir) -> tuple | None:
+    """The ground colour of the game's own picture where the platforms
+    stand, or None when the backdrop is painted here."""
+    img = _picture(game_dir, biome)
+    if img is None:
         return None
-    try:
-        img = pygame.image.load(path)
-    except pygame.error:
-        return None
-    return pygame.transform.scale(img, (LOGICAL_W, LOGICAL_H))
+    key = (game_dir, biome)
+    if key not in _grounds:
+        spots = []
+        for cx, cy, w, h in PLATFORM.values():
+            r = pygame.Rect(0, 0, w * S // 2, h * S // 2)
+            r.center = (cx * S, cy * S)
+            spots.append(pygame.transform.average_color(
+                img, r.clip(img.get_rect()))[:3])
+        _grounds[key] = mix(*spots, 0.5)
+    return _grounds[key]
 
 
 def _paint(s, biome, sky, ground) -> None:
@@ -110,14 +156,17 @@ def _paint(s, biome, sky, ground) -> None:
     if biome == "indoor":
         _indoor(s, sky, ground)
         return
-    _sky(s, sky)
-    if biome in ("field", "forest", "mountain", "snow", "sand", "water"):
-        _clouds(s, sky, rng, few=biome == "sand")
+    _open_sky(s, biome, sky, rng)
     horizon = {"field": _hills, "forest": _treeline, "sand": _dunes,
-               "snow": _peaks, "mountain": _peaks, "water": _sea}
+               "beach": _shore, "snow": _peaks, "mountain": _peaks, "water": _sea}
     horizon.get(biome, _hills)(s, sky, ground, rng)
     if biome != "water":
         _ground(s, ground, rng, tufts=biome in ("field", "forest"))
+
+
+def _open_sky(s, biome, sky, rng) -> None:
+    _sky(s, sky)
+    _clouds(s, sky, rng, few=biome == "sand")
 
 
 def _sky(s, sky) -> None:
@@ -184,6 +233,19 @@ def _dunes(s, sky, ground, rng) -> None:
         s.fill(col, (x0, HORIZON - h, w, h + 4))
         s.fill(shade(col, 0.12), (x0, HORIZON - h, w, 2))
     _ridge(s, shade(ground, -0.08), HORIZON + 3, 5, 80, 0.2, rng)
+
+
+def _shore(s, sky, ground, rng) -> None:
+    """The sea along the horizon, breaking on the near sand."""
+    water, top = _WATER, HORIZON - 6
+    s.fill(shade(sky, 0.4), (0, top, AW, 1))
+    s.fill(water, (0, top + 1, AW, 10))
+    s.fill(shade(water, 0.25), (0, top + 6, AW, 4))
+    for _ in range(26):
+        x, y = rng.randrange(AW), top + rng.randrange(2, 7)
+        s.fill(shade(water, 0.45), (x, y, rng.randrange(3, 8), 1))
+    s.fill((244, 252, 252), (0, top + 9, AW, 1))
+    s.fill(shade(ground, -0.14), (0, top + 10, AW, 4))
 
 
 def _peaks(s, sky, ground, rng) -> None:

@@ -102,17 +102,32 @@ def wild_reveal(t: int) -> float:
 
 
 # ── 1.4 idle breathing ───────────────────────────────────────────────
-BREATH_HALF = 30
+BREATH = 84                      # one breath
+BREATH_IN = (22, 54)             # the chest is up from, until
+HEAD_LAG = 7                     # the head follows it, both ways
+HOVER = 128                      # one rise and fall of a floating battler
+HOVER_PX = 4
 
 
-def breath(t: int, *, foe: bool = False, asleep: bool = False) -> int:
-    """1 when the sprite is squashed 1 px shorter (and 1 px wider), else
-    0. The foe runs 15 f out of phase; a sleeping battler at half speed."""
+def breath(t: int, *, foe: bool = False, asleep: bool = False) -> tuple[int, int]:
+    """(chest, head): how many px each is raised, 0 or 1, the head a moment
+    after the chest. The foe is half a breath out of phase, and whoever
+    sleeps breathes at half speed."""
     if asleep:
         t //= 2
     if foe:
-        t += BREATH_HALF // 2
-    return (t // BREATH_HALF) % 2
+        t += BREATH // 2
+    u, (up, down) = t % BREATH, BREATH_IN
+    return int(up <= u < down), int(up <= u - HEAD_LAG < down)
+
+
+def hover(t: int, *, foe: bool = False, asleep: bool = False) -> int:
+    """px a floating battler is off the ground, 0 to 4 in a slow sine."""
+    if asleep:
+        t //= 2
+    if foe:
+        t += HOVER // 2
+    return round(HOVER_PX / 2 * (1 - math.cos(2 * math.pi * t / HOVER)))
 
 
 # ── 1.6 taking a hit ─────────────────────────────────────────────────

@@ -67,7 +67,8 @@ Then: **Trainer entry (1.2)** or **Wild appearance (1.3)**.
    silhouette at 40 % scale, anchored at its feet. It scales to 100 % with
    ease-out and slightly overshoots to 105 % on frame 10, settling on
    frame 14. The white fades to full colour over frames 6–14. Its cry
-   plays on the first frame of the scale-up.
+   plays on the first frame of the scale-up. Once it is out it does one
+   **hop** (6.3).
 6. **Info box slides in** (New, 12 f): the foe's HP box slides in from
    the left edge with ease-out. The player's slides in from the right.
 
@@ -91,11 +92,27 @@ ring, staggered 3 f apart.
 
 ### 1.4 Idle breathing (Exists, code)
 
-While waiting for input, both battlers breathe. The sprite is squashed
-1 px shorter and stretched 1 px wider for 30 f, then back for 30 f, with
-the bottom edge fixed so the feet stay planted. Foe and player run out of
-phase by 15 f so they never move together. The breathing pauses during
-any other animation on that battler.
+Whenever nothing else is happening, message text included, everyone on
+the field moves a little (`pkmn/game/idle.py`). The sprites are still
+pictures, so the movement is made from their rows: a pixel row is repeated
+at the waist and at the neck, never rescaled, and the feet stay planted.
+
+| Frames | What happens |
+|---|---|
+| 0–22 | As drawn. |
+| 22 | The chest rises 1 px. |
+| 29 | The head follows, 1 px more. |
+| 54 | The chest sinks. |
+| 61–84 | The head sinks after it, then the next breath. |
+
+Foe and player are half a breath (42 f) apart so they never move together,
+and a sleeping battler breathes at half speed. The breathing stops during
+any other animation. The opposing trainer breathes the same way while
+their art is on show.
+
+Creatures drawn in the air (`idle.FLOATERS`) drift instead: 0–4 px up and
+down in a 128 f sine, over a small shadow that shrinks as they rise. This
+one carries on during attacks and messages.
 
 ### 1.5 Attack lunge (Exists, code)
 

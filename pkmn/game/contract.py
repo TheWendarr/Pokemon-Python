@@ -76,6 +76,9 @@ TILE_FLAGS: set[str] = {
     *SIDE_STAIRS.values(),   # sideways stairs: carry the walker up and down
     *DIR_BLOCK_FLAGS.values(),   # per-direction (partial) passability
 }
+# Tile properties that hold a name, not a flag.
+#   battle_bg: the backdrop of a battle that starts on this tile
+TILE_NAMES: set[str] = {"battle_bg"}
 TILE_META: set[str] = {"id", "width", "height", "frames", "type", "name"}
 
 # Render-only tile properties (do not affect collision/behaviour).
@@ -89,7 +92,8 @@ ELEVATION_LAYER: str = "elevation"
 ELEVATION_PROPS: set[str] = {"elev", "stairs", "stairs_style", "elev_any"}
 
 # Every property the linter accepts on a tileset tile.
-TILE_PROPS: set[str] = TILE_FLAGS | RENDER_FLAGS | ELEVATION_PROPS
+TILE_PROPS: set[str] = (TILE_FLAGS | TILE_NAMES | RENDER_FLAGS
+                        | ELEVATION_PROPS)
 
 # Maps are multi-layer (engine_version >= 2). All tile layers are drawn
 # bottom-to-top; tiles flagged `over` draw in a second pass above the
@@ -109,6 +113,23 @@ CAPABILITY_FLAGS: set[str] = {c.value for c in Capability}
 # describe a seamless overworld (see docs/ENGINE_PHILOSOPHY.md); a map
 # with no connections is a discrete, warp-linked map.
 DIRECTIONS: tuple[str, ...] = ("north", "south", "east", "west")
+
+# Battle backdrops (pkmn/game/battle_fx.py): a map's `battle_bg`, or a
+# tile's. "<backdrop>-<name>" ("field-dry") is a game's own version of
+# one: its picture is battle/<backdrop>-<name>.png, and the moves that
+# look at the ground (Nature Power, Camouflage) see the plain backdrop.
+BATTLE_BGS: tuple[str, ...] = ("field", "forest", "cave", "water", "sand",
+                               "beach", "snow", "mountain", "indoor")
+# Maps with one of these have it all over: their tiles and water don't
+# change it.
+ENCLOSED_BGS: tuple[str, ...] = ("cave", "indoor")
+
+
+def battle_bg_base(name: str) -> str:
+    """The backdrop a `battle_bg` is a version of ("field-dry": "field")."""
+    return str(name).partition("-")[0]
+
+
 MAP_PROPS: set[str] = (
     {"weather", "border", "encounter_chance", "music", "battle_bg",
      "heal_point",      # JSON {map, tile}: whiteout respawn override for this map

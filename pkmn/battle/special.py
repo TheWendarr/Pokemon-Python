@@ -75,6 +75,7 @@ TERRAIN = {
     "cave": ("rock-slide", "flinch", "rock"),
     "water": ("hydro-pump", ("attack", -1), "water"),
     "sand": ("earthquake", ("accuracy", -1), "ground"),
+    "beach": ("earthquake", ("accuracy", -1), "ground"),
     "mountain": ("rock-slide", "flinch", "rock"),
     "snow": ("blizzard", "freeze", "ice")}
 INDOORS = ("tri-attack", "paralysis", "normal")

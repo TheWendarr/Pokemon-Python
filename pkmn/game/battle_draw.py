@@ -8,7 +8,7 @@ import pygame
 
 from ..battle.state import P1, P2
 from ..core.ids import Status
-from . import anim, battle_fx, daytime, ui
+from . import anim, battle_fx, daytime, idle, ui
 from .battle_doubles import side_of
 from .battle_effects import OPEN_AT, outline, silhouette
 from .battle_timing import (_BACKDROPS, BALL_D, CATCH_ABSORB,
@@ -17,6 +17,7 @@ from .battle_timing import (_BACKDROPS, BALL_D, CATCH_ABSORB,
                             INTRO_DUR, INTRO_FLASH, INTRO_OPEN, LUNGE_AMP,
                             LUNGE_DUR, LUNGE_HIT, PLAYER_BOX, THROW_ARC)
 from .config import LOGICAL_H, LOGICAL_W, SCALE as S
+from .contract import battle_bg_base
 from .dialog import (BOX_BORDER, draw_more_marker, draw_panel,
                      draw_status_badge, draw_type_badge, fit_text,
                      PANEL_DARK, PANEL_SEL, status_badge_width, TYPE_PALETTE)
@@ -40,6 +41,23 @@ def lunge_offset(t: int) -> float:
         u = (t - 11) / (LUNGE_DUR - 11)
         return 1 - (4 * u ** 3 if u < 0.5 else 1 - (-2 * u + 2) ** 3 / 2)
     return 0.0
+
+
+def _floor_shadow(img, lean: float = 0.62, squash: float = 0.24):
+    """The shadow a standing figure throws back and to the right: its
+    outline laid over the floor, one flat tone on the 1x grid."""
+    w, h = img.get_width() // S, img.get_height() // S
+    mask = pygame.mask.from_surface(pygame.transform.scale(img, (w, h)))
+    row = mask.to_surface(setcolor=(0, 0, 0, 255), unsetcolor=(0, 0, 0, 0))
+    out = pygame.Surface((w + int(h * lean) + 1, int(h * squash) + 1),
+                         pygame.SRCALPHA)
+    for y in range(h):
+        up = h - 1 - y
+        out.blit(row, (int(up * lean), out.get_height() - 1 - int(up * squash)),
+                 (0, y, w, 1))
+    out.set_alpha(105)
+    return pygame.transform.scale(out, (out.get_width() * S,
+                                        out.get_height() * S))
 
 
 # Where a status / stat / heal sheet sits on a battler, as fractions of
@@ -67,7 +85,8 @@ class DrawMixin:
         """The painted biome backdrop (battle_fx), sky recoloured by the
         weather, with platforms in singles, under the day/night wash."""
         sky, ground = self._sky_colors(self.sky_weather)
-        biome = self.backdrop if self.backdrop in _BACKDROPS else "field"
+        biome = (self.backdrop if battle_bg_base(self.backdrop) in _BACKDROPS
+                 else "field")
         layout = "double" if self.doubles else "single"
         slide = self._platform_slide()
         game_dir = getattr(self.game, "game_dir", None)
@@ -156,11 +175,15 @@ class DrawMixin:
         self._draw_weather(surf)
         self._crit_shake(surf)
         self._draw_banners(surf)                     # under the info boxes
-        if self.doubles:
+        if (getattr(self, "banner_art", None) is not None
+                and (self._portrait_slide() < 1.0 or self._banner_open() > 0)):
+            pass                                     # the trainer's moment
+        elif self.doubles:
             self._draw_doubles_info(surf)
         else:
             self._draw_info(surf, P2, self._info_rect(P2))
             self._draw_info(surf, P1, self._info_rect(P1), numbers=True)
+        self._draw_banner_intro(surf)                # over all but the text
         rect = pygame.Rect(4 * S, LOGICAL_H - 52 * S, LOGICAL_W - 8 * S, 48 * S)
         draw_panel(surf, rect, PANEL_DARK, BOX_BORDER, radius=5 * S)
         if self.mode in ("anim", "done"):
@@ -183,14 +206,9 @@ class DrawMixin:
         """The opposing trainer's art standing on the foe's platform; it
         slides off to the right (portrait_off 0 -> 1) and back."""
         img = getattr(self, "portrait", None)
-        if img is None:
+        if img is None or getattr(self, "banner_art", None) is not None:
             return
-        off = self.portrait_off
-        a = self.anim
-        if a and a.get("type") == "trainer_slide":
-            u = min(1.0, a["t"] / max(1, a["dur"]))
-            k = anim.ease_out(u) if a["to"] < a["from"] else u * u
-            off = a["from"] + (a["to"] - a["from"]) * k
+        off = self._portrait_slide()
         if off >= 1.0:
             return
         if self.doubles:
@@ -198,9 +216,64 @@ class DrawMixin:
             ax, ay = (x0 + x1) // 2, max(y0, y1)
         else:
             ax, ay = self._anchor(P2)
+        img = self._trainer_pose(img)
         w, h = img.get_size()
         x = ax - w // 2 + int(off * (LOGICAL_W - ax + w // 2))
         surf.blit(img, (x, ay - h))
+
+    def _portrait_slide(self) -> float:
+        """How far the trainer's art is off its spot, 0..1, mid-slide too."""
+        a = self.anim
+        if a and a.get("type") == "trainer_slide":
+            u = min(1.0, a["t"] / max(1, a["dur"]))
+            k = anim.ease_out(u) if a["to"] < a["from"] else u * u
+            return a["from"] + (a["to"] - a["from"]) * k
+        return self.portrait_off
+
+    BANNER_TOP = 8 * S             # field showing above the banner
+
+    def _banner_open(self) -> float:
+        """How much of its height the trainer's banner has, 0..1."""
+        a = self.anim
+        if a and a.get("type") == "banner_size":
+            u = anim.ease_out(min(1.0, a["t"] / max(1, a["dur"])))
+            return a["from"] + (a["to"] - a["from"]) * u
+        return self.banner_size
+
+    def _draw_banner_intro(self, surf) -> None:
+        """A trainer with a banner picture: a strip across the top of the
+        screen, and the trainer full size in front of it and of the field,
+        feet just above the text box. The trainer is swiped off to the
+        right, then the banner shrinks to a line and is gone; when they
+        lose it opens again and they come back."""
+        strip = getattr(self, "banner_art", None)
+        if strip is None:
+            return
+        w, h = strip.get_size()
+        tall = round(h * self._banner_open() / S) * S
+        if tall > 0:
+            if tall != h:
+                strip = pygame.transform.scale(strip, (w, tall))
+            surf.blit(strip, (0, self.BANNER_TOP + (h - tall) // 2 // S * S))
+        off = self._portrait_slide()
+        if off >= 1.0:
+            return
+        img, (w, h) = self.portrait, self.portrait.get_size()
+        x = (LOGICAL_W - w) // 2 + int(off * (LOGICAL_W + w) / 2)
+        feet = LOGICAL_H - 53 * S
+        if self._portrait_shadow is None:
+            self._portrait_shadow = _floor_shadow(img)
+        shadow = self._portrait_shadow
+        surf.blit(shadow, (x, feet - shadow.get_height()))
+        img = self._trainer_pose(img)
+        surf.blit(img, (x, feet - img.get_height()))
+
+    def _trainer_pose(self, img):
+        """The trainer's art, breathing while they stand there."""
+        a = self.anim
+        if a and a.get("type") == "trainer_slide":
+            return img
+        return idle.breathe(img, self.t, foe=True, build=idle.PERSON)
 
     def _draw_msg(self, surf, rect) -> None:
         font = self.game.assets.font
@@ -532,6 +605,10 @@ class DrawMixin:
             img, lift, squash = self._appear_img(side, img)
             y -= lift * S
             busy = self.t - self.appear[side] < anim.WILD_DUR
+        elif self.t - self.landed.get(side, -99) < anim.HOP_DUR:
+            lift, squash = anim.hop(self.t - self.landed[side])
+            y -= lift * S                            # out of the ball: a hop
+            busy = True
         if a and a.get("type") == "recall" and a.get("side") == side:
             _beam, k = anim.recall(a["t"])          # 1.9: red, shrinking
             if k <= 0:
@@ -575,11 +652,17 @@ class DrawMixin:
         if (mine and self.doubles and side == (P1, self.pick_slot)
                 and self.mode in ("menu", "moves", "d_target")):
             y -= S if (self.t // 12) % 2 else 0      # whose command it is
-        elif (not busy and a is None and prog == 0
-              and self.mode in ("menu", "moves", "d_target")):
-            asleep = (self.display_mon.get(side) or self._mon(side)
-                      ).state.status == Status.SLEEP
-            squash = anim.breath(self.t, foe=not mine, asleep=asleep)
+        else:                                        # 1.4 idle
+            bp = self.display_mon.get(side) or self._mon(side)
+            asleep = bp.state.status == Status.SLEEP
+            if idle.floats(self._identity(side, bp)[0]):
+                lift = anim.hover(self.t, foe=not mine, asleep=asleep)
+                if scale == 1.0 and prog == 0 and side not in self.appear:
+                    idle.shadow(surf, x + sw // 2, pos[1] + sh, sw, lift)
+                y -= int(lift * (1 - prog)) * S
+            elif not busy and a is None and prog == 0:
+                img = idle.breathe(img, self.t, foe=not mine, asleep=asleep)
+                y -= img.get_height() - sh
         if white:
             img = silhouette(img, (255, 255, 255))
         if scale != 1.0:                             # materialise / absorb

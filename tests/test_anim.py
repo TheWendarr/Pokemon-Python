@@ -54,9 +54,15 @@ def test_intro_flashes_shutters_and_platforms():
 def test_wild_reveal_and_breathing():
     assert anim.wild_reveal(anim.WILD_SLIDE) == 0
     assert anim.wild_reveal(anim.WILD_SLIDE + anim.WILD_REVEAL) == 1
-    assert [anim.breath(t) for t in (0, 29, 30, 59, 60)] == [0, 0, 1, 1, 0]
-    assert anim.breath(15, foe=True) == 1                        # 15 f apart
-    assert anim.breath(30, asleep=True) == 0 and anim.breath(60, asleep=True) == 1
+    assert [anim.breath(t) for t in (0, 21, 22, 29, 53, 54, 61, 84)] == \
+        [(0, 0), (0, 0), (1, 0), (1, 1), (1, 1), (0, 1), (0, 0), (0, 0)]
+    # the foe is half a breath behind, a sleeper breathes at half speed
+    assert anim.breath(30) == (1, 1) and anim.breath(30, foe=True) == (0, 0)
+    assert anim.breath(30, asleep=True) == (0, 0)
+    assert anim.breath(60, asleep=True) == (1, 1)
+    lifts = [anim.hover(t) for t in range(anim.HOVER)]
+    assert lifts[0] == 0 and max(lifts) == anim.HOVER_PX == lifts[64]
+    assert all(abs(a - b) <= 1 for a, b in zip(lifts, lifts[1:]))
 
 
 def test_hit_reaction_frames():
