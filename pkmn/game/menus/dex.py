@@ -8,14 +8,15 @@ from ..config import A, B, LOGICAL_H, LOGICAL_W, SCALE as S
 from ..dialog import (BOX_BORDER, draw_panel, draw_type_badge, PANEL_DARK,
                       PANEL_MID, PANEL_SEL)
 from ..scene import Scene
-from .common import nav_list
+from .common import dex_place, nav_list
 from .summary import SummaryScene
 
 
 class PokedexScene(Scene):
-    """Pokedex: the region roster in national-dex order with seen/caught
-    status, plus running totals. Owned entries show OWN; merely seen show
-    the name; unseen show dashes (as the games do)."""
+    """Pokedex: the region roster in the order of its numbers (see
+    common.dex_place) with seen/caught status, plus running totals. Owned
+    entries show OWN; merely seen show the name; unseen show dashes (as the
+    games do)."""
     translucent = True
 
     def __init__(self, game):
@@ -23,11 +24,7 @@ class PokedexScene(Scene):
         self.cursor = 0
         st = game.state
         ids = set(st.regiondex) | st.seen | st.caught
-        self.entries = sorted(ids, key=self._dexno)
-
-    def _dexno(self, sid):
-        sp = self.game.data.species(sid)
-        return getattr(sp, "dex", 0) or 0
+        self.entries = sorted(ids, key=lambda sid: dex_place(game, sid)[0])
 
     def handle(self, inp) -> None:
         nav_list(self, inp, len(self.entries))
@@ -70,7 +67,7 @@ class PokedexScene(Scene):
                                                 len(self.entries)))):
             sid = self.entries[idx]
             sp = self.game.data.species(sid)
-            no = getattr(sp, "dex", 0) or 0
+            no = dex_place(self.game, sid)[1]
             ry = lrect.y + HDR + ri * ROW_H
             is_sel = (idx == self.cursor)
             if is_sel:
@@ -78,11 +75,11 @@ class PokedexScene(Scene):
                                  lrect.width - 4 * S, ROW_H)
                 draw_panel(surf, hl, PANEL_SEL, None, radius=3 * S)
             if sid in st.caught:
-                col, txt = (120, 230, 140), f"#{no:03d} {sp.name}"
+                col, txt = (120, 230, 140), f"{no} {sp.name}"
             elif sid in st.seen:
-                col, txt = (238, 248, 255), f"#{no:03d} {sp.name}"
+                col, txt = (238, 248, 255), f"{no} {sp.name}"
             else:
-                col, txt = (188, 205, 228), f"#{no:03d} ----------"
+                col, txt = (188, 205, 228), f"{no} ----------"
             surf.blit(font.render(txt, True, col),
                       (lrect.x + 5 * S, ry + (ROW_H - FH) // 2))
 
@@ -96,7 +93,7 @@ class PokedexScene(Scene):
         sp = self.game.data.species(sid)
         seen = sid in st.seen
         caught = sid in st.caught
-        no = getattr(sp, "dex", 0) or 0
+        no = dex_place(self.game, sid)[1]
 
         if seen:
             # Sprite (scaled to fit)
@@ -108,7 +105,7 @@ class PokedexScene(Scene):
             surf.blit(img, (sx, drect.y + 6 * S + sprite_size - img.get_height()))
             dy = drect.y + sprite_size + 10 * S
             # Dex # + name
-            surf.blit(big.render(f"#{no:03d}  {sp.name}", True, (255, 255, 255)),
+            surf.blit(big.render(f"{no}  {sp.name}", True, (255, 255, 255)),
                       (drect.x + 8 * S, dy))
             dy += 20 * S
             # Type badges

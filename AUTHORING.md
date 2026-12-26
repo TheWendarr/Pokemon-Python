@@ -121,6 +121,7 @@ All optional. Most features default `true`; most settings have sensible defaults
   "phone":            false,
   "follower":         false,
   "trainer_card":     false,
+  "regional_numbers": false,
   "fly":              false,
   "fast_travel":      false
 },
@@ -149,6 +150,9 @@ List your badges in order as `"badges": ["coal", ...]` at the top level of `game
 `badges/<id>.png` (without one it is a coloured gem). Raise the variable
 `card_stars` (`add_var`) for great deeds, up to 5: each adds a star and
 changes the card's colour.
+`regional_numbers: true` numbers Pokémon by their place in the `dex` list of
+`game.json`, on their summary and in the Pokédex, which is then in that order.
+One that isn't on the list shows `#---`. Without it both show National numbers.
 `phone: true` adds PHONE and lets people call; see *Phone*.
 `bike_music`: song that plays while cycling (default: the map's own).
 `daynight`: `"auto"` follows the system clock, `"off"` disables tinting, a phase name pins one phase.

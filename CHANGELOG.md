@@ -4,6 +4,10 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Regional Pokédex numbers
+- Feature `regional_numbers` counts Pokémon by their place in the game's `dex`
+  list on their summary and in the Pokédex, instead of by National number.
+
 ### Names and trainer IDs
 - `on_continue` in game.json names a script that runs when a saved game is
   continued, so that an update can give older saves what it added, such as a

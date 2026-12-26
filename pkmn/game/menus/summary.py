@@ -12,6 +12,7 @@ from ..dialog import (BOX_BORDER, draw_hp_bar, draw_panel, draw_stat_bar,
                       draw_type_badge, wrap_text,
                       PANEL_DARK, PANEL_MID, TYPE_PALETTE)
 from ..scene import Scene
+from .common import dex_place
 
 
 _NATURE_MODS: dict[str, tuple] = {
@@ -137,7 +138,7 @@ class SummaryScene(Scene):
         # metadata lines
         ab = m.ability.replace("-", " ").title() if m.ability else "—"
         lines = [
-            ("Dex No.",    f"#{getattr(sp, 'dex', 0) or 0:03d}"),
+            ("Dex No.",    dex_place(self.game, m.species_id)[1]),
             ("Species",    sp.name),
             ("Nature",     m.nature.title() if m.nature else "—"),
             ("Ability",    ab),

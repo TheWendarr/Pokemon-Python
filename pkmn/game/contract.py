@@ -233,6 +233,8 @@ FEATURES: set[str] = {
     "badges",   # badge display in the pause menu
     "region_map",  # MAP in the pause menu (default off)
     "trainer_card",  # CARD in the pause menu (default off)
+    "regional_numbers",  # Pokedex and summaries count by the region's `dex`,
+                         # not by National numbers (default off)
     "follower",  # the first Pokemon walks behind the player (default off)
     "phone",    # PHONE in the pause menu, and calls (default off)
     "fly",      # Town Map / Fly scene accessible when can_fly is set
