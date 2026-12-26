@@ -442,13 +442,13 @@ To use your own picture, add `region_map.json` to the game folder:
    "x": 3, "y": 5, "w": 2, "h": 1, "about": "A windy harbour."}]}
 ```
 
-The script command `town_map` opens it too, for a map on a wall: put it in a
-script and give the sign that script. It is only to look at, with no Fly or
-Fast Travel, whatever the player may do from the pause menu.
-
 `x`, `y`, `w`, `h` count cells of `cell` pixels. `about` shows once the
 player has been there. A list of such objects makes several regions, and
 Select turns the page.
+
+The script command `town_map` opens it too, for a map on a wall: put it in a
+script and give the sign that script. It is only to look at, with no Fly or
+Fast Travel, whatever the player may do from the pause menu.
 
 ---
 
