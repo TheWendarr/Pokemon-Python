@@ -25,7 +25,7 @@ from datetime import datetime
 
 from .config import (A, B, DATA_DIR, DOWN, FPS, LEFT, LOGICAL_H, LOGICAL_W,
                      RIGHT, START, UP, WINDOW_H, WINDOW_W)
-from . import save
+from . import save, text_boxes
 from .state import GameState
 
 # Physical key bindings are configurable per Game (see pkmn.game.keybinds);
@@ -121,9 +121,6 @@ class Game:
         self.data.shiny_odds = int(self.setting("shiny_odds", 4096))
         from .dialog import register_type_colors
         register_type_colors(self.data.type_colors)
-        from . import theme, ui
-        ui.set_skin(ui.Skin(game_dir))
-        theme.apply(self.manifest.get("theme"))
         if dev is None:
             dev = bool((self.manifest.get("settings") or {}).get("dev", False))
         self.dev = dev
@@ -158,6 +155,7 @@ class Game:
             self.has_save = loaded is not None     # title offers CONTINUE
         self.state = loaded or GameState.new_game(
             self.data, manifest=self.manifest, seed=seed)
+        text_boxes.install(self)        # window art and theme colours
         self.scenes: list[Scene] = []
         self.pending_warp = None        # (map, tile, facing) -> overworld warps
         self.input = Input()
@@ -263,11 +261,13 @@ class Game:
         info = self.slots[n - 1]
         self.state = save.state_from(self.data, info.env)
         self.slot, self.save_path = n, info.path
+        text_boxes.install(self)
 
     def new_game_in(self, n: int | None) -> None:
         """A fresh game that will save to slot n (None: the single file)."""
         self.state = GameState.new_game(self.data, manifest=self.manifest,
                                         seed=self._seed)
+        text_boxes.install(self)
         if n is not None:
             self.slot = n
             self.save_path = save.slot_path(self.saves_dir, self.game_id, n)

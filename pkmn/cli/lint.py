@@ -25,7 +25,7 @@ from ..core.evolution import KEYS as EVOLUTION_KEYS, SITES as EVOLUTION_SITES
 from ..core.ids import Capability, status_id
 from ..data.repository import GameData
 from ..game import (elevation, partners, platforms, poketch, rematch, ribbons,
-                    safari, seals, theme, trainer_class, weather)
+                    safari, seals, text_boxes, theme, trainer_class, weather)
 from ..game.assets import Assets
 from ..game.daytime import PHASES
 from ..game.follower import FOLDER
@@ -782,6 +782,7 @@ class Lint:
             self.warn("game.json theme",
                       f"{text} on {bg} has contrast {ratio}:1 "
                       f"(under {theme.MIN_CONTRAST}:1, hard to read)")
+        self.check_text_boxes(m)
         for iid in m.get("bag", {}):
             self.check_item("game.json bag", iid)
         self.check_region_map()
@@ -790,6 +791,23 @@ class Lint:
             if not os.path.exists(os.path.join(self.dir, spr)):
                 self.err(spr, "missing sprite sheet")
 
+
+    def check_text_boxes(self, m):
+        """game.json "text_boxes": the ones the player can choose from."""
+        bad = text_boxes.validate(m)
+        for msg in bad:
+            self.err("game.json", msg)
+        boxes = text_boxes.listed(m)
+        for b in () if bad else boxes:
+            for text, bg, ratio in theme.low_contrast(text_boxes.themed(m, b)):
+                self.warn(f"game.json text_boxes[{b['id']}]",
+                          f"{text} on {bg} has contrast {ratio}:1 "
+                          f"(under {theme.MIN_CONTRAST}:1, hard to read)")
+        art = os.path.join(self.dir, "ui", "boxes")
+        for d in sorted(os.listdir(art)) if os.path.isdir(art) else ():
+            if d not in {b["id"] for b in boxes}:
+                self.warn(f"ui/boxes/{d}", "not in game.json text_boxes, "
+                                           "so nobody can choose it")
 
     def check_types(self, m):
         """game.json "types" (type packs) and "species" (patches): load
