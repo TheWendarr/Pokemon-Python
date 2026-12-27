@@ -16,6 +16,15 @@ All user-visible changes are documented here.
 - `pkmn-lint` checks scenery, `pkmn-preview` draws it, hot reload picks it up,
   and `pkmn.kit.scenery` packs its pictures.
 
+### Beyond the open edges
+- A seamless map can have an `apron`: a second `.tmx` a few tiles bigger than
+  the map, drawn beyond the edges no map is connected to. One repeated border
+  tile was all there could be. See "Beyond the open edges" in AUTHORING.md.
+- `pkmn-lint` checks aprons, `pkmn-preview` draws them (`--apron` for single
+  maps), and hot reload picks them up.
+- Tiles scaled to the screen are kept for the last 4,096 drawn, for all maps
+  together. They used to pile up for as long as the game ran.
+
 ### Menus with a lot in them
 - A shop with more items than fit on the screen scrolls, both to buy and to
   sell. The end of a long list used to run off the bottom, with the money.

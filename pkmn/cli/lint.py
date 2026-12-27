@@ -24,7 +24,7 @@ from ..battle.tactics import parse_items
 from ..core.evolution import KEYS as EVOLUTION_KEYS, SITES as EVOLUTION_SITES
 from ..core.ids import Capability, status_id
 from ..data.repository import GameData
-from ..game import (elevation, healing, partners, platforms, poketch, rematch, scenery,
+from ..game import (apron, elevation, healing, partners, platforms, poketch, rematch, scenery,
                     ribbons, safari, seals, text_boxes, theme, trainer_class,
                     weather)
 from ..game.assets import Assets
@@ -395,6 +395,32 @@ class Lint:
                     self.warn(where, f"connect_{d} -> {nb} is one-way "
                                      f"({nb} does not connect {OPPOSITE[d]} "
                                      f"back to {mid})")
+
+    def check_aprons(self):
+        """`apron`: a .tmx that lies evenly round its map."""
+        for mid, tm in self.maps.items():
+            name = (getattr(tm, "properties", {}) or {}).get("apron")
+            if not name:
+                continue
+            where = f"maps/{mid}"
+            path = os.path.join(os.path.dirname(tm.filename), str(name))
+            if not os.path.isfile(path):
+                self.err(where, f"apron: no file {name!r} (the path is seen "
+                                "from the map's own file)")
+                continue
+            try:
+                around = load_map(path, images=False)
+                apron.margin((tm.width, tm.height), (around.width, around.height))
+            except Exception as e:
+                self.err(where, f"apron {name!r}: {e}")
+                continue
+            if BASE_LAYER not in {layer.name for layer in around.layers}:
+                self.err(where, f"apron {name!r}: no {BASE_LAYER!r} layer")
+            if around.tilewidth != tm.tilewidth:
+                self.err(where, f"apron {name!r}: tiles of {around.tilewidth} "
+                                f"pixels round a map of {tm.tilewidth}")
+            if not any(f"connect_{d}" in tm.properties for d in DIRECTIONS):
+                self.warn(where, "apron is only drawn on maps with seamless edges")
 
     def check_scenery(self) -> set:
         """scenery.json (pkmn/game/scenery.py): its pictures lie on the
@@ -1134,6 +1160,7 @@ class Lint:
         self.check_phone()
         self.check_map_objects()
         self.check_connections()
+        self.check_aprons()
         self.check_elevation()
         self.check_scripts()
         self.check_encounters(self._json("encounters.json"))

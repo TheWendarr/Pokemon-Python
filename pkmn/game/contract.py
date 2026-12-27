@@ -136,6 +136,8 @@ def battle_bg_base(name: str) -> str:
 
 MAP_PROPS: set[str] = (
     {"weather", "border", "encounter_chance", "music", "battle_bg",
+     "apron",           # path of a second .tmx, seen from this one: the ground
+                        # beyond the map's open edges (pkmn/game/apron.py)
      "heal_point",      # JSON {map, tile}: whiteout respawn override for this map
      "escape_point",    # JSON {map, tile}: Escape Rope destination for this map
      "dark_cave",       # bool: cave is pitch-black without Flash

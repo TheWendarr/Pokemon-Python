@@ -1604,8 +1604,9 @@ class OverworldScene(Scene):
         show. A tree just past the screen still has its crown in it."""
         maps = [(self.map, 0, 0)]
         if self.map.is_seamless and self.map.pictures:
-            n = scenery.REACH
-            maps = self.world.regions(self.map.id, (
+            # and it may stand past the edge of its map, on the apron
+            n = scenery.REACH + self.world.layout(self.map.id).margin
+            maps = self.world.in_view(self.map.id, (
                 cam_x // TILE - n, cam_y // TILE - n,
                 (cam_x + LOGICAL_W) // TILE + n, (cam_y + LOGICAL_H) // TILE + n))
         return scenery.View(maps, (cam_x, cam_y), surf.get_size(),
@@ -1641,13 +1642,16 @@ class OverworldScene(Scene):
         rect = (cam_x // TILE - 1, cam_y // TILE - 1,
                 (cam_x + LOGICAL_W) // TILE + 1, (cam_y + LOGICAL_H) // TILE + 2)
         out = []
-        for tm, ox, oy in self.world.regions(self.map.id, rect):
+        for tm, ox, oy in self.world.in_view(self.map.id, rect):
             for n in self.people_on(tm):
                 if n.hidden:
                     continue
                 if tm is not self.map:      # drawn only where its tile is
                     r = self.world.resolve(self.map.id, n.tile[0] + ox,
                                            n.tile[1] + oy)
+                    if r is None:
+                        r = self.world.beyond(self.map.id, n.tile[0] + ox,
+                                              n.tile[1] + oy)
                     if r is None or (r[0].id, r[1], r[2]) != self._spot(n):
                         continue
                 x, y = self._npc_px(n)

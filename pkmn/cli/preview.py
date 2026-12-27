@@ -3,6 +3,7 @@
     pkmn-preview examples/velmire out/               # every map
     pkmn-preview examples/velmire out/ mossgrave     # some maps
     pkmn-preview examples/velmire out/ --region      # the seamless world as one image
+    pkmn-preview examples/velmire out/ --apron       # with the ground beyond the edges
     pkmn-preview examples/velmire out/ --elev        # heights and stairs on top
 
 Draws every visible tile layer (first animation frame) and the scenery at
@@ -109,12 +110,57 @@ def draw_marks(out, game_dir, name, x0=0, y0=0) -> None:
             pygame.draw.rect(out, c, (x + 5, y + 5, 6, 6))
 
 
+def draw_aprons(out, game_dir, places, sheets) -> None:
+    """The ground beyond the open edges (pkmn/game/apron.py). `places`:
+    [(map, x, y)] as for draw_scenery."""
+    from ..game import apron
+    plots = [apron.plot(n, os.path.join(game_dir, "maps", f"{n}.tmx"), x // T, y // T)
+             for n, x, y in places]
+    taken = {(x, y) for p in plots for x in range(p.x, p.x + p.w)
+             for y in range(p.y, p.y + p.h)}
+    nearest = {}                                    # cell -> (how far, map)
+    for p in plots:
+        m = p.margin
+        for y in range(p.y - m, p.y + p.h + m):
+            for x in range(p.x - m, p.x + p.w + m) if m else ():
+                if (x, y) not in taken:
+                    dx, dy = p.far(x, y)
+                    best = dx * dx + dy * dy, p.id
+                    nearest[x, y] = min(best, nearest.get((x, y), best))
+    imgs = {p.id: render(game_dir, p.id, objects=False, scenery=False,
+                         sheets=sheets, path=p.apron) for p in plots if p.margin}
+    corner = {p.id: (p.x - p.margin, p.y - p.margin) for p in plots}
+    for (x, y), (_, n) in nearest.items():
+        ox, oy = corner[n]
+        out.blit(imgs[n], (x * T, y * T), ((x - ox) * T, (y - oy) * T, T, T))
+
+
+def margin_of(game_dir, name) -> int:
+    from ..game import apron
+    return apron.plot(name, os.path.join(game_dir, "maps", f"{name}.tmx")).margin
+
+
+def render_apron(game_dir, name, *, objects=True, sheets=None, **kw):
+    """One map with the ground beyond its edges, as if it had no neighbour."""
+    import pygame
+    inner = render(game_dir, name, objects=False, scenery=False, sheets=sheets, **kw)
+    m = margin_of(game_dir, name) * T
+    out = pygame.Surface((inner.get_width() + 2 * m, inner.get_height() + 2 * m),
+                         pygame.SRCALPHA)
+    draw_aprons(out, game_dir, [(name, m, m)], sheets)
+    out.blit(inner, (m, m))
+    draw_scenery(out, game_dir, [(name, m, m)])
+    if objects:
+        draw_marks(out, game_dir, name, m, m)
+    return out
+
+
 def render(game_dir, name, *, objects=True, elev=False, sheets=None, font=None,
-           scenery=True):
-    """One map as a Surface at native size."""
+           scenery=True, path=""):
+    """One map as a Surface at native size. `path`: another file to draw."""
     import pygame
     sheets = sheets or Sheets()
-    path = os.path.join(game_dir, "maps", f"{name}.tmx")
+    path = path or os.path.join(game_dir, "maps", f"{name}.tmx")
     root = ET.parse(path).getroot()
     w, h = int(root.get("width")), int(root.get("height"))
     tilesets = sorted(((int(ts.get("firstgid")), sheets.load(path, ts))
@@ -214,15 +260,17 @@ def render_region(game_dir, names, objects=True, **kw):
     if not pos:
         return None
     imgs = {n: render(game_dir, n, objects=False, scenery=False, **kw) for n in pos}
-    x0 = min(x for x, _ in pos.values())
-    y0 = min(y for _, y in pos.values())
-    x1 = max(x * T + imgs[n].get_width() for n, (x, _) in pos.items()) - x0 * T
-    y1 = max(y * T + imgs[n].get_height() for n, (_, y) in pos.items()) - y0 * T
+    m = max(margin_of(game_dir, n) for n in pos)
+    x0 = min(x for x, _ in pos.values()) - m
+    y0 = min(y for _, y in pos.values()) - m
+    x1 = max(x * T + imgs[n].get_width() for n, (x, _) in pos.items()) + (m - x0) * T
+    y1 = max(y * T + imgs[n].get_height() for n, (_, y) in pos.items()) + (m - y0) * T
     out = pygame.Surface((x1, y1), pygame.SRCALPHA)
     out.fill((16, 16, 24))
     for n, (x, y) in pos.items():
         out.blit(imgs[n], ((x - x0) * T, (y - y0) * T))
     places = [(n, (x - x0) * T, (y - y0) * T) for n, (x, y) in pos.items()]
+    draw_aprons(out, game_dir, places, kw.get("sheets"))
     draw_scenery(out, game_dir, places)           # a tree may stand on a border
     if objects:
         for place in places:
@@ -238,6 +286,9 @@ def main(argv=None) -> int:
     ap.add_argument("--region", action="store_true",
                     help="stitch the seamless maps into region.png")
     ap.add_argument("--elev", action="store_true", help="overlay heights and stairs")
+    ap.add_argument("--apron", action="store_true",
+                    help="show each map with the ground beyond its edges "
+                         "(always there with --region)")
     ap.add_argument("--no-objects", action="store_true", help="don't mark objects")
     ap.add_argument("--scale", type=int, default=2)
     a = ap.parse_args(argv)
@@ -266,7 +317,7 @@ def main(argv=None) -> int:
         print("wrote", os.path.join(a.out, "region.png"))
         return 0
     for n in names:
-        save(render(a.game, n, **kw), f"{n}.png")
+        save((render_apron if a.apron else render)(a.game, n, **kw), f"{n}.png")
     print("wrote", len(names), "previews to", a.out)
     return 0
 

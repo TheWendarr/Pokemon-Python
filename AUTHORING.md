@@ -284,6 +284,7 @@ evolution item is an error.
 | `music` | track name for this map |
 | `battle_bg` | battle backdrop: `"field"` (default), `"forest"`, `"cave"`, `"water"`, `"sand"` (desert), `"beach"`, `"snow"`, `"mountain"`, `"indoor"`, or a version of one with your own picture (`"field-dry"`, see [Battle presentation](#battle-presentation)); Nature Power, Secret Power and Camouflage follow it. A tile's own `battle_bg` and surfing overrule it |
 | `border` | GID of the tile filling unconnected edges on a seamless map |
+| `apron` | Path of a second `.tmx`, seen from this one: ground drawn beyond the unconnected edges, before `border` fills the rest (see *Beyond the open edges*) |
 | `heal_point` | JSON `{"map": "id", "tile": [x, y]}` — whiteout respawn for this map (beats the manifest's `whiteout`) |
 | `cave_encounters` | `true` — every step (not just grass) rolls the map's `cave` table |
 | `escape_point` | JSON `{"map": "id", "tile": [x, y]}` — Escape Rope destination |
@@ -640,7 +641,7 @@ with `z: 1`, over whoever walks below it and under whoever is on it.
 - Flags are looked up each time it is drawn, so a script that sets one shows
   or hides the piece at once.
 - A piece may hang over the edge of its map by up to six tiles, and shows whole
-  from the neighbouring map.
+  from the neighbouring map. With an `apron` it may also stand past the edge.
 - Light takes the dark away and never makes anything brighter than by day.
 
 A tile layer named `rules` is never drawn. Only the flags of its tiles count,
@@ -702,6 +703,29 @@ before you cross, and trainers can see over the edge.
 Connections should be reciprocal — the linter warns if they are not.
 Maps with no connections stay discrete and warp-linked. Both topologies coexist freely.
 See `examples/seamless` for a worked example.
+
+### Beyond the open edges
+
+Where no map is connected, one `border` tile repeats. For more than that, draw
+the surroundings in a second map file and name it in the map's `apron`
+property, as a path from the map's own file (`"../land/harbour-apron.tmx"`).
+Keep it outside `maps/`, where every file is a map of its own.
+
+- It is the same number of tiles wider on all four sides: an apron with 8 tiles
+  to spare round a map of 40x30 is 56x46. The middle, below the map itself, is
+  never seen and can stay empty.
+- It needs a layer `ground` and can have more. Animated tiles move and `over`
+  tiles are drawn over everyone. Its flags and objects don't count: nobody ever
+  walks there.
+- Where the aprons of several maps reach, the nearest map's is drawn, whichever
+  map the player is on, so nothing changes as they cross an edge. Beyond all of
+  them, and where an apron has no tile, comes `border`.
+- A map with an apron is also drawn where it lies next to another without an
+  edge between them, instead of that map's border.
+- `scenery` of the map may stand on its apron.
+
+`pkmn-lint` checks the file and its size. `pkmn-preview --region` draws aprons,
+and `--apron` shows single maps with theirs.
 
 ---
 
@@ -1415,6 +1439,7 @@ moves), flags unknown tile/map/object properties and commands, and verifies
 | A story flag is read (`if_flag`, `visible_if`, a condition, a trigger's `unless_flag`) but nothing sets it | error |
 | A `can_*` flag that isn't an engine capability | error |
 | An unknown song name (title, map, trainer, script `music`) or status | error |
+| An `apron` that is missing, or doesn't lie evenly round its map | error |
 | A picture in `scenery.json` that isn't on its sheet, or a `scenery` object whose `art` isn't in it | error |
 | A flag is set but nothing reads it (capability flags excepted) | warning |
 | Map A warps to B, but B has no warp back to A | warning |

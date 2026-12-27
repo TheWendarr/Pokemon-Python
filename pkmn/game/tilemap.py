@@ -3,12 +3,13 @@ the overworld needs (collision, tall grass, warps, NPC spawns)."""
 from __future__ import annotations
 
 import os
+from collections import OrderedDict
 from dataclasses import dataclass
 
 import pygame
 from pytmx import TiledTileLayer
 
-from . import platforms, scenery
+from . import apron, platforms, scenery
 from .config import ASSET_DIR, TILE
 from .elevation import LAYER as ELEV_LAYER, Cell, cell_from_props
 from .contract import (BASE_LAYER, DIR_BLOCK_FLAGS, DIRECTIONS,
@@ -98,6 +99,10 @@ class SignSpawn:
 _MAP_INDEX: dict[str, dict[str, str]] = {}
 
 
+MAX_SCALED = 4096                   # tiles kept at screen size: 64 MB
+_SCALED: OrderedDict = OrderedDict()    # id of a tile's image -> (it, scaled)
+
+
 def resolve_map_path(root: str, map_id: str) -> str:
     """Locate ``maps/{map_id}.tmx`` anywhere under ``maps/``.
 
@@ -132,9 +137,10 @@ def resolve_map_path(root: str, map_id: str) -> str:
 
 
 class TileMap:
-    def __init__(self, map_id: str, root: str = ASSET_DIR):
+    def __init__(self, map_id: str, root: str = ASSET_DIR, path: str = ""):
+        """`path`: the file, if it isn't the map of that id."""
         self.id = map_id
-        self.tmx = load_map(resolve_map_path(root, map_id))
+        self.tmx = load_map(path or resolve_map_path(root, map_id))
         self.props = dict(getattr(self.tmx, "properties", {}) or {})
         self.width = self.tmx.width
         self.height = self.tmx.height
@@ -192,7 +198,6 @@ class TileMap:
         # tiles a platform is resting on: floor, whatever lies beneath
         self.decks: dict = {}
         self.spawn = (1, 1)
-        self._tile_cache: dict = {}                 # native tile img -> scaled
         tw, th = self.tmx.tilewidth, self.tmx.tileheight
         for obj in self.tmx.objects:
             t = (int(obj.x // tw), int(obj.y // th))
@@ -487,13 +492,17 @@ class TileMap:
     # ── drawing ──────────────────────────────────────────────────────
     def _scaled(self, img):
         """Upscale an authored tile (16px or 32px) to the render TILE size
-        with nearest-neighbour, cached so it happens once per tile."""
-        key = id(img)
-        out = self._tile_cache.get(key)
-        if out is None or out.get_width() != TILE:
-            out = pygame.transform.scale(img, (TILE, TILE))
-            self._tile_cache[key] = out
-        return out
+        with nearest-neighbour. The last ones drawn are kept, for all maps
+        together: a painted map can have thousands of tiles of its own."""
+        kept = _SCALED.get(id(img))
+        if kept is None:
+            kept = _SCALED[id(img)] = (
+                img, pygame.transform.scale(img, (TILE, TILE)))
+            if len(_SCALED) > MAX_SCALED:
+                _SCALED.popitem(last=False)
+        else:
+            _SCALED.move_to_end(id(img))
+        return kept[1]
 
     def draw(self, surf: pygame.Surface, cam_x: int, cam_y: int,
              over: bool = False, player_z: int = 0) -> None:
@@ -527,6 +536,9 @@ class World:
     def __init__(self, root: str = ASSET_DIR):
         self.root = root
         self.maps: dict[str, TileMap] = {}
+        self._layouts: dict[str, apron.Layout] = {}     # of every map in it
+        self._aprons: dict[str, TileMap | None] = {}
+        self._beyond: dict = {}
 
     def get(self, map_id: str) -> TileMap:
         tm = self.maps.get(map_id)
@@ -563,6 +575,66 @@ class World:
                                 nb.width, nb.height, offset)
                 return self.resolve(nb_id, nx, ny, depth + 1)
         return None
+
+    # ── beyond the open edges (apron.py): only to be seen ────────────
+    def layout(self, map_id: str) -> apron.Layout:
+        """Where the maps joined to this one lie."""
+        if map_id not in self._layouts:
+            found = apron.Layout(lambda i: resolve_map_path(self.root, i), map_id)
+            for i in found.at:
+                self._layouts.setdefault(i, found)
+        return self._layouts[map_id]
+
+    def beyond(self, map_id: str, x: int, y: int):
+        """What is drawn at a tile that `resolve` finds nothing at: (TileMap,
+        x, y) of a map's apron, or of a map that lies there though no edge
+        leads to it from here. None: the border tile."""
+        key = map_id, x, y
+        if key not in self._beyond:
+            self._beyond[key] = self._find_beyond(*key)
+        return self._beyond[key]
+
+    def _find_beyond(self, map_id: str, x: int, y: int):
+        layout = self.layout(map_id)
+        x, y = x + layout.at[map_id].x, y + layout.at[map_id].y
+        p = layout.nearest(x, y)
+        if p is None:
+            return None
+        if p.far(x, y) == (0, 0):
+            tm, m = self._try(p.id), 0
+        else:
+            tm, m = self._apron(p), p.margin
+        if tm is None:
+            return None
+        x, y = x - p.x + m, y - p.y + m
+        if not any(tm.tmx.get_tile_gid(x, y, li) for li in tm.tile_layers):
+            return None                             # left empty
+        return tm, x, y
+
+    def _apron(self, p: apron.Plot) -> TileMap | None:
+        if p.id not in self._aprons:
+            try:
+                self._aprons[p.id] = TileMap(p.id, self.root, p.apron)
+            except Exception:
+                self._aprons[p.id] = None
+        return self._aprons[p.id]
+
+    def in_view(self, map_id: str, rect) -> list[tuple]:
+        """`regions`, and the maps with an apron that lie in the rectangle
+        though the way there leads round outside it."""
+        out = self.regions(map_id, rect)
+        layout = self.layout(map_id)
+        if layout.aprons:
+            here, have = layout.at[map_id], {tm.id for tm, _, _ in out}
+            x0, y0, x1, y1 = rect
+            for p in layout.aprons:
+                ox, oy = p.x - here.x, p.y - here.y
+                if p.id not in have and ox <= x1 and oy <= y1 \
+                        and ox + p.w > x0 and oy + p.h > y0:
+                    tm = self._try(p.id)
+                    if tm is not None:
+                        out.append((tm, ox, oy))
+        return out
 
     def regions(self, map_id: str, rect) -> list[tuple]:
         """The maps a rectangle of tiles (x0, y0, x1, y1, inclusive, in
@@ -620,7 +692,8 @@ class World:
              player_z: int = 0) -> None:
         """Draw the viewport across map boundaries via `resolve`; the
         camera is not clamped, so neighbours scroll seamlessly into view
-        and open edges show the current map's border tile. Called twice
+        and open edges show the apron of the nearest map that has one, or
+        else the current map's border tile. Called twice
         per frame: below the player (over=False) then above (over=True)."""
         cur = self._try(map_id)
         x0, y0 = cam_x // TILE, cam_y // TILE        # floor (handles cam<0)
@@ -630,6 +703,8 @@ class World:
             for tx in range(x0, x1 + 1):
                 sx, sy = tx * TILE - cam_x, ty * TILE - cam_y
                 r = self.resolve(map_id, tx, ty)
+                if r is None and cur is not None:
+                    r = self.beyond(map_id, tx, ty)
                 if r:
                     tm, lx, ly = r
                     tm.draw_cell(surf, lx, ly, sx, sy, over, player_z)
