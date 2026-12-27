@@ -237,7 +237,8 @@ SCRIPT_COMMANDS: set[str] = {
     # world / npcs
     "warp", "move_npc", "move_route", "face_npc", "hide_npc", "screen",
     "move_platform",
-    # player
+    # player and view
+    "move_player", "camera",
     "set_player", "ask_name", "partner", "phone", "poketch", "weather",
     "ribbon", "give_seals", "seals",
     # trades

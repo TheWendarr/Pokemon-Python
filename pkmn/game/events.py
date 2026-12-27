@@ -180,7 +180,15 @@ class Event:
     # world / npcs
     def warp(self, map_id, x, y, facing="down"):
         return self._add({"warp": {"map": map_id, "x": x, "y": y, "facing": facing}})
-    def move_npc(self, name, to): return self._add({"move_npc": {"name": name, "to": list(to)}})
+    def move_npc(self, name, to, around=False):
+        spec = {"name": name, "to": list(to)}
+        return self._add({"move_npc": {**spec, "around": True} if around else spec})
+    def move_player(self, to, facing=None):
+        spec = {"to": list(to)}
+        return self._add({"move_player": {**spec, "facing": facing} if facing else spec})
+    def camera(self, to=None, frames=30):
+        return self._add({"camera": {"frames": frames} if to is None
+                          else {"to": list(to), "frames": frames}})
     def move_route(self, name, route):
         return self._add({"move_route": {"name": name, "route": list(route)}})
     def face_npc(self, name, facing): return self._add({"face_npc": {"name": name, "facing": facing}})
