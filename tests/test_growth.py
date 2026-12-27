@@ -13,6 +13,7 @@ pytest.importorskip("pygame")
 
 import pygame  # noqa: E402
 
+from pkmn.battle.engine import SwitchAction  # noqa: E402
 from pkmn.core import evolution, friendship  # noqa: E402
 from pkmn.core.evolution import Surroundings  # noqa: E402
 from pkmn.core.experience import battle_exp, exp_total  # noqa: E402
@@ -224,6 +225,61 @@ def test_gen4_rules_split_exp_among_those_who_fought(game):
     second.ot = "Ann"                                # traded
     assert dict((id(m), x) for m, x in b._exp_shares(foe))[id(second)] \
         == base // 2 // 2 * 3 // 2
+
+
+def _bw(game):
+    """The Black and White rules: level-scaled EXP, shared by who fought."""
+    game.manifest["settings"] = {"exp_split": True}
+
+
+def test_black_white_rules_scale_each_share_by_level(game):
+    _bw(game)
+    st = game.state
+    second, holder = make(game.data, "pidove", 5), make(game.data, "patrat", 7)
+    st.party += [second, holder]
+    b = _battle(game, level=10, wild=False)
+    foe = b.eng.actives("p2")[0].state
+    b._note_matchup()
+    b._faced[id(foe)].append(second)
+
+    def share(m, among):
+        return battle_exp(foe.species.base_experience, 10, trainer=True,
+                          winner_level=m.level, participants=among)
+
+    def shares():
+        return {id(m): x for m, x in b._exp_shares(foe)}
+
+    lead = st.party[0]
+    assert shares() == {id(lead): share(lead, 2), id(second): share(second, 2)}
+    holder.held_item = "exp-share"       # half for it, half for who fought
+    assert shares() == {id(lead): share(lead, 4), id(second): share(second, 4),
+                        id(holder): share(holder, 2)}
+    b._faced[id(foe)].append(holder)     # it fought as well: both parts
+    assert shares()[id(holder)] == share(holder, 6) + share(holder, 2)
+    second.held_item = "exp-share"       # two holders split their half
+    assert shares()[id(holder)] == share(holder, 6) + share(holder, 4)
+    second.current_hp = 0                # fainted: no EXP, and not counted
+    assert shares() == {id(lead): share(lead, 4),
+                        id(holder): share(holder, 4) + share(holder, 2)}
+
+
+def test_a_switched_out_battler_still_earns_its_share(game):
+    _bw(game)
+    st = game.state
+    st.party[0].level, st.party[0].exp, st.party[0].current_hp = 30, -1, -1
+    st.party[0].bind(game.data)
+    second, bench = make(game.data, "pidove", 30), make(game.data, "patrat", 30)
+    st.party += [second, bench]
+    before = [m.exp for m in st.party]
+    b = _battle(game, level=3)
+    b._submit(SwitchAction(1))
+    for _ in range(6000):
+        if game.top is not b:
+            break
+        press(game, A)
+        game.tick()
+    assert b.eng.winner == "p1"
+    assert [m.exp > e for m, e in zip(st.party, before)] == [True, True, False]
 
 
 def test_a_bench_holder_levels_up_in_a_real_battle(game):

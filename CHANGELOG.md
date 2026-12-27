@@ -4,6 +4,11 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### EXP shares
+- Shared EXP is worked out as in Black and White: the split between those who
+  fought and the Exp. Share holders is part of the formula for each Pokémon,
+  instead of dividing a rounded total. Amounts change by a point or so.
+
 ### Place signs
 - The map property `district` puts the part of the region above the place's
   name on the sign that shows when the player arrives, and an `area` object

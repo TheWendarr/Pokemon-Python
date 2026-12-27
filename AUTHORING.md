@@ -172,9 +172,11 @@ HeartGold/SoulSilver rules the defaults for `exp_formula`, `exp_split`,
 you set yourself wins. Without a ruleset each keeps the default given here.
 `exp_formula`: `"scaled"` (default) rewards beating stronger foes;
 `"flat"` doesn't look at the winner's level.
-`exp_split`: `true` shares EXP among everyone who faced the foe; `false`
-(default) gives it all to the battler still standing. A party member holding
-an Exp. Share takes half either way.
+`exp_split`: `true` shares EXP among everyone who faced the foe and hasn't
+fainted, switched out or not; `false` (default) gives it all to the battler
+still standing. With the `"scaled"` formula, `true` is the Black/White rule.
+A party member holding an Exp. Share takes half either way; several split that
+half, and one that fought too also gets its share of the other half.
 `trainer_ai`: how trainers fight. `"basic"` (default) picks the hardest hit;
 `"smart"` also uses status and stat moves when they pay off and, in single
 battles, switches out of a bad match. A trainer's own `ai` wins.
