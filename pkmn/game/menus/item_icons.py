@@ -42,6 +42,11 @@ _BALLS = {
 }
 
 
+def ball_color(item_id) -> tuple:
+    """The colour of a ball's upper half."""
+    return _BALLS.get(item_id, (_hue(item_id), None))[0]
+
+
 def _ball(s, item_id):
     top, mark = _BALLS.get(item_id, (_hue(item_id), None))
     pygame.draw.circle(s, OUT, (8, 8), 7)

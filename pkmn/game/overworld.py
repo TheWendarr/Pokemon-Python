@@ -85,6 +85,7 @@ class OverworldScene(Scene):
         self._running = False
         self.script: ScriptRunner | None = None
         self.cutscene: dict | None = None   # {'npc', 'pause', 'then'}
+        self.healing = None                 # a nurse at work (healing.py)
         self.world = World(game.game_dir)   # caches maps; stitches neighbours
         # movement rules (pkmn/game/nav.py); flags are read live from
         # whatever GameState the game holds, NPCs block on the current map
@@ -139,6 +140,7 @@ class OverworldScene(Scene):
         self.parallel: list = []      # parallel-process event runners
         self.screen_fx = None
         self.cutscene = None
+        self.healing = None
         self.backdrop = None
         self.surfing = self.map.is_surf(*self.game.state.tile)
         self.sky.at_once = True
@@ -188,6 +190,7 @@ class OverworldScene(Scene):
         self.script = None
         self.parallel = []
         self.cutscene = None
+        self.healing = None
         root = self.game.game_dir
         if "scripts" in parts:
             try:
@@ -1069,6 +1072,7 @@ class OverworldScene(Scene):
         self._update_cutscene()
         self._roam()
         self._update_npc_walks()
+        self._update_healing()
         self.fleet.update()
         if self._talk_next is not None and not self._talk_next.path:
             self._talk_next = None
@@ -1134,6 +1138,13 @@ class OverworldScene(Scene):
         self.cutscene = None
         if then:
             then()
+
+    def _update_healing(self) -> None:
+        if self.healing is None or self.healing.update():
+            return
+        runner, self.healing = self.healing.runner, None
+        if runner is self.script and runner.resume() == DONE:
+            self._script_done(runner)
 
     def _tick_waits(self) -> None:
         """Drive timed `wait`/`screen` commands for the blocking script and
@@ -1210,7 +1221,8 @@ class OverworldScene(Scene):
                         self._check_trainer_los()
                     continue
                 s = self.script
-                if not npc.path and self.cutscene is None and s is not None:
+                if not npc.path and self.cutscene is None and s is not None \
+                        and self.healing is None:
                     if s.resume() == DONE:            # move_npc finished
                         self._script_done(s)
 
@@ -1483,6 +1495,8 @@ class OverworldScene(Scene):
                             player_z=player_z)
         else:
             self.map.draw(surf, cam_x, cam_y, over=True, player_z=player_z)
+        if self.healing is not None:
+            self.healing.draw(surf, cam_x, cam_y)
         self.sky.draw(surf)
         day = daytime.tint(self.game.time_phase())
         if day[3]:
