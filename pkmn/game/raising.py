@@ -399,13 +399,17 @@ class HatchScene(Scene):
         super().__init__(game)
         self.mon, self.t, self.done = mon, 0, False
         self.egg = egg_image(game, 48 * S)
-        sp = mon.species
-        self.sprite = game.assets.battler_fit(
-            mon.species_id, sp.name, (120 * S, 110 * S), dex=sp.dex)
+        self._load_sprite()
         game.audio.play_music("evolution", loop=False)
+
+    def _load_sprite(self) -> None:
+        sp = self.mon.species
+        self.sprite = self.game.assets.battler_fit(
+            self.mon.species_id, sp.name, (120 * S, 110 * S), dex=sp.dex)
 
     def update(self) -> None:
         self.t += 1
+        self._load_sprite()             # a download may arrive on the way
         if self.t == self.SHOW:
             breeding.hatch(self.mon)
             self.mon.met = {"place": self.game.place_name(), "level": 1}

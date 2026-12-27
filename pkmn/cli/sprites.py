@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import time
 
 from ..data.repository import GameData
 from ..game import sprites
@@ -88,13 +89,24 @@ def species_for_game(game_dir: str) -> set[str]:
     return found
 
 
+def _fetch(dex: int, back: bool, tries: int = 3) -> str | None:
+    """A sprite's path; a download that fails is tried again."""
+    for i in range(tries):
+        if i:
+            time.sleep(sprites.RETRY[i - 1])
+        path = sprites.sprite_path(dex, back=back, timeout=60)
+        if path or not sprites.coming(dex, back=back):
+            return path
+    return None
+
+
 def run(dexes: list[int]) -> int:
     sprites.FETCH_ENABLED = True
     fetched = cached = failed = 0
     for dex in dexes:
         for back in (False, True):
             existed = os.path.exists(sprites.cache_path(dex, back=back))
-            path = sprites.sprite_path(dex, back=back)
+            path = _fetch(dex, back)
             if path is None:
                 failed += 1
             elif existed:

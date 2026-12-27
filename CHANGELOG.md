@@ -4,6 +4,15 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Battle sprites on a bad connection
+- A battle sprite whose download failed is downloaded again, and replaces the
+  coloured blob as soon as it arrives. One failure used to leave the blob there
+  until the game was restarted.
+- Downloads no longer stop the game: it waits at most a second for a sprite, and
+  not at all in menus or while the connection is failing.
+- The reason for a failed download is printed to stderr.
+- A saved sprite that can't be read is downloaded again.
+
 ### Draining moves
 - The HP bar of the Pokémon that used a draining move (Absorb, Giga Drain,
   Drain Punch and the others) now fills up on the battle screen. The HP came
