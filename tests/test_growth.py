@@ -20,7 +20,7 @@ from pkmn.core.experience import battle_exp, exp_total  # noqa: E402
 from pkmn.core.pokemon import PokemonState, evolve, gain_exp  # noqa: E402
 from pkmn.data.repository import GameData  # noqa: E402
 from pkmn.game.battle_scene import BattleScene  # noqa: E402
-from pkmn.game.config import A, B, DOWN  # noqa: E402
+from pkmn.game.config import A, B, RIGHT  # noqa: E402
 from pkmn.game.evolution import EvolutionScene  # noqa: E402
 from pkmn.game.menus import BagScene  # noqa: E402
 from pkmn.game.menus.learn import LearnMoveScene, teach  # noqa: E402
@@ -308,12 +308,14 @@ def test_teach_fills_a_slot_then_asks(game):
     teach(game, mon, "surf", got.append)
     assert isinstance(game.top, LearnMoveScene)
     game.top.draw(pygame.Surface((1024, 768)))
-    press(game, DOWN, A)
+    press(game, RIGHT, A)
+    assert mon.moves[1].move_id == "leer"            # asked about first
+    press(game, A)
     assert mon.moves[1].move_id == "surf"
     while isinstance(game.top, type(game.top)) and len(got) < 2:
         press(game, A)
     teach(game, mon, "strength", got.append)
-    press(game, B)
+    press(game, B, A)
     while len(got) < 3:
         press(game, A)
     assert got == [True, True, False] and mon.move_slot("strength") is None

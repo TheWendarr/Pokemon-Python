@@ -272,5 +272,26 @@ class BattlePokemon:
                    if not any(s is c for c in copies)]
         self.state.moves, self._own = (moves + learned)[:4], None
 
+    def own_moves(self) -> list:
+        """The moves it really has, also while Transform or Mimic covers
+        them up. A copy: change one with `learn`."""
+        moves = self._own[1] if self._own else self.state.moves
+        if not self.vol.mimicked:
+            return list(moves)
+        from ..core.pokemon import MoveSlot
+        slot, *was = self.vol.mimicked
+        return [MoveSlot(*was) if s is slot else s for s in moves]
+
+    def learn(self, new, index: int | None = None) -> None:
+        """Put the MoveSlot `new` in place of its own move `index`, or
+        after the ones it has."""
+        moves = self._own[1] if self._own else self.state.moves
+        if index is None:
+            moves.append(new)
+            return
+        if self.vol.mimicked and moves[index] is self.vol.mimicked[0]:
+            self.vol.mimicked = None         # nothing left to give back
+        moves[index] = new
+
     def usable_moves(self) -> list:
         return [s for s in self.state.moves if s.pp > 0]

@@ -199,8 +199,9 @@ Then the new creature arrives with the send-out (1.2, steps 3–6).
 ### 1.11 EXP gain (Exists, code)
 
 The blue EXP bar fills at a constant rate (60 f for a full bar, scaled
-by the distance to fill). When it reaches the end, it snaps to empty on
-level-up and continues filling for the remainder.
+by the distance to fill). When it reaches the end, the level-up (1.12)
+plays and the bar is empty. The "grew to" text and the moves of that level
+come next, and only then does the bar go on with the remainder.
 
 ### 1.12 Level up (Exists, code + sheet)
 

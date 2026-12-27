@@ -97,8 +97,8 @@ class Bot:
                     GreedyAI(P1, random.Random(1)).choose_replacement(eng))
                 return
             if b.mode == "learn":
-                mon, _ = b.pending_learns[0]
-                b.cursor = len(mon.moves)
+                b._learn_picked(None)              # keep the old moves
+                return
             self.press_a()
             return
         if b.mode == "menu":
@@ -113,9 +113,7 @@ class Bot:
         elif b.mode == "party":
             b._pick_party(GreedyAI(P1, random.Random(1)).choose_replacement(eng))
         elif b.mode == "learn":
-            mon, _ = b.pending_learns[0]
-            b.cursor = len(mon.moves)              # keep the old moves
-            self.press_a()
+            b._learn_picked(None)                  # keep the old moves
         else:
             self.press_a()
 

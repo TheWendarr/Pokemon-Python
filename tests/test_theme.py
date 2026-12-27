@@ -58,9 +58,10 @@ def _shots(g) -> list[bytes]:
         surf = pygame.Surface(g.canvas.get_size())
         sc.draw(surf)
         out.append(pygame.image.tobytes(surf, "RGB"))
-    bs.pending_learns = [(g.state.party[0], "tackle")]
-    for mode in ("menu", "moves", "learn"):         # learn: the text grid
+    bs.learning = (g.state.party[0], g.data.move("tackle"))
+    for mode in ("menu", "moves", "learn"):         # learn: YES and NO
         bs._enter(mode)
+        bs.reveal.finish()
         surf = pygame.Surface(g.canvas.get_size())
         bs.draw(surf)
         out.append(pygame.image.tobytes(surf, "RGB"))

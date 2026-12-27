@@ -132,8 +132,13 @@ _G: dict[str, list[str]] = {
 }
 
 
+# Drawn like a plain character; the dataset's descriptions use some.
+_SAME = {"‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "×": "x"}
+
+
 def _fallback(ch: str) -> str:
     """Map an unsupported character to one the font has (é -> e, else ?)."""
+    ch = _SAME.get(ch, ch)
     if ch in _G:
         return ch
     base = unicodedata.normalize("NFKD", ch)[:1]

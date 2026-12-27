@@ -8,11 +8,11 @@ from ..battle.engine import Phase
 from ..battle.events import E
 from ..battle.state import P1, P2
 from ..cli.battle_demo import format_event
-from ..core import friendship, pokerus
+from ..core import evolution, friendship, pokerus
 from ..core.breeding import POWER_ITEMS
 from ..core.ids import Status, Volatile
 from ..core.experience import battle_exp, exp_total
-from ..core.pokemon import gain_exp
+from ..core.pokemon import MoveSlot, gain_exp, moves_due
 from . import anim, field_abilities, seals
 from .battle_doubles import side_of
 from .battle_fx import fx_timing
@@ -25,7 +25,7 @@ from .config import LOGICAL_W, SCALE as S
 
 TRAINER_SLIDE_DUR = 16   # frames for trainer art to leave / come back
 BANNER_SIZE_DUR = 14     # frames for its banner to shrink away / open
-from .dialog import fill_text, wrap_chunks
+from .dialog import fill_text, wrap_chunks, wrap_text
 
 # Sheet animation played on a battler for each status condition.
 STATUS_FX = {Status.BURN: "burn", Status.POISON: "poison_bubbles",
@@ -123,6 +123,13 @@ class TimelineMixin:
 
     def _say_page(self, lines, anim=None) -> None:
         self.steps.append({"kind": "text", "lines": list(lines), "anim": anim})
+
+    def _say_first(self, *texts) -> None:
+        """Say `texts` before whatever the timeline still holds."""
+        rest, self.steps = self.steps, []
+        for text in texts:
+            self._say(text)
+        self.steps += rest
 
     def _fx_step(self, side, name) -> None:
         if side is not None and name:
@@ -383,49 +390,121 @@ class TimelineMixin:
         return sorted(out, key=lambda p: not any(p[0] is u for u in up))
 
     def _give_exp(self, st, amount: int, foe) -> None:
-        """One creature's EXP: the message, the bar if it is on the field
-        in a single battle, its level-ups, new moves and evolution."""
+        """One creature's EXP, a level at a time: the bar fills, the level
+        and HP in its box change with the text, then come that level's
+        moves, and so on until the EXP is used up. Only a battler in a
+        single battle has a bar; the bench has no box either. The EXP
+        counts at once, the screen follows (`_grown_to`)."""
         key = next(((P1, i) if self.doubles else P1
                     for i, bp in enumerate(self.eng.actives(P1))
                     if bp.state is st), None)
         self._award_evs(st, foe.species.ev_yield)
-        pre_frac = self._exp_frac(st)           # bar position before gain
-        res = gain_exp(st, self.game.data, amount, self.game.surroundings())
-        self._say_page([f"{st.name} gained {amount} EXP!"])
-        if self.doubles or key is None:
-            # no EXP bar for the bench or in the compact doubles boxes
-            for lvl in res["levels"]:
-                if key is not None:
-                    self.steps.append({"kind": "levelup", "key": key})
-                self._say_page([f"{st.name} grew to Lv{lvl}!"])
-        elif not res["levels"]:
-            # No level-up: bar drifts from old position to new position.
-            self.steps.append({"kind": "exp", "from": pre_frac,
+        frac, hp = self._exp_frac(st), st.current_hp
+        if key is not None:
+            self._behind.setdefault(id(st), (st.level, st.max_hp, frac))
+        bar = key is not None and not self.doubles
+        res = gain_exp(st, self.game.data, amount, learn=False)
+        self._say(f"{st.name} gained {amount} EXP!")
+        for level, (now, top) in zip(res["levels"], res["hp"]):
+            if bar:
+                self.steps.append({"kind": "exp", "from": frac, "to": 1.0})
+                frac = 0.0 if level < 100 else 1.0
+            if key is not None:
+                self.steps.append({"kind": "levelup", "key": key, "mon": st,
+                                   "level": level, "max_hp": top,
+                                   "healed": now - hp, "frac": frac})
+            hp = now
+            self._say(f"{st.name} grew to Lv{level}!")
+            if key is None:
+                self.steps[-1]["sfx"] = "level_up"
+            self.steps.append({"kind": "new_moves", "mon": st, "level": level})
+        if bar and self._exp_frac(st) != frac:
+            self.steps.append({"kind": "exp", "from": frac,
                                "to": self._exp_frac(st)})
+        if res["levels"] and not any(st is m for m in self._grown):
+            self._grown.append(st)
+
+    def _grown_to(self, mon) -> tuple:
+        """(level, max HP, EXP bar) as far as the player has seen `mon`
+        grow."""
+        return self._behind.get(id(mon)) or (mon.level, mon.max_hp,
+                                             self._exp_frac(mon))
+
+    # ── new moves ────────────────────────────────────────────────────
+    def _battler_of(self, mon):
+        """`mon` as a battler, if it is on the field."""
+        return next((bp for bp in self.eng.actives(P1) if bp.state is mon),
+                    None)
+
+    def _own_moves(self, mon) -> list:
+        bp = self._battler_of(mon)
+        return bp.own_moves() if bp else list(mon.moves)
+
+    def _learn(self, mon, move, index: int | None = None) -> None:
+        new, bp = MoveSlot(move.id, move.pp, move.pp), self._battler_of(mon)
+        if bp:
+            bp.learn(new, index)
+        elif index is None:
+            mon.moves.append(new)
         else:
-            # One or more level-ups: bar fills to 100%, then a blue glow
-            # plays (with the SFX), then the level-up text, then the bar
-            # refills from 0 for the next level (or to the final position).
-            self.steps.append({"kind": "exp", "from": pre_frac, "to": 1.0})
-            for i, lvl in enumerate(res["levels"]):
-                self.steps.append({"kind": "levelup", "key": key})
-                self._say_page([f"{st.name} grew to Lv{lvl}!"])
-                last = i == len(res["levels"]) - 1
-                self.steps.append({"kind": "exp", "from": 0.0,
-                                   "to": self._exp_frac(st) if last else 1.0})
-        for mid in res["moves"]:
-            self._say_page([f"{st.name} learned "
-                            f"{self.game.data.move(mid).name}!"])
-        for mid in res.get("full_moves", []):
-            if self.game.feature("move_replacement"):
-                self.pending_learns.append((st, mid))
-                self._say_page([f"{st.name} wants to learn "
-                                f"{self.game.data.move(mid).name}!"])
+            mon.moves[index] = new
+
+    def _teach(self, mon, move_id: str) -> bool:
+        """A move its level brings: learned at once with a slot free, else
+        the player is asked (mode "learn"). True while they are."""
+        own, move = self._own_moves(mon), self.game.data.move(move_id)
+        if any(s.move_id == move.id for s in own):
+            return False
+        if len(own) < 4:
+            self._learn(mon, move)
+            self._say_first(f"{mon.name} learned {move.name}!")
+        elif not self.game.feature("move_replacement"):
+            self._say_first(f"{mon.name} couldn't learn {move.name}...")
+        else:
+            self.learning = (mon, move)
+            self._ask_learn()
+            return True
+        return False
+
+    def _ask_learn(self, giving_up: bool = False) -> None:
+        from .menus.learn import give_up_words, offer_words
+        mon, move = self.learning
+        self.giving_up = giving_up
+        self.message = [line for text in (
+            [give_up_words(move)] if giving_up else offer_words(mon, move))
+            for line in wrap_text(self.game.assets.font, text,
+                                  LOGICAL_W - 28 * S)]
+        self.mode, self.cursor = "learn", 0
+
+    def _answer_learn(self, yes: bool) -> None:
+        """YES or NO to learning the move, or to giving up on it."""
+        from .menus.learn import LearnMoveScene
+        mon, move = self.learning
+        if self.giving_up:
+            if yes:
+                self._learn_picked(None)
             else:
-                self._say_page([f"{st.name} couldn't learn "
-                                f"{self.game.data.move(mid).name}..."])
-        if res["evolution"] and self.game.feature("evolution"):
-            self._pending_evos.append((st, res["evolution"]))
+                self._ask_learn()
+        elif yes:
+            self.game.push(LearnMoveScene(self.game, mon, move.id,
+                                          self._learn_picked,
+                                          moves=self._own_moves(mon)))
+        else:
+            self._ask_learn(giving_up=True)
+
+    def _learn_picked(self, index: int | None) -> None:
+        """The move to forget is chosen (None: the new one), so the
+        timeline goes on."""
+        from .menus.learn import outcome_words
+        mon, move = self.learning
+        own = self._own_moves(mon)
+        old = None if index is None else self.game.data.move(own[index].move_id)
+        if old:
+            self._learn(mon, move, index)
+            self.game.audio.play_sfx("confirm")
+        self._say_first(*outcome_words(mon, move, old))
+        self.learning, self.message = None, []
+        self.mode, self.cur, self.cursor = "anim", None, 0
 
     @staticmethod
     def _award_evs(ps, ev_yield: dict) -> None:
@@ -467,14 +546,11 @@ class TimelineMixin:
 
     # ── when the timeline drains ─────────────────────────────────────
     def _decide(self) -> None:
+        self._behind.clear()                 # all growth has been shown
         if self.eng.over and not self._posted:
             self._queue_post_battle()
             if self.steps:
                 return                       # play them, then decide again
-        if self.pending_learns:
-            self.mode = "learn"
-            self.cursor = 0
-            return
         if self.eng.over:
             if self._pending_evos:
                 from .evolution import EvolutionScene
@@ -527,12 +603,14 @@ class TimelineMixin:
         if self.eng.winner != P2 and self.game.setting("pokerus", False):
             pokerus.after_battle(st.party, random.Random(
                 f"{st.trainer_id}:{st.steps}:{st.playtime}"))
-        # Filter to valid evos (P1 won, mon still conscious).
-        # The cutscene (EvolutionScene) handles the evolve() call and text.
-        self._pending_evos = [
-            (m, t) for m, t in self._pending_evos
-            if self.eng.winner == P1 and m.current_hp > 0
-        ]
+        # Whoever gained a level, won and still stands may evolve, knowing
+        # the moves chosen on the way. The cutscene (EvolutionScene) handles
+        # the evolve() call and text.
+        if self.eng.winner == P1 and self.game.feature("evolution"):
+            around = self.game.surroundings()
+            self._pending_evos = [
+                (m, into) for m in self._grown if m.current_hp > 0
+                for into in [evolution.by_level(m, around)] if into]
         if self.eng.winner == P2:
             lost = whiteout_loss(self.game)
             st.money -= lost
@@ -577,7 +655,7 @@ class TimelineMixin:
         if self.intro_t < INTRO_DUR:
             self.intro_t += 1                    # timeline starts after it
             return
-        if self.mode in ("anim", "done"):
+        if self.mode in ("anim", "done", "learn"):
             self.reveal.sync(self.message or ["..."])
             self.reveal.tick(self.text_rate
                              * (4 if getattr(self, "_ff", False) else 1))
@@ -607,6 +685,8 @@ class TimelineMixin:
                     self.foe_absorbed = False          # foe pops back out
                 elif kind == "exp_fill":
                     self.disp_exp_frac = self.anim["to"]  # snap to final
+                elif kind == "levelup" and not self.doubles:
+                    self.disp_exp_frac = self.anim["frac"]  # empty again
                 elif kind == "recall":
                     self.revealed[self.anim["side"]] = False
                 elif kind == "appear":
@@ -665,6 +745,8 @@ class TimelineMixin:
         hp = step.get("hp")
         v = float(mon.current_hp if hp is None else hp)
         self.disp_hp[s] = self.hp_target[s] = v
+        if s == P1:
+            self.disp_exp_frac = self._grown_to(mon.state)[2]
 
     def _advance_steps(self) -> None:
         while self.cur is None:
@@ -771,8 +853,25 @@ class TimelineMixin:
                              "from": step["from"], "to": step["to"]}
             elif kind == "levelup":
                 self.game.audio.play_sfx("level_up")
+                key = step["key"]
+                self._behind[id(step["mon"])] = (step["level"], step["max_hp"],
+                                                 step["frac"])
+                self.disp_hp[key] += step["healed"]
+                self.hp_target[key] += step["healed"]
                 self.anim = {"type": "levelup", "t": 0, "dur": LEVELUP_DUR,
-                             "key": step.get("key", P1)}
+                             "key": key, "frac": step["frac"]}
+            elif kind == "new_moves":
+                mon = step["mon"]
+                self.steps[:0] = [
+                    {"kind": "teach", "mon": mon, "move": m}
+                    for m in moves_due(mon, self.game.data, step["level"],
+                                       self._own_moves(mon))]
+                self.cur = None
+                continue
+            elif kind == "teach":
+                if not self._teach(step["mon"], step["move"]):
+                    self.cur = None
+                    continue
             elif kind == "catch_throw":
                 self.anim = {"type": "catch_throw", "t": 0,
                              "dur": CATCH_THROW_DUR}
