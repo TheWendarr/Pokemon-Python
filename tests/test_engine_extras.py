@@ -173,6 +173,36 @@ def test_whiteout_goes_to_the_maps_heal_point(velmire):
     assert m == g.manifest["whiteout"]["map"]
 
 
+def test_the_last_ones_fainting_together_is_a_whiteout(velmire):
+    """Explosion on both last Pokemon left the player walking about with a
+    fainted party, and the next battle could not start."""
+    from pkmn.battle.engine import P2, MoveAction
+    from pkmn.core.pokemon import PokemonState
+    from pkmn.game.battle_scene import BattleScene
+    g, ow = velmire
+    ow.load_map("bram_cottage")
+    st = g.state
+    mon = PokemonState.generate(st.data, "geodude", 30, rng=st.rng)
+    mon.moves = mon.moves[:1]
+    mon.moves[0].move_id = "explosion"
+    st.party[:] = [mon]
+    foe = PokemonState.generate(st.data, "pidgey", 3, rng=st.rng)
+    sc = BattleScene(g, [foe], wild=False, trainer_name="Bram")
+    g.push(sc)
+    for _ in range(20):                                 # it could miss
+        if sc.eng.over:
+            break
+        sc.eng.submit_turn(MoveAction("explosion"),
+                           sc.eng.legal_actions(P2)[0])
+    assert sc.eng.winner == "draw" and mon.current_hp == 0
+    sc._queue_post_battle()
+    assert mon.current_hp == mon.max_hp
+    assert (st.map_id, tuple(st.tile)) == ("lamplight_clinic", (5, 6))
+    assert any("whited out" in " ".join(s.get("lines", ())) for s in sc.steps)
+    foe.current_hp = foe.max_hp
+    BattleScene(g, [foe], wild=True)                    # and life goes on
+
+
 @needs_data
 def test_screen_effect_draws_and_clears(game):
     ow = game.scenes[0]

@@ -3,19 +3,21 @@ from __future__ import annotations
 
 import pygame
 
-from ..config import A, B, SCALE as S
-from ..dialog import BOX_BORDER, draw_box, TEXT
+from ..config import A, B, LOGICAL_H, SCALE as S
+from ..dialog import BOX_BORDER, draw_box, fit_text, TEXT
 from ..scene import Scene
 from ..seals import SEALS, give
 from ..ui import draw_cursor
-from .common import nav_list
+from .common import draw_more, nav_list, scroll
 
 
 class ShopScene(Scene):
     """Script `shop`: a Poke Mart with BUY and SELL. Buy prices come from
     the script override, then the item catalog's cost, then 100; items
-    sell for half their catalog cost."""
+    sell for half their catalog cost. A list too long for the screen
+    scrolls, above the box with the money."""
     translucent = True
+    ROW, FOOT_H, WIDTH = 14 * S, 32 * S, 180 * S
 
     def __init__(self, game, item_ids, prices=None):
         super().__init__(game)
@@ -33,6 +35,7 @@ class ShopScene(Scene):
             self.buy_rows.append((iid, it.name, price))
         self.mode = "menu"            # menu | buy | sell
         self.cursor = 0
+        self.top = 0                  # first row shown (long lists)
         self.note = "Welcome! What'll it be?"
 
     def _owned(self, iid) -> int:
@@ -92,27 +95,49 @@ class ShopScene(Scene):
                 st.money += price
                 self.note = f"Sold a {name} for ${price}."
 
+    def _rows(self) -> list:
+        """What the box lists: (name, price, how many the player has)."""
+        if self.mode == "menu":
+            return [("BUY", "", ""), ("SELL", "", ""), ("EXIT", "", "")]
+        if self.mode == "buy":
+            return [(n, f"${p}", f"x{self._owned(i)}")
+                    for i, n, p in self.buy_rows]
+        return [(n, f"${p}", f"x{q}") for _, n, p, q in self._sell_rows()]
+
+    def visible_rows(self) -> int:
+        """Rows that fit between the top of the screen and the money."""
+        room = LOGICAL_H - self.FOOT_H - (8 + 4 + 8 + 12) * S
+        return room // self.ROW
+
     def draw(self, surf) -> None:
         font = self.game.assets.font
-        if self.mode == "menu":
-            rows = ["BUY", "SELL", "EXIT"]
-        elif self.mode == "buy":
-            rows = [f"{n:<14} ${p}  (x{self._owned(i)})"
-                    for i, n, p in self.buy_rows] or ["(nothing)"]
-        else:
-            rows = [f"{n:<14} ${p}  (x{q})"
-                    for _, n, p, q in self._sell_rows()] or ["(nothing to sell)"]
-        rect = pygame.Rect(8 * S, 8 * S, 180 * S,
-                           14 * S * max(1, len(rows)) + 12 * S)
+        rows = self._rows()
+        cursor = min(self.cursor, len(rows) - 1)
+        n = max(1, min(len(rows), self.visible_rows()))
+        self.top = scroll(self.top, cursor, n, len(rows)) if rows else 0
+        rect = pygame.Rect(8 * S, 8 * S, self.WIDTH, self.ROW * n + 12 * S)
         draw_box(surf, rect)
-        for i, label in enumerate(rows):
-            y = rect.y + 7 * S + i * 14 * S
-            if i == self.cursor and not label.startswith("("):
+        x, own_x, price_x = rect.x + 14 * S, rect.right - 14 * S, \
+            rect.right - 44 * S
+        if not rows:
+            surf.blit(font.render("(nothing to sell)" if self.mode == "sell"
+                                  else "(nothing)", True, TEXT),
+                      (x, rect.y + 7 * S))
+        for j, (name, price, own) in enumerate(rows[self.top:self.top + n]):
+            y = rect.y + 7 * S + j * self.ROW
+            if self.top + j == cursor:
                 draw_cursor(surf, rect.x + 5 * S + 7 * S, y + font.get_height() // 2, TEXT)
-            surf.blit(font.render(label, True, TEXT), (rect.x + 14 * S, y))
-        foot = pygame.Rect(8 * S, rect.bottom + 4 * S, 180 * S, 32 * S)
+            left = price_x - font.size(price)[0]
+            surf.blit(font.render(fit_text(font, name, left - x - 4 * S)
+                                  if price else name, True, TEXT), (x, y))
+            surf.blit(font.render(price, True, TEXT), (left, y))
+            surf.blit(font.render(own, True, TEXT),
+                      (own_x - font.size(own)[0], y))
+        draw_more(surf, rect, TEXT, self.top > 0, self.top + n < len(rows))
+        foot = pygame.Rect(8 * S, rect.bottom + 4 * S, self.WIDTH, self.FOOT_H)
         draw_box(surf, foot)
         surf.blit(font.render(f"Money: ${self.game.state.money}", True, TEXT),
                   (foot.x + 6 * S, foot.y + 4 * S))
-        surf.blit(font.render(self.note, True, BOX_BORDER),
+        surf.blit(font.render(fit_text(font, self.note, foot.w - 12 * S),
+                              True, BOX_BORDER),
                   (foot.x + 6 * S, foot.y + 17 * S))

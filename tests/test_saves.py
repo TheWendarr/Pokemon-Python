@@ -258,3 +258,50 @@ def test_picker_draws_every_kind_of_slot(tmp_path):
         g.push(SlotsScene(g, mode, lambda n: None))
         g.draw()
         g.pop()
+
+
+def test_a_full_party_leaves_the_text_of_its_card_alone(tmp_path, monkeypatch):
+    """Six Pokemon used to be drawn over the place and the time."""
+    from pkmn.game.menus import slots
+    g = game(saves_dir=str(tmp_path))
+    g.new_game_in(1)
+    mon = g.state.party[0]
+    g.state.party[:] = [mon] * 6
+    mon.level, g.state.playtime = 100, 36 * 3600
+    monkeypatch.setattr(g, "place_name", lambda: "Verdant Bluff")
+    g.save()
+    g.refresh_slots()
+    sc, seen = SlotsScene(g, "load", lambda n: None), []
+    draw = sc._draw_party
+    sc._draw_party = lambda surf, card, party, need: seen.append(
+        (need, draw(surf, card, party, need), len(party), card)) or seen[-1][1]
+    g.push(sc)
+    g.draw()
+    need, left, n, card = seen[0]
+    assert n == 6 and need < left < card.right
+    # a small party keeps its row, with the levels below
+    assert draw(g.canvas, card, [("pikachu", 5)] * 2, need) > left
+    # and a name that is too long is cut, not drawn under the party
+    texts = []
+    monkeypatch.setattr(slots, "fit_text",
+                        lambda f, t, w: texts.append((t, w)) or t)
+    g.draw()
+    assert dict(texts)["Verdant Bluff"] < left - card.x
+
+
+def test_a_save_made_in_a_house_says_which_town(tmp_path):
+    """The card's place used to be empty for a room without a name."""
+    g = game(game_dir="examples/velmire", saves_dir=str(tmp_path))
+    ow = OverworldScene(g)
+    g.push(ow)
+    world = ow.world
+    houses = [m[:-4] for m in os.listdir("examples/velmire/maps")
+              if m.endswith(".tmx")]
+    houses = [m for m in houses
+              if world.get(m).warps and not world.get(m).is_seamless
+              and not any(world.get(m).props.get(k)
+                          for k in ("place", "fly_name", "name"))]
+    assert houses
+    for m in houses:
+        ow.load_map(m)
+        assert g.place_name(), m

@@ -132,21 +132,37 @@ class SlotsScene(Scene):
         hx = x0 + max(0, (lw - img.get_width()) // 2)  # under the label
         surf.blit(img, (hx, card.bottom - 4 * S - img.get_height()))
         tx = x0 + max(lw, img.get_width()) + 10 * S
-        name = sm.get("player_name") or "PLAYER"
-        surf.blit(font.render(name, True, (255, 255, 255)), (tx, card.y + 4 * S))
-        place = sm.get("place") or ""
-        surf.blit(font.render(fit_text(font, place, card.width // 2), True,
-                              (220, 228, 245)), (tx, card.y + 4 * S + FH + 2 * S))
         meta = f"TIME {format_playtime(sl.playtime)}"
         if sm.get("badges"):
             meta += f"   BADGES {sm['badges']}"
-        surf.blit(font.render(meta, True, (150, 170, 205)),
-                  (tx, card.y + 4 * S + 2 * (FH + 2 * S)))
-        # party icons along the right
+        texts = [(sm.get("player_name") or "PLAYER", (255, 255, 255)),
+                 (sm.get("place") or "", (220, 228, 245)),
+                 (meta, (150, 170, 205))]
+        need = tx + max(font.size(t)[0] for t, _ in texts)
+        left = self._draw_party(surf, card, sm.get("party") or [], need)
+        for k, (text, color) in enumerate(texts):
+            surf.blit(font.render(fit_text(font, text, left - 4 * S - tx),
+                                  True, color),
+                      (tx, card.y + 4 * S + k * (FH + 2 * S)))
+
+    def _draw_party(self, surf, card, party, need: int) -> int:
+        """The party at the right of a card: in one row with the levels
+        below, or in two rows with the levels beside them where one row
+        would reach the text, which ends at `need`. Returns where the
+        party begins."""
+        font = self.game.assets.font
+        FH = font.get_height()
+        end = card.right - 6 * S
         icon = min(card.height - 10 * S, 22 * S)
-        party = sm.get("party") or []
-        px = card.right - 6 * S - len(party) * (icon + 2 * S)
-        for sid, lv in party:
+        w, h, cols = icon + 2 * S, card.height, max(1, len(party))
+        two = len(party) > 1 and end - len(party) * w < need + 4 * S
+        if two:
+            icon = min((card.height - 6 * S) // 2, icon)
+            w = icon + 4 * S + max(font.size(f"{lv}")[0] for _, lv in party)
+            h, cols = icon, (len(party) + 1) // 2
+        left = end - (cols if party else 0) * w
+        for k, (sid, lv) in enumerate(party):
+            x, y = left + k % cols * w, card.y + k // cols * h
             try:
                 sp = self.game.data.species(sid)
             except Exception:                    # not in this game's data
@@ -156,10 +172,16 @@ class SlotsScene(Scene):
                                             dex=getattr(sp, "dex", None))
             except Exception:
                 continue
-            surf.blit(img, (px, card.y + 5 * S))
             lt = font.render(f"{lv}", True, (220, 228, 245))
-            surf.blit(lt, (px + icon - lt.get_width(), card.bottom - FH - 3 * S))
-            px += icon + 2 * S
+            if two:
+                y += 3 * S
+                surf.blit(img, (x, y))
+                surf.blit(lt, (x + icon + S, y + icon - FH))
+            else:
+                surf.blit(img, (x, y + 5 * S))
+                surf.blit(lt, (x + icon - lt.get_width(),
+                               card.bottom - FH - 3 * S))
+        return left
 
     def _hero(self, sprite: str):
         assets = self.game.assets

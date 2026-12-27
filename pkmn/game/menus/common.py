@@ -1,7 +1,9 @@
 """Helpers shared by the menu scenes."""
 from __future__ import annotations
 
-from ..config import DOWN, UP
+import pygame
+
+from ..config import DOWN, UP, SCALE as S
 
 
 def dex_place(game, sid) -> tuple:
@@ -27,3 +29,23 @@ def nav_list(scene, inp, n) -> None:
         scene.cursor = max(0, scene.cursor - 1)
     if scene.cursor != before:
         scene.game.audio.play_sfx("menu_move")
+
+
+def scroll(top: int, cursor: int, shown: int, n: int) -> int:
+    """The first row to show of a list of `n` with room for `shown`: `top`,
+    moved no further than it takes to bring the cursor into view."""
+    if cursor < top:
+        top = cursor
+    elif cursor >= top + shown:
+        top = cursor - shown + 1
+    return max(0, min(top, n - shown))
+
+
+def draw_more(surf, rect, color, above: bool, below: bool) -> None:
+    """Arrows at the right edge of a list's box where it goes on."""
+    cx = rect.right - 9 * S
+    for there, y, way in ((above, rect.y + 6 * S, -1),
+                          (below, rect.bottom - 6 * S, 1)):
+        if there:
+            pygame.draw.polygon(surf, color, [(cx - 3 * S, y), (cx + 3 * S, y),
+                                              (cx, y + 3 * S * way)])

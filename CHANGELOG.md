@@ -4,6 +4,25 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Menus with a lot in them
+- A shop with more items than fit on the screen scrolls, both to buy and to
+  sell. The end of a long list used to run off the bottom, with the money.
+  Prices and amounts line up in columns.
+- On the CONTINUE screen a party of five or six no longer covers the place and
+  the time: it is drawn in two rows, with the levels beside the icons.
+- A game saved indoors shows the name of the town on its card, which used to
+  be empty. A Pokémon received indoors is "met at" that town too.
+
+### Whole names on the party screen
+- A name of nine or ten letters fits beside the level (Charmander, Darmanitan);
+  a third of all names used to end in "...". The cards are a little wider and
+  their pictures a little narrower.
+
+### Both sides down at once
+- When the last Pokémon on both sides faint together (Explosion, Self-Destruct,
+  recoil), the player whites out as after any other defeat. They used to be
+  left standing with a fainted party, and the game stopped at the next battle.
+
 ### Leveling up in battle
 - EXP is played a level at a time: the bar fills, the level and HP in the box
   change with the "grew to" text, that level's moves come up, and then the rest

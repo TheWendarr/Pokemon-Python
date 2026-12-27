@@ -77,12 +77,23 @@ def layout(world, start: str) -> dict:
 def through_doors(world, start: str, wanted) -> str | None:
     """The nearest map in `wanted`, going through warps and over edges: a
     house belongs to the town its door opens onto."""
+    return _nearest(world, start, lambda tm, mid: mid in wanted)
+
+
+def place_beyond(world, start: str) -> str:
+    """The name of the nearest place that has one, for a room without."""
+    mid = _nearest(world, start, lambda tm, mid: tm and _label(tm))
+    return _label(world.get(mid)) if mid else ""
+
+
+def _nearest(world, start: str, ok) -> str | None:
+    """The first map for which `ok(tilemap or None, id)` holds."""
     seen, todo = {start}, deque([start])
     while todo:
         mid = todo.popleft()
-        if mid in wanted:
-            return mid
         tm = world._try(mid)
+        if ok(tm, mid):
+            return mid
         if tm is None:
             continue
         for nxt in [w.to_map for w in tm.warps.values()] \

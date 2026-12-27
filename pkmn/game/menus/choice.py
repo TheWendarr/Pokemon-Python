@@ -9,7 +9,7 @@ from ..config import A, B, LOGICAL_H, LOGICAL_W, SCALE as S
 from ..dialog import draw_box, fill_text, TEXT, wrap_text
 from ..scene import Scene
 from ..ui import Unfold, draw_cursor
-from .common import nav_list
+from .common import draw_more, nav_list, scroll
 
 
 class ChoiceScene(Scene):
@@ -51,12 +51,8 @@ class ChoiceScene(Scene):
         return max(1, min(len(self.labels), room // self.ROW))
 
     def _scroll(self) -> None:
-        n = self.visible_rows()
-        if self.cursor < self.top:
-            self.top = self.cursor
-        elif self.cursor >= self.top + n:
-            self.top = self.cursor - n + 1
-        self.top = max(0, min(self.top, len(self.labels) - n))
+        self.top = scroll(self.top, self.cursor, self.visible_rows(),
+                          len(self.labels))
 
     def draw(self, surf) -> None:
         font = self.game.assets.font
@@ -83,16 +79,8 @@ class ChoiceScene(Scene):
                 draw_cursor(surf, orect.x + 10 * S, y + font.get_height() // 2,
                             TEXT, self.t)
             surf.blit(font.render(label, True, TEXT), (orect.x + 13 * S, y))
-        cx = orect.right - 9 * S                  # more-rows arrows
-        if self.top > 0:
-            pygame.draw.polygon(surf, TEXT, [(cx - 3 * S, orect.y + 6 * S),
-                                             (cx + 3 * S, orect.y + 6 * S),
-                                             (cx, orect.y + 3 * S)])
-        if self.top + n < len(self.labels):
-            b = orect.bottom
-            pygame.draw.polygon(surf, TEXT, [(cx - 3 * S, b - 6 * S),
-                                             (cx + 3 * S, b - 6 * S),
-                                             (cx, b - 3 * S)])
+        draw_more(surf, orect, TEXT, self.top > 0,
+                  self.top + n < len(self.labels))
 
 
 def ask(game, prompt: str, labels, on_pick) -> None:
