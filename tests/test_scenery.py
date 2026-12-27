@@ -266,7 +266,7 @@ def lit_scene(tmp_path, objects, phase, **more):
 LAMP = kit.at("lamp", 10 * 16 + 8, 9 * 16)
 
 
-def test_light_fades_out_evenly_and_is_never_brighter_than_day(tmp_path):
+def test_light_fades_out_evenly_and_ten_lamps_do_no_more_than_one(tmp_path):
     lamps = [kit.at("lamp", 10 * 16 + dx, 9 * 16) for dx in (0, 8, 16)]
     _, sc = lit_scene(tmp_path / "a", [], "night")
     dark = pygame.surfarray.array3d(shot(sc)).astype(int)
@@ -279,11 +279,24 @@ def test_light_fades_out_evenly_and_is_never_brighter_than_day(tmp_path):
     cx, cy = sc._camera()
     x, y = (6 * 16) * SCALE - cx, (6 * 16) * SCALE - cy
     pool = slice(x, x + 60 * SCALE), slice(y, y + 5 * 16 * SCALE)
-    assert (night[pool] <= np.maximum(day, dark)[pool] + 1).all()
+    most = scenery.EMBER, scenery.EMBER * 0.6, 0             # over what day shows
+    assert (night[pool] <= np.maximum(day, dark)[pool] + most + 1).all()
     assert night[pool].sum() > dark[pool].sum()
-    thin, _ = scenery._pool(40, (255, 216, 144), 0.9, (24, 28, 96, 115))
+    thin, *_ = scenery._pool(40, (255, 216, 144), 0.9, (24, 28, 96, 115))
     line = pygame.surfarray.array_alpha(thin)[::SCALE, 40 * SCALE].astype(int)
     assert abs(np.diff(line)).max() <= 5 and line[0] == 0      # no rings
+
+
+def test_lamp_light_on_grass_is_golden_not_lime(tmp_path):
+    img = pygame.Surface((400, 400), pygame.SRCALPHA)
+    img.fill((96, 214, 124))
+    view = scenery.View.__new__(scenery.View)
+    view.lights, view.glows = [(200, 200, 40, (255, 216, 144), 0.7)], []
+    scenery.darken(img, (24, 28, 96, 115), view)
+    (r0, g0, b0), (r1, g1, b1) = img.get_at((2, 2))[:3], img.get_at((200, 200))[:3]
+    assert r1 - r0 > g1 - g0 > 0                      # it gains more red than green
+    assert r1 + g1 + b1 <= 96 + 214 + 124
+    assert (r1, g1, b1) != (r0, g0, b0)
 
 
 def test_a_lit_window_does_not_shine_through_who_is_in_front(tmp_path):

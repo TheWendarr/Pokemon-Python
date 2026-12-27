@@ -42,7 +42,8 @@ FILE = "scenery.json"
 BUCKET = 128                    # art px: a map's pieces are kept by areas
 LIT_PHASES = ("evening", "night")
 REACH = 6                       # tiles a piece may hang over the edge of its map
-WARMTH = 0.8                    # how much of a lamp's colour is in its light
+WARMTH = 0.5                    # how much of a lamp's colour is in its light
+EMBER = 60                      # and how much red it lays on what has none, or grass turns lime
 
 
 @dataclass(frozen=True)
@@ -338,7 +339,8 @@ def _shade(img: pygame.Surface) -> pygame.Surface:
 @functools.lru_cache(maxsize=128)
 def _pool(radius: int, colour: tuple, strength: float, tint: tuple) -> tuple:
     """A round pool of light that fades out evenly, on the art's pixel grid:
-    (what it takes off the veil of the hour, the colour it leaves things)."""
+    (what it takes off the veil of the hour, the colour it leaves things,
+    the glow it lays on them)."""
     at = (np.arange(2 * radius) + 0.5 - radius) / radius
     far = np.minimum(1, np.hypot(at[:, None], at[None, :]))
     r, g, b, alpha = tint
@@ -349,21 +351,30 @@ def _pool(radius: int, colour: tuple, strength: float, tint: tuple) -> tuple:
     top = max(colour) or 1
     warm = np.stack([255 - k * WARMTH * 255 * (1 - c / top) for c in colour]
                     + [none + 255], axis=-1)
-    return _picture(thin), _picture(warm)
+    low = min(colour)                       # a white lamp has no glow of its own
+    glow = np.stack([k * EMBER * (c - low) / (top - low or 1) * (0.6 if i == 1 else 1)
+                     for i, c in enumerate(colour)] + [none + 255], axis=-1)
+    return _picture(thin), _picture(warm), _picture(glow)
+
+
+@functools.lru_cache(maxsize=2)
+def _sheets(size: tuple) -> tuple:
+    """Screen-sized pictures to work on, kept: a new one costs more than all
+    that is drawn on it. (the veil of the hour, the warmth, the glow)"""
+    return pygame.Surface(size, pygame.SRCALPHA), pygame.Surface(size), pygame.Surface(size)
 
 
 def darken(surf, tint: tuple, view: View) -> None:
     """The colour of the hour over the whole screen, thinner where a lamp
-    or a lit window shines. Light only takes the night away and warms what
-    it falls on, so nothing under a lamp, or under ten, is brighter than by
-    day."""
-    size = surf.get_size()
-    veil = pygame.Surface(size, pygame.SRCALPHA)
+    or a lit window shines. Light takes the night away and turns what it
+    falls on toward its own colour. Ten lamps do no more than one: never
+    more blue than by day, and at most EMBER more red."""
+    veil, warmth, ember = _sheets(surf.get_size())
     veil.fill(tint)
     pools = [(_pool(r, colour, strength, tuple(tint)), x - r * SCALE, y - r * SCALE)
              for x, y, r, colour, strength in view.lights]
     lit = pygame.Rect(0, 0, 0, 0)
-    for (thin, _), x, y in pools:
+    for (thin, *_), x, y in pools:
         box = veil.blit(thin, (x, y), special_flags=pygame.BLEND_RGBA_SUB)
         lit = lit.union(box) if lit else box
     for img, x, y in view.glows:
@@ -371,13 +382,16 @@ def darken(surf, tint: tuple, view: View) -> None:
     surf.blit(veil, (0, 0))
     if not lit:
         return
-    warmth = pygame.Surface(lit.size)
-    warmth.fill((255, 255, 255))
-    for (_, warm), x, y in pools:
-        warmth.blit(warm, (x - lit.x, y - lit.y), special_flags=pygame.BLEND_RGB_MIN)
+    warmth.fill((255, 255, 255), lit)
+    ember.fill((0, 0, 0), lit)
+    for (_, warm, glow), x, y in pools:
+        warmth.blit(warm, (x, y), special_flags=pygame.BLEND_RGB_MIN)
+        ember.blit(glow, (x, y), special_flags=pygame.BLEND_RGB_MAX)
     for img, x, y in view.glows:                      # has its own colour
-        warmth.blit(img, (x - lit.x, y - lit.y))
-    surf.blit(warmth, lit, special_flags=pygame.BLEND_RGB_MULT)
+        warmth.blit(img, (x, y))
+        ember.blit(img, (x, y), special_flags=pygame.BLEND_RGB_SUB)
+    surf.blit(warmth, lit, lit, special_flags=pygame.BLEND_RGB_MULT)
+    surf.blit(ember, lit, lit, special_flags=pygame.BLEND_RGB_ADD)
 
 
 def miniature(tm, out: pygame.Surface) -> None:

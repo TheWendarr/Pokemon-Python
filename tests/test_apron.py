@@ -197,7 +197,7 @@ def test_the_night_and_its_lamps_reach_the_apron(tmp_path):
         [look(sc, "dell", *p) for p in spots]
         for sc in (scene(root, "dell", (12, 11), t, tmp_path) for t in ("day", "night")))
     assert day == [GOLD, GOLD]
-    assert GOLD[0] > night[0][0] > night[1][0]           # by the lamp, and not
+    assert GOLD[1] > night[0][1] > night[1][1]           # by the lamp, and not
 
 
 def test_what_the_linter_says(tmp_path):
