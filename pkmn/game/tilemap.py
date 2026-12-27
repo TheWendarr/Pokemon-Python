@@ -8,11 +8,11 @@ from dataclasses import dataclass
 import pygame
 from pytmx import TiledTileLayer
 
-from . import platforms
+from . import platforms, scenery
 from .config import ASSET_DIR, TILE
 from .elevation import LAYER as ELEV_LAYER, Cell, cell_from_props
 from .contract import (BASE_LAYER, DIR_BLOCK_FLAGS, DIRECTIONS,
-                       LEDGE_FLAGS, rebase)
+                       LEDGE_FLAGS, RULES_LAYER, rebase)
 from .tmxload import load_map
 
 
@@ -157,6 +157,7 @@ class TileMap:
         # Each layer may carry a custom int property `z` (default 0) that
         # declares which elevation level its tiles belong to.
         self.tile_layers: list[int] = []
+        self.rule_layers: list[int] = []     # those whose flags count
         self.layer_z: dict[int, int] = {}   # layer_index -> z level
         self.elev_layer: int | None = None   # the `elevation` layer, if any
         self._elev_cache: dict = {}
@@ -165,7 +166,9 @@ class TileMap:
                 self.elev_layer = i          # rules only: never drawn, no flags
                 continue
             if isinstance(lyr, TiledTileLayer):
-                self.tile_layers.append(i)
+                self.rule_layers.append(i)
+                if lyr.name != RULES_LAYER:      # flags only: never drawn
+                    self.tile_layers.append(i)
                 lp = dict(getattr(lyr, "properties", {}) or {})
                 self.layer_z[i] = int(lp.get("z", 0) or 0)
         self.ground = self.tmx.get_layer_by_name(BASE_LAYER)   # base (required)
@@ -183,6 +186,9 @@ class TileMap:
         self.signs: dict[tuple, SignSpawn] = {}
         self.platforms: list[platforms.PlatformSpawn] = []
         self.areas: list[tuple] = []        # (Rect in tiles, properties)
+        # what stands on the map and is sorted with the people (scenery.py)
+        self.pictures = scenery.atlas(root)
+        pieces: list[scenery.Piece] = []
         # tiles a platform is resting on: floor, whatever lies beneath
         self.decks: dict = {}
         self.spawn = (1, 1)
@@ -232,6 +238,11 @@ class TileMap:
                         max(1, round((obj.height or 0) / th)), p))
                 except ValueError as e:
                     raise ValueError(f"{map_id}: platform at {t}: {e}") from e
+            elif obj.name == "scenery":
+                try:
+                    pieces.append(scenery.place(self.pictures, obj))
+                except ValueError as e:
+                    raise ValueError(f"{map_id}: scenery at {t}: {e}") from e
             elif obj.name == "area":
                 self.areas.append((pygame.Rect(
                     *t, max(1, round((obj.width or 0) / tw)),
@@ -245,6 +256,7 @@ class TileMap:
                                           p.get("script", ""))
             elif obj.name == "spawn":
                 self.spawn = t
+        self.scenery = scenery.Stand(pieces)
 
     # ── queries ──────────────────────────────────────────────────────
     def in_bounds(self, x: int, y: int) -> bool:
@@ -285,7 +297,7 @@ class TileMap:
         if (x, y) in self.decks:
             return {}
         out: dict = {}
-        for li in self.tile_layers:
+        for li in self.rule_layers:
             if self.layer_z.get(li, 0) != player_z:
                 continue
             tp = self.tmx.get_tile_properties(x, y, li)

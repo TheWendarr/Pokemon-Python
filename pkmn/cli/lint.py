@@ -24,7 +24,7 @@ from ..battle.tactics import parse_items
 from ..core.evolution import KEYS as EVOLUTION_KEYS, SITES as EVOLUTION_SITES
 from ..core.ids import Capability, status_id
 from ..data.repository import GameData
-from ..game import (elevation, healing, partners, platforms, poketch, rematch,
+from ..game import (elevation, healing, partners, platforms, poketch, rematch, scenery,
                     ribbons, safari, seals, text_boxes, theme, trainer_class,
                     weather)
 from ..game.assets import Assets
@@ -46,6 +46,12 @@ from ..game.contract import (BASE_LAYER, BATTLE_BGS, DIRECTIONS, ELEVATION_LAYER
 DIRS = {"up", "down", "left", "right"}      # sprite facings (not map edges)
 
 
+def _png_size(path: str) -> tuple:
+    with open(path, "rb") as f:
+        head = f.read(24)
+    return int.from_bytes(head[16:20]), int.from_bytes(head[20:24])
+
+
 class Lint:
     def __init__(self, game_dir: str, data: GameData, strict: bool = False):
         self.dir = game_dir
@@ -56,6 +62,7 @@ class Lint:
         self.warnings: list[str] = []
         self.maps: dict[str, pytmx.TiledMap] = {}
         self.scripts: dict = {}
+        self.scenery_art: set = set()          # names in scenery.json
         self.dex: set | None = None
 
     def err(self, where, msg):
@@ -389,6 +396,30 @@ class Lint:
                                      f"({nb} does not connect {OPPOSITE[d]} "
                                      f"back to {mid})")
 
+    def check_scenery(self) -> set:
+        """scenery.json (pkmn/game/scenery.py): its pictures lie on the
+        sheet. Returns the names a map may use."""
+        spec = self._json(scenery.FILE) or {}
+        if not spec:
+            return set()
+        image = spec.get("image", "scenery.png")
+        path = os.path.join(self.dir, image)
+        if not os.path.isfile(path):
+            self.err(scenery.FILE, f"missing image {image!r}")
+            return set(spec.get("art") or {})
+        w, h = _png_size(path)
+        for name, entry in (spec.get("art") or {}).items():
+            try:
+                art = scenery.read_art(name, entry)
+            except (ValueError, TypeError) as e:
+                self.err(scenery.FILE, str(e))
+                continue
+            aw, ah = art.size
+            for x, y in (art.at[:2], art.lit or art.at[:2]):
+                if x + aw * art.frames > w or y + ah > h:
+                    self.err(scenery.FILE, f"{name}: runs off {image}")
+        return set(spec.get("art") or {})
+
     def check_map_objects(self):
         for mid, tm in self.maps.items():
             where = f"maps/{mid}"
@@ -450,6 +481,9 @@ class Lint:
                 if obj.name == "area" and not (p.get("place")
                                                or p.get("district")):
                     self.warn(where, f"area at {t} has no place or district")
+                if obj.name == "scenery" and p.get("art") not in self.scenery_art:
+                    self.err(where, f"scenery at {t}: no art {p.get('art')!r} "
+                                    f"in {scenery.FILE}")
                 if obj.name == "platform":
                     self.check_platform(f"{where} platform at {t}", tm, obj, t)
                 if obj.name in ("item", "hidden_item"):
@@ -1076,7 +1110,7 @@ class Lint:
         for fn in sorted(os.listdir(self.dir)):
             stem, ext = os.path.splitext(fn)
             if ext != ".png" or stem in ("player", "npc", "tiles", "elevation",
-                                           "item", "boulder", "platform"):
+                                           "scenery", "item", "boulder", "platform"):
                 continue
             if stem not in words and fn not in words:
                 self.warn(fn, "not used by any map, script or the manifest")
@@ -1095,6 +1129,7 @@ class Lint:
         self.check_types(manifest or {})
         self.scripts = self._json("scripts.json")
         self.load_maps()
+        self.scenery_art = self.check_scenery()
         self.check_manifest(manifest)
         self.check_phone()
         self.check_map_objects()

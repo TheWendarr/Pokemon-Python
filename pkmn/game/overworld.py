@@ -11,7 +11,7 @@ import pygame
 from ..battle import passives
 from ..battle.tactics import parse_items
 from ..core import friendship, pokerus
-from . import (anim, battle_fx, daytime, field_abilities, poketch, raising,
+from . import (anim, battle_fx, daytime, field_abilities, poketch, raising, scenery,
                safari, trainer_class, weather)
 from .config import (A, DIRS, DOWN, ENCOUNTER_CHANCE, LEFT,
                      LOGICAL_H, LOGICAL_W, RIGHT, START, TILE, TURN_FRAMES,
@@ -1566,17 +1566,15 @@ class OverworldScene(Scene):
                             player_z=player_z)
         else:
             self.map.draw(surf, cam_x, cam_y, player_z=player_z)
+        phase = self.game.time_phase()
+        stand = self._scenery_in_view(surf, cam_x, cam_y, phase)
+        stand.draw_flat(surf)
         self.fleet.draw(surf, cam_x, cam_y)
-        # whoever stands further down the screen is in front: people level
-        # with the player or below are drawn after them
+        self._draw_rustles(surf, cam_x, cam_y)     # on the ground: the crown of
+        self.wild.draw_patches(surf, cam_x, cam_y)    # a tree hides them too
+        self._draw_dust(surf, cam_x, cam_y)
         crowd = self._people_in_view(cam_x, cam_y)
-        if self.follower.seen():
-            crowd.append((self.follower, *self.follower.px()))
-        crowd.sort(key=lambda p: p[2])
-        front = [p for p in crowd if p[2] > py]
-        self._draw_people(surf, [p for p in crowd if p[2] <= py], cam_x, cam_y)
-        self._draw_player(surf, px, py, cam_x, cam_y)
-        self._draw_people(surf, front, cam_x, cam_y)
+        self._draw_standing(surf, stand, crowd, px, py, cam_x, cam_y)
         self._screen_pos = (px - cam_x + TILE // 2, py - cam_y + TILE // 2)
         # second tile pass: tiles from higher Z layers and tiles flagged `over`
         # (canopies, roofs) draw above the player and NPCs.
@@ -1585,20 +1583,54 @@ class OverworldScene(Scene):
                             player_z=player_z)
         else:
             self.map.draw(surf, cam_x, cam_y, over=True, player_z=player_z)
+        stand.draw_above(surf)
+        self._draw_alerts(surf, crowd, cam_x, cam_y)
         if self.healing is not None:
             self.healing.draw(surf, cam_x, cam_y)
         self.sky.draw(surf)
-        day = daytime.tint(self.game.time_phase())
+        day = daytime.tint(phase)
         if day[3]:
-            dov = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
-            dov.fill(day)
-            surf.blit(dov, (0, 0))
+            scenery.darken(surf, day, stand)
         if self.map.props.get("dark_cave") and not self.game.state.can_flash:
             self._draw_dark_cave(surf, px - cam_x, py - cam_y)
         self._draw_place_sign(surf)
         self._draw_wince(surf)
         self._draw_screen_fx(surf)
         self._draw_fade(surf)
+
+    def _scenery_in_view(self, surf, cam_x: int, cam_y: int,
+                         phase: str) -> scenery.View:
+        """What stands on this map and on the neighbours its seamless edges
+        show. A tree just past the screen still has its crown in it."""
+        maps = [(self.map, 0, 0)]
+        if self.map.is_seamless and self.map.pictures:
+            n = scenery.REACH
+            maps = self.world.regions(self.map.id, (
+                cam_x // TILE - n, cam_y // TILE - n,
+                (cam_x + LOGICAL_W) // TILE + n, (cam_y + LOGICAL_H) // TILE + n))
+        return scenery.View(maps, (cam_x, cam_y), surf.get_size(),
+                            self.game.state.flags, now=pygame.time.get_ticks(),
+                            player_z=self.game.state.z,
+                            dark=phase in scenery.LIT_PHASES)
+
+    def _draw_standing(self, surf, stand, crowd, px, py,
+                       cam_x: int, cam_y: int) -> None:
+        """Everyone and everything that stands, back to front: whoever
+        touches the ground further down the screen is in front. On the same
+        line scenery comes first, then people, then the player."""
+        row = [(foot, 0, spot) for foot, spot in stand.standing]
+        row += [(p[2] + TILE, 1, p) for p in crowd]
+        if self.follower.seen():
+            fx, fy = self.follower.px()
+            row.append((fy + TILE, 1, (self.follower, fx, fy)))
+        row.append((py + TILE, 2, None))
+        for _, kind, what in sorted(row, key=lambda e: e[:2]):
+            if kind == 0:
+                stand.draw(surf, what)
+            elif kind == 1:
+                self._draw_person(surf, stand, *what, cam_x, cam_y)
+            else:
+                self._draw_player(surf, stand, px, py, cam_x, cam_y)
 
     def _people_in_view(self, cam_x: int, cam_y: int) -> list[tuple]:
         """(person, x, y) in map pixels for everyone on screen, on this map
@@ -1622,32 +1654,35 @@ class OverworldScene(Scene):
                 out.append((n, x + ox * TILE, y + oy * TILE))
         return out
 
-    def _draw_people(self, surf, crowd, cam_x: int, cam_y: int) -> None:
+    def _draw_person(self, surf, stand, npc, nx, ny, cam_x: int, cam_y: int) -> None:
+        if isinstance(npc, Thing):
+            img = npc.image(self)
+            if img is None:
+                return
+        else:
+            frames = self.game.assets.character(npc.sprite)[0][npc.facing]
+            img = frames[self._frame_idx(npc.walk_t, bool(npc.path), len(frames))]
+        x = nx - cam_x - (img.get_width() - TILE) // 2      # wide ones: centred
+        y = ny - cam_y + TILE - img.get_height()
+        surf.blit(img, (x, y))
+        stand.cover(img, x, y)
+
+    def _draw_alerts(self, surf, crowd, cam_x: int, cam_y: int) -> None:
+        """'!' over a trainer who has spotted the player or wants a rematch:
+        after everything that stands, or a tree in front would hide it."""
         for npc, nx, ny in crowd:
-            if isinstance(npc, Thing):
-                img = npc.image(self)
-                if img is not None:
-                    surf.blit(img, (nx - cam_x - (img.get_width() - TILE) // 2,
-                                    ny - cam_y + TILE - img.get_height()))
-                continue
-            sheet, sheet_h = self.game.assets.character(npc.sprite)
-            frames = sheet[npc.facing]
-            img = frames[self._frame_idx(npc.walk_t, bool(npc.path),
-                                         len(frames))]
-            yoff = sheet_h - TILE
-            xoff = (img.get_width() - TILE) // 2       # wide frames: centred
-            surf.blit(img, (nx - cam_x - xoff, ny - cam_y - yoff))
             if self.cutscene and self.cutscene["npc"] is npc \
                     and self.cutscene["pause"] > 0:
-                self._draw_alert(surf, nx - cam_x + TILE // 2,
-                                 ny - cam_y - yoff - 2 * S,
-                                 30 - self.cutscene["pause"])
+                t = 30 - self.cutscene["pause"]
             elif isinstance(npc, Trainer) and npc.flag in self.rematches.ready \
                     and self.cutscene is None and not npc.path:
-                self._draw_alert(surf, nx - cam_x + TILE // 2,
-                                 ny - cam_y - yoff - 2 * S, 30)
+                t = 30
+            else:
+                continue
+            head = ny - cam_y + TILE - self.game.assets.character(npc.sprite)[1]
+            self._draw_alert(surf, nx - cam_x + TILE // 2, head - 2 * S, t)
 
-    def _draw_player(self, surf, px, py, cam_x: int, cam_y: int) -> None:
+    def _draw_player(self, surf, stand, px, py, cam_x: int, cam_y: int) -> None:
         st = self.game.state
         sheet, sheet_h, drawn_bike = self.game.assets.player, \
             self.game.assets.player_h, False
@@ -1687,14 +1722,12 @@ class OverworldScene(Scene):
         if not self.moving and not self.surfing and self._is_grass(st.tile):
             w, h = pimg.get_size()                        # 4.7 in the grass
             pimg = pimg.subsurface((0, 0, w, h - anim.GRASS_HIDE * S))
-        self._draw_rustles(surf, cam_x, cam_y)
-        self.wild.draw_patches(surf, cam_x, cam_y)
-        self._draw_dust(surf, cam_x, cam_y)
         if drawn_bike:
             sy -= 2 * S
             self._draw_bike(surf, px - cam_x, py - cam_y, pimg, sx, sy)
-            return
-        surf.blit(pimg, (sx, sy))
+        else:
+            surf.blit(pimg, (sx, sy))
+        stand.cover(pimg, sx, sy)
 
     def _draw_bike(self, surf, x: int, y: int, rider, sx: int, sy: int) -> None:
         """A plain bicycle under the walking sprite, for games without a

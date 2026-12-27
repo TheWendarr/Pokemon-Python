@@ -103,6 +103,10 @@ TILE_PROPS: set[str] = (TILE_FLAGS | TILE_NAMES | RENDER_FLAGS
 # is their draw order.
 BASE_LAYER: str = "ground"
 
+# A tile layer that is never drawn: only the flags of its tiles count. A map
+# whose ground is painted without a thought for the grid keeps its rules here.
+RULES_LAYER: str = "rules"
+
 # Reserved state flags the engine reads as field-move capabilities. Content
 # grants them like HMs (e.g. {"set_flag": "can_cut"} from an NPC script).
 # The names live in pkmn.core.ids.Capability.
@@ -193,6 +197,9 @@ OBJECT_TYPES: dict[str, set[str]] = {
     # it is drawn in Tiled
     "platform":    {"route", "when", "display", "speed", "wait", "sprite",
                     "visible_if", "visible_unless"},
+    # a tree, house or lamp that hides who is behind it (pkmn/game/scenery.py);
+    # a point: where it touches the ground
+    "scenery": {"art", "flip", "z", "depth", "visible_if", "visible_unless"},
     # a part of the map with a name of its own, as big as it is drawn
     "area":    {"place", "district"},
     "trigger": {"script", "unless_flag", "when", "time"},
