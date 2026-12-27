@@ -200,7 +200,7 @@ def test_a_placeholder_does_not_stick_once_a_dex_is_known(tmp_path, monkeypatch)
     assert ("seaking", False) in a._real
     calls = []
     monkeypatch.setattr(sprites, "sprite_path",
-                        lambda dex, back=False: calls.append(dex))
+                        lambda dex, **kw: calls.append(dex))
     for _ in range(3):                               # a missing one is
         a.icon("nosprite", "x", 40, dex=9999)        # looked up only once
     assert calls == [9999]

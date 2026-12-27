@@ -176,6 +176,8 @@ An RMXP / Essentials importer is not in the repository yet; it is planned for 1.
 
 `pkmn/game/sprites.py` resolves a species' national dex number to a Gen 5 Black/White sprite from `github.com/PokeAPI/sprites`, caching under `.sprite_cache/gen5/{front,back}/{dex}.png`. `Assets.battler(species_id, name, dex=, back=)` loads the cached sprite, scales to `SPRITE_PX` (192), memoizes per `(species, back)`, and falls back to a procedural blob when unavailable.
 
+Downloads run on up to four threads. `sprite_path` waits up to a second for a new sprite, not at all while downloads are failing, and otherwise returns None while the download goes on. `Assets.battler` keeps asking each time it is drawn, so the blob gives way to the sprite when it arrives; ask with `wait=False` where many are shown at once, and don't hold on to the returned surface. A failed download is tried again after 1, 2, 5, 10 and then every 30 seconds for as long as it is asked for, a 404 not at all, and a server's `Retry-After` is kept to. The first failure of each sprite is written to stderr with its reason.
+
 Fetching is opt-in (`sprites.FETCH_ENABLED`, on by `play.py` and the sprites CLI, force-off via `PKMN_NO_SPRITE_FETCH`). The test suite never touches the network. `.sprite_cache/` is in `.gitignore` — the repo ships no third-party sprites.
 </content>
 </invoke>

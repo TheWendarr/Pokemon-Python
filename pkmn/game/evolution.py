@@ -63,19 +63,11 @@ class EvolutionScene(Scene):
         self._old_name = state.nickname or state.species_id.replace("-", " ").title()
 
         # Pre-load both sprites now so there's no hitch mid-animation.
-        old_sp  = game.data.species(state.species_id)
-        new_sp  = game.data.species(target_species)
-        old_dex = getattr(old_sp, "dex", None)
-        new_dex = getattr(new_sp, "dex", None)
-        self._new_dex = new_dex or 0
-        self._old_sprite = game.assets.battler_fit(
-            state.species_id, self._old_name, EVO_BOX, dex=old_dex)
-        self._new_sprite = game.assets.battler_fit(
-            target_species,
-            target_species.replace("-", " ").title(), EVO_BOX,
-            dex=new_dex)
-        self._white_old = _white_surface(self._old_sprite)
-        self._white_new = _white_surface(self._new_sprite)
+        self._old_id = state.species_id
+        self._new_dex = getattr(game.data.species(target_species),
+                                "dex", None) or 0
+        self._old_sprite = self._new_sprite = None
+        self._load_sprites()
 
         self._phase     = "text1"
         self._timer     = 0
@@ -84,6 +76,19 @@ class EvolutionScene(Scene):
         self._new_name  = ""
 
         game.audio.play_music("evolution", loop=False)
+
+    def _load_sprites(self) -> None:
+        """Both sprites and their white shapes. Asked for every frame, since
+        one that is still being downloaded can arrive on the way."""
+        fit, data = self.game.assets.battler_fit, self.game.data
+        old = fit(self._old_id, self._old_name, EVO_BOX,
+                  dex=getattr(data.species(self._old_id), "dex", None))
+        new = fit(self._target, self._target.replace("-", " ").title(),
+                  EVO_BOX, dex=self._new_dex or None)
+        if old is not self._old_sprite:
+            self._old_sprite, self._white_old = old, _white_surface(old)
+        if new is not self._new_sprite:
+            self._new_sprite, self._white_new = new, _white_surface(new)
 
     # ── input ────────────────────────────────────────────────────────
 
@@ -100,6 +105,7 @@ class EvolutionScene(Scene):
 
     def update(self) -> None:
         self._timer += 1
+        self._load_sprites()
         if self._phase == "text1":
             if self._timer >= _TEXT1_HOLD:
                 self._go("flash")

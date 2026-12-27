@@ -168,10 +168,14 @@ class Assets:
                  for r, f in enumerate(facings)}, fh * SCALE)
 
     def battler(self, species_id: str, name: str, *, dex: int | None = None,
-                back: bool = False) -> pygame.Surface:
+                back: bool = False, wait: bool = True) -> pygame.Surface:
         """Real Gen 5 sprite (front, or back for the player's side),
         cached in memory and on disk. Falls back to a hashed-hue blob
-        when the sprite isn't available (offline, or no dex given)."""
+        when the sprite isn't available (offline, or no dex given).
+
+        A sprite that has to be downloaded first may come later: ask again
+        each time it is drawn and the blob gives way to it. `wait` holds the
+        game a moment for it, so that mostly no blob is seen at all."""
         key = (species_id, back)
         hit = self._battlers.get(key)
         # A placeholder cached by a caller that had no dex (the save
@@ -179,15 +183,22 @@ class Assets:
         if hit is not None and (key in self._real or not dex
                                 or (dex, back) in self._missing):
             return hit
-        surf = self._real_sprite(dex, back) if dex else None
+        surf = self._real_sprite(dex, back, wait) if dex else None
         if surf is None:
-            if dex:
-                self._missing.add((dex, back))   # don't retry every frame
+            if dex and not sprites.coming(dex, back=back):
+                self._missing.add((dex, back))   # don't look every frame
             surf = hit or self._placeholder(species_id, name)
         else:
             self._real.add(key)
         self._battlers[key] = surf
         return surf
+
+    def coming(self, species_id: str, *, dex: int | None,
+               back: bool = False) -> bool:
+        """Whether `battler` gives a blob only for now, because the sprite
+        is still being downloaded."""
+        return ((species_id, back) not in self._real
+                and sprites.coming(dex, back=back))
 
     def battler_fit(self, species_id: str, name: str, box: tuple, *,
                     dex: int | None = None,
@@ -222,8 +233,9 @@ class Assets:
     def icon(self, species_id: str, name: str, size: int, *,
              dex: int | None = None) -> pygame.Surface:
         """The front battler cropped to its visible pixels and scaled to
-        fit a `size` x `size` box (crisp nearest scaling), for menus."""
-        src = self.battler(species_id, name, dex=dex)
+        fit a `size` x `size` box (crisp nearest scaling), for menus. They
+        show many at once, so none of them is waited for."""
+        src = self.battler(species_id, name, dex=dex, wait=False)
         key = (species_id, size, (species_id, False) in self._real)
         hit = self._icons.get(key)
         if hit is not None:
@@ -239,13 +251,14 @@ class Assets:
         return out
 
     @staticmethod
-    def _real_sprite(dex: int, back: bool):
-        path = sprites.sprite_path(dex, back=back)
+    def _real_sprite(dex: int, back: bool, wait: bool = True):
+        path = sprites.sprite_path(dex, back=back, timeout=None if wait else 0)
         if not path:
             return None
         try:
             img = pygame.image.load(path).convert_alpha()
         except Exception:
+            sprites.discard(dex, back=back)      # damaged: download it again
             return None
         w = img.get_width()
         if w != SPRITE_PX:
