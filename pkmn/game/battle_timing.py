@@ -46,6 +46,7 @@ FLASH_DUR = 16          # frames a struck sprite blinks (anim.hit_blink)
 HP_LERP = 0.2           # HP bar easing factor per frame
 HP_SNAP = 0.6           # close enough to call the drain finished
 EXP_FILL_DUR = 60       # frames for a full EXP bar sweep (scales by distance)
+YES_NO = ("YES", "NO")  # what a question offers
 LEVELUP_DUR  = 48       # frames for the blue level-up glow (sine pulse)
 THROW_ARC = 14          # frames a thrown ball is in flight (send-out)
 THROW_DUR = 34          # send-out: ball flight, burst + materialise

@@ -16,7 +16,7 @@ from pkmn.core.pokemon import PokemonState, gain_exp  # noqa: E402
 from pkmn.data.repository import GameData           # noqa: E402
 from pkmn.cli.lint import Lint                      # noqa: E402
 from pkmn.game.battle_scene import BattleScene      # noqa: E402
-from pkmn.game.config import A, B, DOWN, START, UP  # noqa: E402
+from pkmn.game.config import A, B, DOWN, RIGHT, START, UP  # noqa: E402
 from pkmn.game.menus import ChoiceScene, PauseScene, ShopScene  # noqa: E402
 from pkmn.game.overworld import OverworldScene      # noqa: E402
 from pkmn.game.scene import Game                    # noqa: E402
@@ -228,10 +228,11 @@ def test_move_replacement_prompt(game):
     game.push(BattleScene(game, [wild], wild=True))
     b = game.top
     assert mash_until(game, lambda: b.mode == "learn", 3000)
-    game.draw()                                       # render the prompt
-    press(game, DOWN)                                 # forget slot 1
+    assert mash_until(game, lambda: game.top is not b, 60)      # YES
+    game.draw()                                       # the move screen
+    press(game, RIGHT)                                # forget slot 1
     forgotten = full.moves[1].move_id
-    press(game, A)
+    press(game, A), press(game, A)                    # and yes, really
     assert full.move_slot(nxt.move) is not None
     assert full.move_slot(forgotten) is None
     assert mash_until(game, lambda: not isinstance(game.top, BattleScene))

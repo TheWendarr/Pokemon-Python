@@ -4,6 +4,22 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Leveling up in battle
+- EXP is played a level at a time: the bar fills, the level and HP in the box
+  change with the "grew to" text, that level's moves come up, and then the rest
+  of the EXP goes on filling the bar. The new level used to show before the bar
+  moved, and all moves were asked about once everything was over.
+- With four moves known, the game asks whether to forget one. A new screen in
+  the party's look shows the known moves and the new one with type, PP, power,
+  accuracy and what each does, and asks before a move is forgotten or the new
+  one is given up. TMs, tutors, Rare Candy and evolution use it too.
+- A move chosen on the way counts for evolving after the same battle.
+- The EXP bar shows the Pokémon that is out after a switch, and no longer
+  covers the edge of its box.
+- While Transform or Mimic is in effect, a Pokémon that levels up chooses among
+  its own moves and keeps what it learns.
+- The pixel font draws curly quotes and ×, which descriptions use.
+
 ### Battle sprites on a bad connection
 - A battle sprite whose download failed is downloaded again, and replaces the
   coloured blob as soon as it arrives. One failure used to leave the blob there

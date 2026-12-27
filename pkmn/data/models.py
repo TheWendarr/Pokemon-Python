@@ -106,6 +106,7 @@ class MoveData:
     # Battle effect override (docs/ANIMATIONS.md 2.5): sheet names keyed
     # by part, e.g. {"impact": "impact_electric", "projectile": "proj_fire"}.
     fx: Optional[dict] = field(default=None, hash=False, compare=False)
+    short_effect: str = ""             # what it does, in a sentence
 
     @property
     def is_damaging(self) -> bool:
@@ -131,6 +132,7 @@ class MoveData:
             flags=frozenset(d.get("flags", [])),
             effect=MoveEffect.from_dict(d.get("effect", {})),
             fx=_move_fx(d.get("fx")),
+            short_effect=d.get("short_effect") or "",
         )
 
 

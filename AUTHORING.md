@@ -244,7 +244,9 @@ one JSON file:
 column, `self` the type against itself; `chart` ({atk: {def: x}}) edits
 cells between other types. `species` retypes, `moves` retypes existing
 moves, `new_moves` adds moves in the `data/moves/*.json` shape, and
-`learnsets` adds level-up moves. `color` paints the type's badge.
+`learnsets` adds level-up moves. `color` paints the type's badge. A move's
+`short_effect` is the sentence the player reads when choosing which move to
+forget.
 
 The built-in **`fairy`** pack is Gen 6 Fairy: its chart row and column,
 the Gen 6 retypes within dex 1-649 (Clefairy, Jigglypuff, Togepi line,

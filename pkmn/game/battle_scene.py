@@ -43,7 +43,7 @@ from .battle_timing import (
     THROW_ARC, THROW_DUR, CATCH_FLY, CATCH_ABSORB, CATCH_DROP,
     CATCH_THROW_DUR, CATCH_SHAKE_DUR, CATCH_CLICK_DUR,
     CATCH_BREAK_DUR, BALL_D, FOE_BOX, PLAYER_BOX, DOUBLE_FOE_BOX,
-    DOUBLE_PLAYER_BOX)
+    DOUBLE_PLAYER_BOX, YES_NO)
 
 
 __all__ = ["BattleScene"] + [
@@ -163,8 +163,13 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
         self.cursors = {"menu": 0, "moves": 0, "bag": 0}   # remembered per mode
         self._faced: dict = {}           # id(foe) -> those who fought it
         self.ball_used = ""              # the last ball thrown
+        self._grown: list = []           # who gained a level: may evolve
         self._pending_evos: list = []
-        self.pending_learns: list = []   # (PokemonState, move_id)
+        # EXP counts at once and is shown step by step: how far the player
+        # has seen a battler grow, id(mon) -> (level, max HP, EXP bar)
+        self._behind: dict = {}
+        self.learning = None             # mode "learn": (mon, MoveData)
+        self.giving_up = False           # it asks whether to give up on it
 
         # ── animation timeline state ─────────────────────────────────
         self.steps: list = []            # queue of step dicts
@@ -251,31 +256,13 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
             elif B in inp.pressed:
                 self._enter("menu")
         elif m == "learn":
-            mon, new_move = self.pending_learns[0]
-            options = len(mon.moves) + 1          # 4 moves + give up
-            self._nav(inp, range(options), columns=1)
-            if A in inp.pressed:
-                name = self.game.data.move(new_move).name
-                if self.cursor < len(mon.moves):
-                    old = self.game.data.move(mon.moves[self.cursor].move_id)
-                    md = self.game.data.move(new_move)
-                    from ..core.pokemon import MoveSlot
-                    mon.moves[self.cursor] = MoveSlot(md.id, md.pp, md.pp)
-                    self._say_page(["1, 2, and... poof!",
-                                    f"Forgot {old.name} and learned {name}!"])
-                else:
-                    self._say_page([f"Gave up on learning {name}."])
-                self.pending_learns.pop(0)
-                self.mode = "anim"
-                self.cur = None
-                self.cursor = 0
-            elif B in inp.pressed:
-                self._say_page(["Gave up on learning "
-                                f"{self.game.data.move(new_move).name}."])
-                self.pending_learns.pop(0)
-                self.mode = "anim"
-                self.cur = None
-                self.cursor = 0
+            if not self.reveal.done:             # first press: the question
+                if A in inp.pressed or B in inp.pressed:
+                    self.reveal.finish()
+                return
+            self._nav(inp, YES_NO, columns=1)
+            if A in inp.pressed or B in inp.pressed:
+                self._answer_learn(A in inp.pressed and self.cursor == 0)
         elif m == "party":                       # forced switch after a faint
             self._open_party(forced=True)
 

@@ -392,7 +392,8 @@ class DoublesMixin:
             draw_panel(surf, rect, PANEL_DARK,
                        (255, 255, 255) if choosing else BOX_BORDER,
                        radius=4 * S)
-            lv = f"Lv{bp.level}"
+            level, max_hp, _ = self._grown_to(bp.state)
+            lv = f"Lv{level}"
             lw = font.size(lv)[0]
             lx = rect.right - lw - 4 * S
             surf.blit(font.render(lv, True, (220, 236, 255)),
@@ -409,10 +410,10 @@ class DoublesMixin:
             surf.blit(font.render(name, True, (250, 252, 255)),
                       (rect.x + 5 * S, rect.y + 2 * S))
             hp = self.disp_hp.get(key, bp.current_hp)
-            frac = max(0.0, min(1.0, hp / bp.max_hp))
+            frac = max(0.0, min(1.0, hp / max_hp))
             bar_w = rect.width - 10 * S
             if side_of(key) == P1:
-                txt = f"{max(0, int(round(hp)))}/{bp.max_hp}"
+                txt = f"{max(0, int(round(hp)))}/{max_hp}"
                 tw = font.size(txt)[0]
                 bar_w -= tw + 4 * S
                 surf.blit(font.render(txt, True, (228, 244, 255)),

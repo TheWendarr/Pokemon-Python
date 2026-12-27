@@ -16,7 +16,7 @@ from __future__ import annotations
 import pygame
 
 from ..core import evolution
-from ..core.pokemon import PokemonState, evolve
+from ..core.pokemon import PokemonState, evolve, moves_due
 import math
 
 from . import anim
@@ -144,13 +144,11 @@ class EvolutionScene(Scene):
         """Moves the new species learns at this very level."""
         from .menus.learn import teach
         mon, data = self._state, self.game.data
-        due = [e.move for e in mon.species.learnset.get("level_up", [])
-               if e.level == mon.level and data.has_move(e.move)
-               and mon.move_slot(e.move) is None]
+        due = moves_due(mon, data)
 
         def ask(_=None):
             if due:
-                teach(self.game, mon, due.pop(0), ask)
+                teach(self.game, mon, due.pop(0), ask, ask=True)
         ask()
 
     def _go(self, phase: str) -> None:

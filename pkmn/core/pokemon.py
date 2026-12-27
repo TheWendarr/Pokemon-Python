@@ -229,44 +229,59 @@ class PokemonState:
 
 # ── growth (Phase 5) ─────────────────────────────────────────────────
 
-def _grow(state: "PokemonState", data, around=None) -> dict:
+def moves_due(state: "PokemonState", data, level: int | None = None,
+              known=None) -> list[str]:
+    """The moves it learns on reaching `level` (by default its own) that
+    are not among `known`, by default the moves it has."""
+    have = {s.move_id for s in (state.moves if known is None else known)}
+    return [e.move for e in state.species.learnset.get("level_up", [])
+            if e.level == (state.level if level is None else level)
+            and data.has_move(e.move) and e.move not in have]
+
+
+def _grow(state: "PokemonState", data, around=None, learn=True) -> dict:
     """Process pending level-ups after an exp change. Returns
-    {'levels': [...], 'moves': [...], 'evolution': species_id|None}."""
+    {'levels': [...], 'hp': [(HP, max HP) at each], 'moves': [...],
+    'full_moves': [...], 'evolution': species_id|None}."""
     from . import evolution, friendship
     from .experience import exp_total
-    out = {"levels": [], "moves": [], "full_moves": [], "evolution": None}
+    out = {"levels": [], "hp": [], "moves": [], "full_moves": [],
+           "evolution": None}
     sp = state.species
     while state.level < 100 and state.exp >= exp_total(sp.growth_rate,
                                                        state.level + 1):
         state.level += 1
         out["levels"].append(state.level)
         friendship.change(state, "level_up")
-        for e in sp.learnset.get("level_up", []):
-            if e.level != state.level or not data.has_move(e.move) \
-                    or state.move_slot(e.move) is not None:
-                continue
-            if len(state.moves) < 4:
-                md = data.move(e.move)
-                state.moves.append(MoveSlot(md.id, md.pp, md.pp))
-                out["moves"].append(md.id)
-            else:
-                out["full_moves"].append(e.move)  # needs a replacement prompt
-    if out["levels"]:
         old_max = state.max_hp
         state.bind(data)                       # recalc stats at new level
         state.current_hp = min(state.max_hp,
                                state.current_hp + state.max_hp - old_max)
+        out["hp"].append((state.current_hp, state.max_hp))
+        for move in moves_due(state, data) if learn else ():
+            if len(state.moves) < 4:
+                md = data.move(move)
+                state.moves.append(MoveSlot(md.id, md.pp, md.pp))
+                out["moves"].append(md.id)
+            else:
+                out["full_moves"].append(move)   # needs a replacement prompt
+    if out["levels"] and learn:
         out["evolution"] = evolution.by_level(state, around)
     return out
 
 
-def gain_exp(state: "PokemonState", data, amount: int, around=None) -> dict:
+def gain_exp(state: "PokemonState", data, amount: int, around=None,
+             learn: bool = True) -> dict:
     """Add EXP and apply any level-ups. `around` (evolution.Surroundings)
-    is the time and place, for evolutions that depend on them."""
+    is the time and place, for evolutions that depend on them. Without
+    `learn` the new moves and the evolution are left to the caller, who
+    asks `moves_due` level by level and then `evolution.by_level`: a move
+    chosen on the way can decide both."""
     if state.level >= 100:
-        return {"levels": [], "moves": [], "full_moves": [], "evolution": None}
+        return {"levels": [], "hp": [], "moves": [], "full_moves": [],
+                "evolution": None}
     state.exp += max(0, int(amount))
-    return _grow(state, data, around)
+    return _grow(state, data, around, learn)
 
 
 def evolve(state: "PokemonState", data, target_species: str) -> None:

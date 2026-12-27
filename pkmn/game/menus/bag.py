@@ -509,7 +509,7 @@ class BagScene(Scene):
 
         def after(_=None):
             if due:
-                teach(game, mon, due.pop(0), after)
+                teach(game, mon, due.pop(0), after, ask=True)
             elif res["evolution"] and game.feature("evolution"):
                 from ..evolution import EvolutionScene
                 game.push(EvolutionScene(game, mon, res["evolution"]))

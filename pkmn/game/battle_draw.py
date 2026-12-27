@@ -15,7 +15,8 @@ from .battle_timing import (_BACKDROPS, BALL_D, CATCH_ABSORB,
                             CATCH_DROP, CATCH_FLY, FAINT_DUR, FLASH_DUR,
                             FOE_BOX, GRID_TEXT, INTRO_CLOSE,
                             INTRO_DUR, INTRO_FLASH, INTRO_OPEN, LUNGE_AMP,
-                            LUNGE_DUR, LUNGE_HIT, PLAYER_BOX, THROW_ARC)
+                            LUNGE_DUR, LUNGE_HIT, PLAYER_BOX, THROW_ARC,
+                            YES_NO)
 from .config import LOGICAL_H, LOGICAL_W, SCALE as S
 from .contract import battle_bg_base
 from .dialog import (BOX_BORDER, draw_more_marker, draw_panel,
@@ -188,6 +189,10 @@ class DrawMixin:
         draw_panel(surf, rect, PANEL_DARK, BOX_BORDER, radius=5 * S)
         if self.mode in ("anim", "done"):
             self._draw_msg(surf, rect)
+        elif self.mode == "learn":
+            self._draw_msg(surf, rect)
+            if self.reveal.done:
+                self._draw_yes_no(surf, rect)
         elif self.mode == "menu":
             self._draw_menu_buttons(surf, rect)
         elif self.mode == "moves":
@@ -196,11 +201,6 @@ class DrawMixin:
             self._draw_target_pick(surf, rect)
         elif self.mode == "party":           # behind the forced-switch screen
             self._draw_msg(surf, rect)
-        elif self.mode == "learn":
-            mon, _new = self.pending_learns[0]
-            labels = ["Forget " + self.game.data.move(s.move_id).name
-                      for s in mon.moves] + ["Give up"]
-            self._draw_grid(surf, rect, labels, columns=1)
 
     def _draw_portrait(self, surf) -> None:
         """The opposing trainer's art standing on the foe's platform; it
@@ -287,9 +287,27 @@ class DrawMixin:
         if waiting and self.reveal.marker_on():
             draw_more_marker(surf, rect, (180, 210, 255))
 
+    def _draw_yes_no(self, surf, rect) -> None:
+        """YES and NO in a small panel above the text box."""
+        font, row = self.game.assets.font, 14 * S
+        w, h = 48 * S, 2 * row + 8 * S
+        box = pygame.Rect(rect.right - w, rect.y - h - 2 * S, w, h)
+        draw_panel(surf, box, PANEL_DARK, BOX_BORDER)
+        for i, label in enumerate(YES_NO):
+            y, on = box.y + 4 * S + i * row, i == self.cursor
+            if on:
+                draw_panel(surf, (box.x + 4 * S, y, w - 8 * S, row),
+                           PANEL_SEL, None, radius=3 * S)
+            surf.blit(font.render(label, True,
+                                  (255, 255, 255) if on else GRID_TEXT),
+                      (box.x + 16 * S, y + (row - font.get_height()) // 2))
+            if on:
+                ui.draw_cursor(surf, box.x + 12 * S, y + row // 2, ui.ACCENT,
+                               self.t)
+
     def _draw_grid(self, surf, rect, labels, *, columns: int) -> None:
-        """Generic text grid on the dark panel (bag, party, learn and the
-        doubles move / target lists)."""
+        """Generic text grid on the dark panel (whom to aim at in
+        doubles)."""
         font = self.game.assets.font
         FH = font.get_height()
         rows = max(1, -(-len(labels) // columns))
@@ -792,7 +810,8 @@ class DrawMixin:
         font = self.game.assets.font
         # Name, then the status tag and level on the right of the same row
         # (the row above the HP bar, so the tag never covers the bar).
-        lv = f"Lv{bp.level}"
+        level, max_hp, _ = self._grown_to(bp.state)
+        lv = f"Lv{level}"
         lw = font.size(lv)[0]
         lx = rect.right - lw - 5 * S
         lv_img = self._level_text(side, lv, font)    # pops on level-up
@@ -811,16 +830,16 @@ class DrawMixin:
         surf.blit(font.render(name, True, (250, 252, 255)),
                   (rect.x + 6 * S, rect.y + 3 * S))
         # HP bar
-        frac = max(0.0, min(1.0, self.disp_hp[side] / bp.max_hp))
+        frac = max(0.0, min(1.0, self.disp_hp[side] / max_hp))
         bar = pygame.Rect(rect.x + 6 * S, rect.y + 18 * S,
                           rect.width - 12 * S, 5 * S)
         ui.draw_bar(surf, bar, frac, self._hp_bar_color(side, frac))
         if numbers:
-            hp_txt = f"{max(0, int(round(self.disp_hp[side])))}/{bp.max_hp}"
+            hp_txt = f"{max(0, int(round(self.disp_hp[side])))}/{max_hp}"
             surf.blit(font.render(hp_txt, True, (228, 244, 255)),
                       (rect.x + 6 * S, rect.y + 25 * S))
             # EXP bar
             exp_frac = self.disp_exp_frac
-            exp_bar = pygame.Rect(rect.x + 6 * S, rect.y + 38 * S,
-                                  rect.width - 12 * S, 3 * S)
+            exp_bar = pygame.Rect(rect.x + 6 * S, rect.y + 34 * S,
+                                  rect.width - 12 * S, 4 * S)
             ui.draw_bar(surf, exp_bar, exp_frac, (72, 136, 220))
