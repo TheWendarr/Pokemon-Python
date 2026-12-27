@@ -93,6 +93,8 @@ class OverworldScene(Scene):
         self.surfing = False                # riding water (Surf)
         self.jump = False                   # mid ledge-hop
         self._glide = None                  # sliding or spinning: see _carry_on
+        self.led = None                     # a script walks them: see lead_player
+        self.view = None                    # a script holds the view: see look_at
         self.wince_t = None                 # frames since walking last hurt
         self.wince_color = POISON_COLOR
         self._rise = 0                      # -1 / 1: up / down sideways stairs
@@ -133,6 +135,7 @@ class OverworldScene(Scene):
         self.move_px = 0
         self.jump = False
         self._glide = None
+        self.led = self.view = None
         self.bump_cool = 0          # throttles the wall-bump sound
         self.game.state.z = 0      # elevation resets on map load (warps land at ground)
         self.script = None
@@ -185,6 +188,7 @@ class OverworldScene(Scene):
         msgs = []
         if self.script is not None or self.parallel:
             msgs.append("cancelled the running script")
+        self.led = self.view = None
         self.script = None
         self.parallel = []
         self.cutscene = None
@@ -472,6 +476,10 @@ class OverworldScene(Scene):
                         for (x, y), v in self.rustles.items()}
         for p in self.dust:
             p[0], p[1] = p[0] + sx * TILE, p[1] + sy * TILE
+        if self.view is not None:
+            (x, y), to = self.view["from"], self.view["to"]
+            self.view["from"] = x + sx * TILE, y + sy * TILE
+            self.view["to"] = to and (to[0] + sx, to[1] + sy)
         st.visited_maps.add(tm.id)
         self.wild.end_chain()
         self.wild.move_roamers()
@@ -532,6 +540,7 @@ class OverworldScene(Scene):
         if self.script is runner:
             self.script = None
             self.backdrop = None           # a held shot ends with its script
+            self.view = None               # ... and so does a held view
 
     def start_npc_route(self, npc, route) -> None:
         """Walk an NPC through a sequence of direction steps (a move route).
@@ -572,11 +581,20 @@ class OverworldScene(Scene):
         else:
             self.game.audio.stop_music()
 
-    def start_npc_walk(self, npc, dest: tuple) -> None:
-        """Straight-line walk (scripts are responsible for clear paths)."""
+    def start_npc_walk(self, npc, dest: tuple, around: bool = False) -> None:
+        """Straight-line walk (scripts are responsible for clear paths), or
+        with `around` the shortest way round people and walls, if there is
+        one."""
         npc.settle()
         path = []
         x, y = npc.tile
+        if around:
+            at = self._npc_pos(npc)
+            you = self.game.state.tile if at.map_id == self.map.id else None
+            way = self.nav.way(at, Pos(at.map_id, *dest), False, hops=False,
+                               avoid=(you,))
+            path = [pos.tile for _d, pos in way or ()]
+            x, y = path[-1] if path else (x, y)
         dx = (dest[0] > x) - (dest[0] < x)
         dy = (dest[1] > y) - (dest[1] < y)
         while x != dest[0]:
@@ -588,6 +606,47 @@ class OverworldScene(Scene):
         self.follower.make_way(path)
         npc.path = path
         npc.move_px = 0
+
+    def lead_player(self, dest: tuple, facing: str = "") -> bool:
+        """A script walks the player to a tile, round people and walls, and
+        turns them to `facing`. Nothing happens to them on the way: no wild
+        creature, trainer or trigger. With no way there they are simply put
+        there. True: they have set off, and the script waits."""
+        st = self.game.state
+        self.get_off()
+        way = self.nav.way(self._pos(*st.tile), self._pos(*dest), self.surfing)
+        if not way:
+            if way is None:
+                st.tile = tuple(dest)
+                self.follower.tuck()
+            st.facing = facing or st.facing
+            return False
+        self.led = {"way": [d for d, _pos in way], "facing": facing}
+        self._lead_on()
+        return True
+
+    def _lead_on(self) -> None:
+        """The next step of a scripted walk, or its end."""
+        st, led = self.game.state, self.led
+        if led["way"]:
+            st.facing = led["way"].pop(0)
+            step = self.nav.step(self._pos(*st.tile), st.facing, self.surfing)
+            if step.ok:
+                self._set_off(st.facing, step)
+                return
+        self.led = None                     # there, or someone is in the way
+        st.facing = led["facing"] or st.facing
+        s = self.script
+        if s is not None and s.resume() == DONE:
+            self._script_done(s)
+
+    def look_at(self, tile=None, frames: int = 30) -> None:
+        """Slide the view to a tile (halves are fine: [11.5, 8]) and hold it
+        there, until it slides back to the player (no tile), the script ends
+        or the map changes."""
+        self.view = {"from": self._camera(), "to": tile, "t": 0, "n": frames}
+        if tile is None and not frames:
+            self.view = None
 
     def _trainer_spotted(self, trainer: Trainer, dist: int) -> None:
         """`dist`: tiles between the trainer and the player, plus one."""
@@ -694,7 +753,7 @@ class OverworldScene(Scene):
         completes the full tile; tapping a new direction turns in place
         first; holding walks tile by tile. Hold B to run."""
         from .config import B
-        self._running = B in inp.held
+        self._running = B in inp.held and self.led is None
         st = self.game.state
         if self.fade_out is not None:
             return  # mid-warp: the screen is going dark
@@ -797,6 +856,10 @@ class OverworldScene(Scene):
 
     def _tick_fx(self) -> None:
         self.fx_t += 1
+        if self.view is not None:
+            self.view["t"] += 1
+            if self.view["to"] is None and self.view["t"] >= self.view["n"]:
+                self.view = None            # back with the player
         if self.wince_t is not None:
             self.wince_t += 1
             if self.wince_t >= WINCE:
@@ -1119,6 +1182,9 @@ class OverworldScene(Scene):
             if self.surfing:
                 self.get_off()
             self._carry_on()
+            if self.led is not None:
+                self._lead_on()
+                return
             self.fleet.boarded(left)
 
     def _update_cutscene(self) -> None:
@@ -1216,16 +1282,17 @@ class OverworldScene(Scene):
 
     def _on_arrive(self) -> None:
         st = self.game.state
+        if self.led is not None:        # a script's walk: only the ground counts
+            self._cross_edge()
+            self._change_level()
+            return
         st.steps += 1
         if st.steps % friendship.STEPS == 0:
             for mon in st.party:
                 if not mon.egg:
                     friendship.change(mon, "walk")
         raising.stepped(st)
-        if self.map.is_seamless and not self.map.in_bounds(*st.tile):
-            r = self.world.resolve(self.map.id, *st.tile)
-            if r:
-                self._cross_to(r[0], (r[1], r[2]))   # st.tile now in-bounds
+        self._cross_edge()
         if self.map.areas:
             self._arrive_at_place()
         warp = self.map.warps.get(st.tile)
@@ -1233,12 +1300,7 @@ class OverworldScene(Scene):
             self.fade_out = {"t": 0, "warp": warp}
             self.game.audio.play_sfx("warp")
             return
-        # Z-level transition (staircase tiles tagged z_up / z_down)
-        target_z = (self.world.z_transition(self.map.id, st.tile[0], st.tile[1], st.z)
-                    if self.map.is_seamless
-                    else self.map.z_transition(st.tile[0], st.tile[1], st.z))
-        if target_z is not None and target_z != st.z:
-            st.z = max(0, target_z)
+        self._change_level()
         if safari.stepped(self):
             return
         for trig in self.map.triggers:
@@ -1279,6 +1341,23 @@ class OverworldScene(Scene):
                         and self._roll_encounter(method):
                     return
         self.phone.stepped()
+
+    def _cross_edge(self) -> None:
+        """Over a seamless edge: the map stepped onto is the current one."""
+        st = self.game.state
+        if self.map.is_seamless and not self.map.in_bounds(*st.tile):
+            r = self.world.resolve(self.map.id, *st.tile)
+            if r:
+                self._cross_to(r[0], (r[1], r[2]))   # st.tile now in-bounds
+
+    def _change_level(self) -> None:
+        """Z-level transition (staircase tiles tagged z_up / z_down)."""
+        st = self.game.state
+        target_z = (self.world.z_transition(self.map.id, st.tile[0], st.tile[1], st.z)
+                    if self.map.is_seamless
+                    else self.map.z_transition(st.tile[0], st.tile[1], st.z))
+        if target_z is not None and target_z != st.z:
+            st.z = max(0, target_z)
 
     def _new_day(self) -> None:
         """Pokerus runs its course by the calendar."""
@@ -1440,9 +1519,20 @@ class OverworldScene(Scene):
         return self._snap(x), self._snap(y)
 
     def _camera(self) -> tuple:
-        """The map pixel at the screen's top left corner: the player in
-        the middle, but a map with edges fills the screen."""
-        px, py = self._player_px()
+        """The map pixel at the screen's top left corner: the player in the
+        middle, or what a script has the view on (look_at)."""
+        v = self.view
+        if v is None:
+            return self._centred(*self._player_px())
+        to = self._centred(*self._player_px()) if v["to"] is None \
+            else self._centred(*(int(c * TILE) for c in v["to"]))
+        k = v["t"] / v["n"] if v["t"] < v["n"] else 1
+        k = k * k * (3 - 2 * k)                      # eases in and out
+        return tuple(self._snap(a + (b - a) * k) for a, b in zip(v["from"], to))
+
+    def _centred(self, px: int, py: int) -> tuple:
+        """The top left corner with a tile in the middle of the screen; a
+        map with edges fills the screen."""
         x = px - LOGICAL_W // 2 + TILE // 2
         y = py - LOGICAL_H // 2 + TILE // 2
         if self.map.is_seamless:

@@ -20,6 +20,15 @@ All user-visible changes are documented here.
 - The HP they restore is rounded as in Black and White: half the damage, a half
   rounded up. Big Root also raises what Leech Seed restores.
 
+### Staging a scene
+- Script command `move_player {to: [x, y], facing}` walks the player to a tile,
+  round people and walls. Wild Pokémon, trainers, triggers and warps leave them
+  alone on the way.
+- `move_npc` takes `around: true` to find a way round instead of walking in a
+  straight line, and no longer stops the script when the person is already there.
+- `camera {to: [x, y], frames}` slides the view to a spot and holds it, so both
+  ends of a field can be on the screen; `camera {}` slides it back to the player.
+
 ### EXP shares
 - Shared EXP is worked out as in Black and White: the split between those who
   fought and the Exp. Share holders is part of the formula for each Pokémon,

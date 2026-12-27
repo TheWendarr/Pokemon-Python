@@ -20,6 +20,7 @@ that owns it.
 """
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass
 from typing import Callable, Container, Iterator
 
@@ -336,6 +337,40 @@ class Nav:
             d, spinning, step = on
             at = self.canonical(step.dest)
         return at
+
+    def way(self, at: Pos, to: Pos, surfing: bool | None = None, *,
+            avoid: Container[tuple[int, int]] = (), hops: bool = True) -> list[tuple[str, Pos]] | None:
+        """The shortest way on foot from `at` to `to`, one (direction, tile
+        reached) for each step, or None if there is none. Everything is in
+        the frame of `at`'s map. It keeps off warps (short of `to` itself),
+        off water unless `surfing`, off floors that slide or spin, and off
+        the tiles in `avoid`; without `hops`, off ledges too."""
+        surfing = self.is_surf(at) if surfing is None else surfing
+        came: dict[tuple[int, int], tuple | None] = {at.tile: None}
+        q = deque([at])
+        while q:
+            pos = q.popleft()
+            if pos.tile == to.tile:
+                out, here = [], pos.tile
+                while came[here] is not None:
+                    d, was = came[here]
+                    out.append((d, Pos(at.map_id, *here, at.z)))
+                    here = was
+                return out[::-1]
+            for d in DIRS:
+                s = self.step(pos, d, surfing)
+                if not s.ok or s.dest.tile in came or s.dest.tile in avoid \
+                        or s.kind == "ledge" and not hops \
+                        or s.kind == "surf" and not surfing:
+                    continue
+                r = self.resolve(s.dest)
+                if r is None or s.dest.tile != to.tile and (
+                        (r[1], r[2]) in getattr(r[0], "warps", ())
+                        or self.carry(s.dest, d, False, surfing)):
+                    continue
+                came[s.dest.tile] = (d, pos.tile)
+                q.append(s.dest)
+        return None
 
     def neighbours(self, at: Pos, surfing: bool | None = None) -> Iterator[tuple[str, Step, Pos]]:
         """Every step the walker can take from `at`, as (direction, step,

@@ -22,7 +22,7 @@ dicts: {"flag": n} | {"var": n, "op": ">=", "value": k} |
 
 Commands -- leaf: say, heal, give_item, give_money, take_money, set_flag,
 clear_flag, set_var, add_var, set_self_switch, clear_self_switch, warp,
-move_npc, move_route, face_npc, hide_npc, wait, shop, give_pokemon, pc,
+move_npc, move_player, camera, move_route, face_npc, hide_npc, wait, shop, give_pokemon, pc,
 battle, screen, cutscene (pkmn/game/cutscene.py).  structured (compiled): if/then/else, if_flag, if_money,
 if_var, if_self_switch, while/do, label, goto, choice.
 
@@ -452,9 +452,24 @@ class ScriptRunner:
             m = step["move_npc"]
             npc = self.ow.find_npc(m["name"])
             if npc:
-                self.ow.start_npc_walk(npc, tuple(m["to"]))
-                return WAIT
+                self.ow.start_npc_walk(npc, tuple(m["to"]),
+                                       around=bool(m.get("around")))
+                return WAIT if npc.path else None    # there already
             return None
+        if key == "move_player":
+            m = step["move_player"]
+            if self.parallel:
+                return None
+            return WAIT if self.ow.lead_player(
+                tuple(m["to"]), m.get("facing") or "") else None
+        if key == "camera":                    # {} or null: back to the player
+            c = step["camera"] or {}
+            frames = max(0, int(c.get("frames", 30)))
+            self.ow.look_at(c.get("to"), frames)
+            if self.parallel:
+                return None
+            self.wait_frames = frames
+            return WAIT if frames else None
         if key == "move_platform":
             waits = self.ow.fleet.send(step["move_platform"], self)
             return WAIT if waits else None

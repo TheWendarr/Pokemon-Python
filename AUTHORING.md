@@ -782,13 +782,31 @@ move for free.
 `while / do`, `label`, `goto`
 
 **World / NPC**
-`warp {map, x, y, facing}`, `move_npc {name, to}`, `face_npc {name, facing}`, `hide_npc`,
-`move_route`, `screen {kind, color, frames, alpha}`,
+`warp {map, x, y, facing}`, `move_npc {name, to, around?}`, `face_npc {name, facing}`, `hide_npc`,
+`move_route`, `move_player {to, facing?}`, `camera {to, frames?}`, `screen {kind, color, frames, alpha}`,
 `battle {trainer, party, prize, flag, format?, music?, last_music?, victory?, portrait?}` —
 `music` and `victory` name the battle song and win fanfare (defaults:
 `battle_trainer` and `victory_trainer`, falling back to `victory`);
 `last_music` takes over when the trainer sends in the last of their Pokémon;
 `portrait` names the trainer art (see "Trainer art")
+
+`move_npc` walks in a straight line, across first and then up or down; with
+`around: true` it finds its way round people and walls. `move_player` always
+does, and nothing happens to the player on the way: no wild Pokémon, trainer,
+trigger or warp. With no way there they are simply put there. `camera` slides
+the view to a tile (halves are fine, `[11.5, 8]`) over `frames` frames and holds
+it while people move and speak; `camera {}` slides it back to the player. A gym
+battle that starts with both sides on the field:
+
+```json
+[{"say": "ANN: To your end, then."},
+ {"camera": {"to": [11.5, 11]}},
+ {"move_npc": {"name": "Ann", "to": [17, 11], "around": true}},
+ {"face_npc": {"name": "Ann", "facing": "left"}},
+ {"move_player": {"to": [6, 11], "facing": "right"}},
+ {"battle": {"trainer": "Ann", "party": "snorlax:20", "prize": 900, "flag": "beat_ann"}},
+ {"camera": {}}]
+```
 
 **Trainer art**
 A trainer battle shows the opponent's art standing on the foe's
