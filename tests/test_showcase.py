@@ -195,6 +195,47 @@ def test_shop_buys_with_money(game):
     assert runner.resume() == DONE
 
 
+def test_a_long_shop_list_scrolls(game, monkeypatch):
+    """Fifteen items ran off the bottom of the screen, money and all."""
+    from pkmn.game.menus import shop
+    boxes, st = [], game.state
+    draw_box = shop.draw_box
+    monkeypatch.setattr(shop, "draw_box", lambda surf, rect: (
+        boxes.append(rect.copy()), draw_box(surf, rect)))
+    items = """potion super-potion hyper-potion max-potion full-restore revive
+        antidote full-heal poke-ball great-ball ultra-ball repel escape-rope
+        fire-stone water-stone""".split()
+    s = ShopScene(game, items)
+    game.push(s)
+
+    def drawn():
+        boxes.clear()
+        game.draw()
+        screen = game.canvas.get_rect()
+        assert len(boxes) == 2 and all(screen.contains(b) for b in boxes)
+        assert not boxes[0].colliderect(boxes[1])
+        n = len(s._rows())
+        assert not n or s.top <= min(s.cursor, n - 1) < s.top + s.visible_rows()
+
+    drawn()
+    press(game, A)                                    # BUY
+    for _ in range(14):
+        drawn()
+        press(game, DOWN)
+    drawn()
+    assert s.cursor == 14 and s.top == 15 - s.visible_rows() > 0
+    press(game, B)
+    st.bag.clear()
+    st.bag.update({i: 1 for i in items})
+    press(game, DOWN)
+    press(game, A)                                    # SELL
+    for _ in range(12):
+        press(game, DOWN)
+    drawn()
+    st.bag.clear()                                    # nothing left to sell
+    drawn()
+
+
 def test_give_pokemon_take_money_if_money(game):
     ow = game.scenes[0]
     st = game.state

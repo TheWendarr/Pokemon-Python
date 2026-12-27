@@ -26,6 +26,7 @@ from datetime import datetime
 from .config import (A, B, DATA_DIR, DOWN, FPS, LEFT, LOGICAL_H, LOGICAL_W,
                      RIGHT, START, UP, WINDOW_H, WINDOW_W)
 from . import save, text_boxes
+from .regionmap import place_beyond
 from .state import GameState
 from .ui import opaque
 
@@ -281,12 +282,16 @@ class Game:
         self.refresh_slots()
 
     def place_name(self) -> str:
-        """Where the player is, for the slot picker: the current map's place or
-        fly_name, else its id made readable."""
+        """Where the player is, for the slot picker and a Pokemon's "met at":
+        the current map's place, fly_name or name. A room without any is in
+        the place its door opens onto."""
         tm = self.current_map()
-        name = tm and (tm.where(*self.state.tile)[1]
-                       or tm.props.get("fly_name") or tm.props.get("name"))
-        return str(name or "")
+        if tm is None:
+            return ""
+        name = (tm.where(*self.state.tile)[1] or tm.props.get("fly_name")
+                or tm.props.get("name"))
+        ow = self.overworld()
+        return str(name or (place_beyond(ow.world, tm.id) if ow else ""))
 
     def _has_map(self, map_id) -> bool:
         return self.fs.exists(f"maps/{map_id}.tmx")
