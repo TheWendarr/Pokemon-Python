@@ -41,6 +41,7 @@ from . import (partners, poketch, raising, ribbons, safari, seals,
                trainer_class, weather)
 from .contract import SCRIPT_COMMANDS
 from .dialog import DialogScene, fill_text
+from .healing import Healing
 
 WAIT, DONE = "wait", "done"
 
@@ -594,6 +595,11 @@ class ScriptRunner:
             return WAIT
         # --- non-blocking state mutations ---
         if key == "heal":
+            if isinstance(step["heal"], dict) and st.party and not self.parallel:
+                show = Healing(self.ow, step["heal"], self)
+                if show.possible:                 # the nurse and her machine
+                    self.ow.healing = show
+                    return WAIT
             st.heal_party()
             self.game.audio.play_sfx("heal")
         elif key == "give_item":

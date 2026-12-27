@@ -777,6 +777,25 @@ move for free.
 `give_pokemon {species, level, moves?, item?, nature?, ability?, ivs?, evs?, gender?, shiny?, nickname?, ribbons?, egg?}`,
 `set_flag`, `clear_flag`, `give_badge`, `set_var`, `add_var`, `set_self_switch`, `clear_self_switch`
 
+`{"heal": true}` makes the party well at once. To have a nurse do it, say who
+and where her machine stands:
+
+```json
+[{"say": "NURSE: Let me see to your Pokemon."},
+ {"heal": {"by": "Nurse", "machine": [3, 3, 3, 2]}},
+ {"say": "NURSE: All better!"}]
+```
+
+The player hands over a ball for each Pokémon, in the colours of the ball it
+was caught in. `by` (the `display` name of an `npc` on the map) walks to the
+machine and sets them on it one at a time; they glow, the party is well, and
+the balls come back. `machine` is the ground it takes up: x, y, width and
+height in tiles. She takes the shortest open way to a tile beside it, never
+through the player. `balls` puts the balls where your picture has room for
+them: six `[x, y]`, in pixels (16 to a tile) from the machine's top left
+corner. If there is no way to the machine, or nobody by that name, the party
+is healed at once.
+
 **Control flow**
 `if / then / else`, `if_flag`, `if_money`, `if_var`, `if_self_switch`,
 `while / do`, `label`, `goto`
