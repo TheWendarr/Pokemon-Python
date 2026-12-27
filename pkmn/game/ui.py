@@ -36,6 +36,16 @@ CURSOR_NUDGE = True      # the cursor nudges every half second
 PANEL_DARK = (22, 27, 40)  # the dark panel, the one ui/panel.png replaces
 
 
+def opaque(size) -> pygame.Surface:
+    """A surface to draw the screen on, with nowhere to keep transparency.
+
+    `pygame.Surface(size)` copies the window's pixel format, and on a Mac
+    that has room for alpha. See-through pictures drawn on it, such as the
+    night wash, then leave it marked as clear, and the next faded picture
+    (`set_alpha`) replaces what is there: a black box."""
+    return pygame.Surface(size, 0, 32, (0xff0000, 0xff00, 0xff, 0))
+
+
 class Unfold:
     """docs/ANIMATIONS.md 5.3: a panel opens with a 6 f vertical unfold
     from 8 px. `rect(full)` is the frame to draw this frame; draw the

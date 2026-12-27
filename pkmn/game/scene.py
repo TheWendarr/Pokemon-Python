@@ -27,6 +27,7 @@ from .config import (A, B, DATA_DIR, DOWN, FPS, LEFT, LOGICAL_H, LOGICAL_W,
                      RIGHT, START, UP, WINDOW_H, WINDOW_W)
 from . import save, text_boxes
 from .state import GameState
+from .ui import opaque
 
 # Physical key bindings are configurable per Game (see pkmn.game.keybinds);
 # Game builds self.keymap = {keycode: action} from the loaded bindings.
@@ -113,7 +114,7 @@ class Game:
                 f"This game requires a newer engine — update pokemon-python "
                 f"or lower 'engine_version' in game.json.")
         pygame.display.set_caption(self.manifest.get("name", "pkmn"))
-        self.canvas = pygame.Surface((LOGICAL_W, LOGICAL_H))
+        self.canvas = opaque((LOGICAL_W, LOGICAL_H))
         # game.json "types" / "species" layer onto the dataset
         # (pkmn/data/typepack.py); a game without them gets plain Gen 5
         self.data = GameData.for_game(data_dir or self.manifest.get("data_dir")
