@@ -24,8 +24,9 @@ from ..battle.tactics import parse_items
 from ..core.evolution import KEYS as EVOLUTION_KEYS, SITES as EVOLUTION_SITES
 from ..core.ids import Capability, status_id
 from ..data.repository import GameData
-from ..game import (elevation, partners, platforms, poketch, rematch, ribbons,
-                    safari, seals, text_boxes, theme, trainer_class, weather)
+from ..game import (elevation, healing, partners, platforms, poketch, rematch,
+                    ribbons, safari, seals, text_boxes, theme, trainer_class,
+                    weather)
 from ..game.assets import Assets
 from ..game.daytime import PHASES
 from ..game.follower import FOLDER
@@ -585,6 +586,8 @@ class Lint:
                         self.err(where, f"unknown weather {w.get('kind')!r}")
                     if w.get("map") and w["map"] not in self.maps:
                         self.err(where, f"weather on unknown map {w['map']!r}")
+                if isinstance(step.get("heal"), dict):
+                    self.check_healing(where, step["heal"])
                 if "phone" in step:
                     p = step["phone"]
                     if not isinstance(p, dict) or not p or set(p) - {
@@ -653,6 +656,25 @@ class Lint:
                     walk(f"{name}.page{pi}", page.get("do", []))
             else:
                 walk(name, defn)
+
+    def check_healing(self, where, h):
+        """`heal` with someone to do it: {by, machine, balls?}."""
+        def numbers(v, n):
+            return isinstance(v, list) and len(v) == n \
+                and all(isinstance(c, (int, float)) for c in v)
+        if set(h) - healing.KEYS:
+            self.err(where, "heal takes by, machine and balls")
+        if not numbers(h.get("machine"), 4):
+            self.err(where, "heal: machine is [x, y, width, height] in tiles")
+        if "balls" in h and not (isinstance(h["balls"], list) and all(
+                numbers(b, 2) for b in h["balls"])):
+            self.err(where, "heal: balls is a list of [x, y] in pixels")
+        elif 0 < len(h.get("balls") or []) < 6:
+            self.warn(where, "heal: balls has fewer than six places")
+        if not any(o.name == "npc"
+                   and o.properties.get("display", "NPC") == h.get("by")
+                   for tm in self.maps.values() for o in tm.objects):
+            self.err(where, f"heal: nobody is called {h.get('by')!r}")
 
     ENC_METHODS = {"land", "surf", "old_rod", "good_rod", "super_rod",
                    "rock_smash", "headbutt", "cave", "honey"}

@@ -154,7 +154,11 @@ class Event:
             for lbl, ev in options]}})
 
     # flags / money / items
-    def heal(self): return self._add({"heal": True})
+    def heal(self, by="", machine=(), **more):
+        """At once, or `by` someone who walks to their `machine` with the
+        party (x, y, width and height in tiles; see healing.py)."""
+        return self._add({"heal": {"by": by, "machine": list(machine), **more}
+                          if by else True})
     def set_flag(self, n): return self._add({"set_flag": n})
     def clear_flag(self, n): return self._add({"clear_flag": n})
     def give_item(self, item_id, qty=1):

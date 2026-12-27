@@ -20,6 +20,13 @@ All user-visible changes are documented here.
   its own moves and keeps what it learns.
 - The pixel font draws curly quotes and ×, which descriptions use.
 
+### Healing at the counter
+- The script command `heal` can name a nurse and her machine:
+  `{"heal": {"by": "Nurse", "machine": [x, y, w, h]}}`. The player hands the
+  party over, she walks to the machine and sets down one ball for each Pokémon,
+  they glow as they are healed, and she brings them back. `{"heal": true}`
+  still heals at once.
+
 ### Battle sprites on a bad connection
 - A battle sprite whose download failed is downloaded again, and replaces the
   coloured blob as soon as it arrives. One failure used to leave the blob there
