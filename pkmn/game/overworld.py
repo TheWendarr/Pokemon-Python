@@ -16,7 +16,7 @@ from . import (anim, battle_fx, daytime, field_abilities, poketch, raising,
 from .config import (A, DIRS, DOWN, ENCOUNTER_CHANCE, LEFT,
                      LOGICAL_H, LOGICAL_W, RIGHT, START, TILE, TURN_FRAMES,
                      UP, WALK_SPEED, SCALE as S)
-from .dialog import TEXT, DialogScene, draw_box
+from .dialog import DialogScene
 from .follower import Follower
 from .keybinds import SELECT
 from .contract import ENCLOSED_BGS, SPINS, battle_bg_base
@@ -24,6 +24,7 @@ from .nav import CROSSINGS, Nav, Pos
 from .platforms import Fleet
 from .people import THINGS, Boulder, HiddenItem, Npc, Thing, Trainer, visible
 from .phone import Phone
+from .placesign import PlaceSign
 from .rematch import Rematches
 from .scene import Scene
 from .script import DONE, ScriptRunner, party_entries, resolve_script
@@ -53,8 +54,6 @@ POISON_COLOR, SAND_COLOR, HAIL_COLOR = \
     (120, 40, 160), (190, 120, 40), (150, 190, 230)
 SPIN = ("down", "left", "up", "right")
 STAIRS_BOB = S                  # tread bob mid-step on stairs: one art pixel
-# frames at which the place sign is fully in, starts to leave, and is gone
-PLACE_SIGN = (16, 136, 152)
 FADE_OUT = 12                   # frames the screen darkens before a warp
 FADE_IN = 14                    # frames it takes to clear after a map load
 
@@ -72,8 +71,8 @@ class OverworldScene(Scene):
         self._talk_next = None              # talk once they finish a step
         self.crossing = ""                  # the wall or whirlpool being crossed
         self.strength = False               # boulders give way on this map
-        self.place = ""                     # the place name last arrived at
-        self.place_sign = None              # {'text', 't'} while it shows
+        self.place = ("", "")               # (district, place) last arrived at
+        self.place_sign = None              # a PlaceSign while it shows
         self.wild = WildLife(self)          # what lives here (wild.py)
         self.rematches = Rematches(self)    # who fights again (rematch.py)
         self.phone = Phone(self)            # numbers and calls (phone.py)
@@ -145,6 +144,7 @@ class OverworldScene(Scene):
         self.sky.at_once = True
         self.fade_out = None
         self.fade_in = FADE_IN
+        self.place_sign = None      # the old place's stays behind
         self.game.state.visited_maps.add(map_id)
         self.wild.end_chain()
         if elsewhere:
@@ -488,13 +488,18 @@ class OverworldScene(Scene):
         self._arrive_at_place()
 
     def _arrive_at_place(self, show: bool = True) -> None:
-        """Slide in the sign of a newly entered place. Maps without a
-        `place` (houses, caves' side rooms) belong to the last one."""
-        name = self.map.props.get("place")
-        if not name or name == self.place:
+        """Slide in the sign of a newly entered place (placesign.py). Maps
+        without a `place` (houses, caves' side rooms) belong to the last
+        one."""
+        here = district, name = self.map.where(*self.game.state.tile)
+        if not name or here == self.place:
             return
-        self.place = name
-        self.place_sign = {"text": str(name), "t": 0} if show else None
+        self.place = here
+        if show:
+            sign = PlaceSign(name, district,
+                             self.game.setting("place_sign", "box"))
+            self.place_sign = (self.place_sign.then(sign) if self.place_sign
+                               else sign)
 
     # ── scripts & cutscenes ──────────────────────────────────────────
     def _time_ok(self, trig) -> bool:
@@ -792,10 +797,6 @@ class OverworldScene(Scene):
 
     def _tick_fx(self) -> None:
         self.fx_t += 1
-        if self.place_sign is not None:
-            self.place_sign["t"] += 1
-            if self.place_sign["t"] >= PLACE_SIGN[-1]:
-                self.place_sign = None
         if self.wince_t is not None:
             self.wince_t += 1
             if self.wince_t >= WINCE:
@@ -1225,6 +1226,8 @@ class OverworldScene(Scene):
             r = self.world.resolve(self.map.id, *st.tile)
             if r:
                 self._cross_to(r[0], (r[1], r[2]))   # st.tile now in-bounds
+        if self.map.areas:
+            self._arrive_at_place()
         warp = self.map.warps.get(st.tile)
         if warp:                       # fade out, then load (see update)
             self.fade_out = {"t": 0, "warp": warp}
@@ -1613,21 +1616,13 @@ class OverworldScene(Scene):
         surf.fill(frame, (x + 8 * S, base - 7 * S, S, 3 * S))
 
     def _draw_place_sign(self, surf) -> None:
-        """The place name on a panel that drops in at the top left, waits
-        and lifts away."""
-        sign = self.place_sign
-        if sign is None:
+        """The name of the place just entered. Like the fade it moves by
+        drawn frames, once the map can be seen."""
+        if self.place_sign is None or self.fade_in > 0:
             return
-        into, leave, gone = PLACE_SIGN
-        t = sign["t"]
-        k = min(1.0, t / into, (gone - t) / (gone - leave))
-        font = self.game.assets.font
-        tw, th = font.size(sign["text"])
-        r = pygame.Rect(6 * S, 0, tw + 20 * S, th + 12 * S)
-        r.y = self._snap(int(-r.h + (r.h + 6 * S) * k))
-        draw_box(surf, r)
-        surf.blit(font.render(sign["text"], True, TEXT),
-                  (r.x + 10 * S, r.y + (r.h - th) // 2))
+        self.place_sign.draw(surf, self.game.assets.font)
+        if self.fade_out is None:
+            self.place_sign = self.place_sign.tick()
 
     def _draw_rustles(self, surf, cam_x, cam_y) -> None:
         """4.7: a grass tile the player walks into leans 1 px toward the

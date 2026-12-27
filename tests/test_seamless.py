@@ -130,9 +130,9 @@ def test_crossing_takes_on_the_new_maps_music_background_and_name(ow):
     assert played == ["cave"] and o.field_music == "cave"
     assert g.battle_bg == "forest"
     assert "glade" in g.state.visited_maps
-    assert o.place_sign["text"] == "Glade"
+    assert o.place_sign.place == "Glade"
     for _ in range(200):
-        o.update()
+        g.draw()
     assert o.place_sign is None
 
 

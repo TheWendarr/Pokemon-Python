@@ -1015,7 +1015,8 @@ def write_tmx(out, m: Map, ts: Tileset, objects, elev_gid=None) -> None:
 # ── region assembly ──────────────────────────────────────────────────
 
 OBJ_KEYS = ("npc", "trainer", "sign", "trigger", "spawn",
-            "item", "hidden_item", "boulder", "berry_plot", "honey_tree", "platform")
+            "item", "hidden_item", "boulder", "berry_plot", "honey_tree", "platform",
+            "area")
 
 
 class Region:
@@ -1159,6 +1160,13 @@ def platform(route, w=1, h=1, **kw):
     """A moving platform, `w` by `h` tiles with its top left corner on the
     marker (pkmn/game/platforms.py): platform("right:6", when="loop")."""
     return {"platform": {"route": route, "size": (w, h), **kw}}
+
+
+def area(w, h, place="", district=""):
+    """The `w` by `h` tiles from the marker on, with a name of their own on
+    the sign that shows when the player walks in."""
+    names = {"place": place, "district": district}
+    return {"area": {"size": (w, h), **{k: v for k, v in names.items() if v}}}
 
 
 def boulder(**kw):

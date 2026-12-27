@@ -36,7 +36,7 @@ from ..game.wild import ANYWHERE, SLOT_KEYS
 from ..game.contract import (BASE_LAYER, BATTLE_BGS, DIRECTIONS, ELEVATION_LAYER,
                              ELEVATION_PROPS, ENGINE_VERSION, FEATURES,
                              MAP_PROPS, NPC_MOVES, OBJECT_TYPES, OPPOSITE,
-                             PLATFORM_WHEN,
+                             PLACE_SIGNS, PLATFORM_WHEN,
                              RENDER_FLAGS, RULESETS, SCRIPT_COMMANDS, SETTINGS,
                              TILE_FLAGS, TILE_META, TILE_NAMES, TRAINER_AI,
                              TRAINER_STYLES, TRIGGER_WHEN,
@@ -446,6 +446,9 @@ class Lint:
                             for o in tm.objects):
                         self.err(where, f"trainer at {t}: no trainer called "
                                         f"{mate!r} on this map")
+                if obj.name == "area" and not (p.get("place")
+                                               or p.get("district")):
+                    self.warn(where, f"area at {t} has no place or district")
                 if obj.name == "platform":
                     self.check_platform(f"{where} platform at {t}", tm, obj, t)
                 if obj.name in ("item", "hidden_item"):
@@ -753,6 +756,10 @@ class Lint:
         if ai not in TRAINER_AI:
             self.err("game.json settings", f"unknown trainer_ai {ai!r} "
                                            f"(known: {sorted(TRAINER_AI)})")
+        look = m.get("settings", {}).get("place_sign", "box")
+        if look not in PLACE_SIGNS:
+            self.err("game.json settings", f"unknown place_sign {look!r} "
+                                           f"(known: {', '.join(PLACE_SIGNS)})")
         for key in m.get("settings", {}):
             if key not in SETTINGS:
                 self.err("game.json settings",

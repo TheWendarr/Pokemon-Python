@@ -283,8 +283,8 @@ class Game:
         """Where the player is, for the slot picker: the current map's place or
         fly_name, else its id made readable."""
         tm = self.current_map()
-        name = tm and (tm.props.get("place") or tm.props.get("fly_name")
-                       or tm.props.get("name"))
+        name = tm and (tm.where(*self.state.tile)[1]
+                       or tm.props.get("fly_name") or tm.props.get("name"))
         return str(name or "")
 
     def _has_map(self, map_id) -> bool:

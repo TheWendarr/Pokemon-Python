@@ -182,6 +182,7 @@ class TileMap:
         self.triggers: list[TriggerSpawn] = []
         self.signs: dict[tuple, SignSpawn] = {}
         self.platforms: list[platforms.PlatformSpawn] = []
+        self.areas: list[tuple] = []        # (Rect in tiles, properties)
         # tiles a platform is resting on: floor, whatever lies beneath
         self.decks: dict = {}
         self.spawn = (1, 1)
@@ -231,6 +232,10 @@ class TileMap:
                         max(1, round((obj.height or 0) / th)), p))
                 except ValueError as e:
                     raise ValueError(f"{map_id}: platform at {t}: {e}") from e
+            elif obj.name == "area":
+                self.areas.append((pygame.Rect(
+                    *t, max(1, round((obj.width or 0) / tw)),
+                    max(1, round((obj.height or 0) / th))), dict(p)))
             elif obj.name == "trigger":
                 self.triggers.append(TriggerSpawn(
                     t, p.get("script", ""), p.get("unless_flag", ""),
@@ -244,6 +249,15 @@ class TileMap:
     # ── queries ──────────────────────────────────────────────────────
     def in_bounds(self, x: int, y: int) -> bool:
         return 0 <= x < self.width and 0 <= y < self.height
+
+    def where(self, x: int, y: int) -> tuple[str, str]:
+        """(district, place) at a tile, "" for what has no name: the map's,
+        or those of the last `area` over the tile that gives its own."""
+        names = [self.props.get("district"), self.props.get("place")]
+        for rect, p in self.areas:
+            if rect.collidepoint(x, y):
+                names = [p.get("district", names[0]), p.get("place", names[1])]
+        return str(names[0] or ""), str(names[1] or "")
 
     def elevation(self, x: int, y: int) -> Cell | None:
         """The elevation cell at a tile (pkmn/game/elevation.py), or None

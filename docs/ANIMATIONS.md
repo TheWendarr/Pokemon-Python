@@ -475,6 +475,17 @@ in screen space over the map and under the UI. Walking to a map with other
 weather fades one out and the next in, 45 f each; a door changes it at once.
 Thunderstorms flash softly every 3 to 7 seconds.
 
+### 4.12 Place sign (Exists)
+
+Arriving at a new place shows its name (`pkmn/game/placesign.py`), from the
+frame the map has faded in. The text box drops in from the top over 16 f,
+stays 120 f and lifts away over 16 f. The wooden signpost slides in from the
+left over 22 f. Its boards trail behind it, the upper by up to 3 px and the
+lower by up to 6 px, then swing to rest (46 f a swing, dying down with a time
+constant of 26 f). It stays 134 f and slides out over 18 f, the boards pulled
+along. Going somewhere else meanwhile sends the sign off at once, and the next
+one follows it.
+
 ---
 
 ## 5. Interface

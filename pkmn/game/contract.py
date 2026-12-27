@@ -147,6 +147,7 @@ MAP_PROPS: set[str] = (
      "safari",          # bool: wild Pokemon are met the Safari Zone's way
      "follower",        # bool: whoever walks behind may (default: yes)
      "place",           # name on the sign that slides in when you arrive
+     "district",        # the part of the region it lies in, over the name
      "elev_base",       # int added to this map's heights when they are
                         # compared across a seamless edge (both maps need it)
      }
@@ -192,6 +193,8 @@ OBJECT_TYPES: dict[str, set[str]] = {
     # it is drawn in Tiled
     "platform":    {"route", "when", "display", "speed", "wait", "sprite",
                     "visible_if", "visible_unless"},
+    # a part of the map with a name of its own, as big as it is drawn
+    "area":    {"place", "district"},
     "trigger": {"script", "unless_flag", "when", "time"},
     "sign":    {"dialog", "script"},
     "spawn":   set(),
@@ -284,9 +287,14 @@ SETTINGS: set[str] = {
                      # them may not obey (default false; core/obedience.py)
     "pokerus",       # true: the virus goes round (default false)
     "field_abilities",  # true: abilities act outside battle (default false)
+    "place_sign",    # the sign of a place just entered: see PLACE_SIGNS
     "pc_boxes",      # number of PC boxes, 30 creatures each (default 18)
     "dev",           # true: hot reload (F5, file watcher, console `reload`)
 }
+
+# How the sign of a new place looks (pkmn/game/placesign.py): a text box,
+# or boards that hang from a wooden post.
+PLACE_SIGNS: tuple[str, ...] = ("box", "wood")
 
 # `settings.ruleset` picks a set of defaults for the settings below it; a
 # setting the game gives itself always wins. Without one, a game keeps the
