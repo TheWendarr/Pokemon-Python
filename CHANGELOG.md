@@ -13,6 +13,11 @@ All user-visible changes are documented here.
 - A game saved indoors shows the name of the town on its card, which used to
   be empty. A Pokémon received indoors is "met at" that town too.
 
+### Whole names on the party screen
+- A name of nine or ten letters fits beside the level (Charmander, Darmanitan);
+  a third of all names used to end in "...". The cards are a little wider and
+  their pictures a little narrower.
+
 ### Both sides down at once
 - When the last Pokémon on both sides faint together (Explosion, Self-Destruct,
   recoil), the player whites out as after any other defeat. They used to be

@@ -169,20 +169,23 @@ class PartyScene(Scene):
         FH = font.get_height()
         draw_backdrop(surf, self.t)
 
-        M, GAP = 6 * S, 4 * S
+        # narrow at the sides: a card has to hold a name of ten letters and
+        # the level beside its picture
+        SIDE, M, GAP = 4 * S, 6 * S, 4 * S
         foot_h = 26 * S
-        col_w = (LOGICAL_W - 2 * M - GAP) // 2
+        col_w = (LOGICAL_W - 2 * SIDE - GAP) // 2
         card_h = (LOGICAL_H - 2 * M - foot_h - GAP - (self.ROWS - 1) * GAP) // self.ROWS
         for i in range(2 * self.ROWS):
             row, col = divmod(i, 2)
-            card = pygame.Rect(M + col * (col_w + GAP),
+            card = pygame.Rect(SIDE + col * (col_w + GAP),
                                M + row * (card_h + GAP), col_w, card_h)
             if i < len(party):
                 self._draw_card(surf, card, party[i], i)
             else:
                 draw_panel(surf, card, (30, 36, 52), (44, 52, 72), radius=2 * S)
 
-        foot = pygame.Rect(M, LOGICAL_H - M - foot_h, LOGICAL_W - 2 * M, foot_h)
+        foot = pygame.Rect(SIDE, LOGICAL_H - M - foot_h,
+                           LOGICAL_W - 2 * SIDE, foot_h)
         draw_panel(surf, foot, PANEL_DARK, BOX_BORDER)
         hint = (self.note or
                 ("Choose a slot to swap with." if self.held is not None
@@ -202,7 +205,7 @@ class PartyScene(Scene):
             row_h = 14 * S
             mw = 64 * S
             mh = row_h * len(acts) + 8 * S
-            mr = pygame.Rect(LOGICAL_W - M - mw, foot.y - GAP - mh, mw, mh)
+            mr = pygame.Rect(LOGICAL_W - SIDE - mw, foot.y - GAP - mh, mw, mh)
             draw_box(surf, mr)
             for i, act in enumerate(acts):
                 yy = mr.y + 4 * S + i * row_h
@@ -234,7 +237,7 @@ class PartyScene(Scene):
         ptype = sp.types[0] if sp and sp.types else "normal"
         accent = TYPE_PALETTE.get(ptype, TYPE_PALETTE["normal"])[0]
         icon_box = pygame.Rect(card.x + 4 * S, card.y + 4 * S,
-                               card.height - 8 * S, card.height - 8 * S)
+                               card.height - 12 * S, card.height - 8 * S)
         draw_panel(surf, icon_box, tuple(c // 3 for c in accent), accent,
                    radius=2 * S)
         name = p.nickname or (sp.name if sp else p.species_id.title())
@@ -245,10 +248,10 @@ class PartyScene(Scene):
         surf.blit(icon, icon.get_rect(center=(icon_box.centerx,
                                               icon_box.centery + bob)))
 
-        tx = icon_box.right + 6 * S
-        right = card.right - 6 * S
+        tx = icon_box.right + 4 * S
+        right = card.right - 4 * S
         ty = card.y + 5 * S
-        surf.blit(font.render(fit_text(font, name, right - lv_w - 4 * S - tx),
+        surf.blit(font.render(fit_text(font, name, right - lv_w - 2 * S - tx),
                               True, (255, 255, 255)), (tx, ty))
         lv = font.render(f"Lv{p.level}", True, (220, 236, 255))
         surf.blit(lv, (right - lv.get_width(), ty))

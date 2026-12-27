@@ -13,6 +13,7 @@ from pkmn.battle.state import ItemAction                  # noqa: E402
 from pkmn.core.pokemon import PokemonState                # noqa: E402
 from pkmn.game.battle_scene import BattleScene            # noqa: E402
 from pkmn.game.config import A, B, RIGHT                  # noqa: E402
+from pkmn.game.config import LOGICAL_H, LOGICAL_W  # noqa: E402
 from pkmn.game.menus import (BagScene, PartyScene, PokedexScene,  # noqa: E402
                              SummaryScene)
 from pkmn.game.menus.item_icons import item_icon          # noqa: E402
@@ -213,3 +214,22 @@ def test_dex_numbers_are_national_or_the_regions_own(game, monkeypatch):
     assert shown(SummaryScene(game, rattata)) == ["#---"]
     names = [t.split()[0] for t in shown(PokedexScene(game))]
     assert names == ["#001", "#002", "#---"]
+
+
+@needs_data
+def test_long_names_are_whole_on_the_party_screen(game, monkeypatch):
+    from pkmn.game.menus import party
+    st, cut, fit = game.state, [], party.fit_text
+
+    def watched(font, text, width):
+        out = fit(font, text, width)
+        if out != text:
+            cut.append(text)
+        return out
+
+    monkeypatch.setattr(party, "fit_text", watched)
+    st.party[:] = [PokemonState.generate(st.data, s, 60, rng=st.rng)
+                   for s in ("charmander", "charmeleon", "electabuzz",
+                             "misdreavus", "chandelure", "abomasnow")]
+    party.PartyScene(game).draw(pygame.Surface((LOGICAL_W, LOGICAL_H)))
+    assert not cut
