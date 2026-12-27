@@ -34,7 +34,7 @@ import random
 import pygame
 
 from .config import A, B, DOWN, LOGICAL_H, LOGICAL_W, SCALE as S, START, UP
-from .ui import draw_cursor
+from .ui import draw_cursor, opaque
 from .dialog import BOX_BORDER, BOX_BG, TEXT, draw_box
 from .scene import Scene
 
@@ -197,7 +197,7 @@ class TitleArt:
         self.w, self.h = size
         self.layers = layers
         self.t = 0
-        self.canvas = pygame.Surface((self.w, self.h))
+        self.canvas = opaque((self.w, self.h))
         rnd = random.Random(7)
         for ly in layers:
             if "rain" in ly:

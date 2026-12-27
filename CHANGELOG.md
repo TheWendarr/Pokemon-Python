@@ -23,6 +23,9 @@ All user-visible changes are documented here.
   in front of a banner when the battle starts. The "wants to battle!" text waits
   for a press; then the trainer is swiped off, the banner shrinks away and the
   first Pokémon is sent out.
+- On a Mac, the trainer's shadow no longer turns into a black box in the
+  morning, evening or night. The game now draws on a surface without alpha on
+  every computer.
 
 ### Battle backdrops and idle movement
 - A battle looks like the spot it starts on: a tile can name its own

@@ -149,3 +149,38 @@ def test_wild_battles_and_missing_art_show_no_portrait(tmp_path):
     assert plain.portrait is None
     assert all(s["kind"] != "trainer_slide" for s in plain.steps)
 
+
+def test_a_window_with_alpha_leaves_no_box_round_the_shadow(tmp_path,
+                                                            monkeypatch):
+    """A Mac's window has an alpha channel, and so has every surface made
+    like it. After the night wash the shadow was a black box there."""
+    from pkmn.core.pokemon import PokemonState
+    from pkmn.game.battle_scene import INTRO_DUR, BattleScene
+    plain = pygame.Surface
+
+    class MacSurface(plain):
+        def __init__(self, size, flags=0, depth=0, masks=None):
+            if masks is None and not flags:
+                depth, masks = 32, (0xff0000, 0xff00, 0xff, 0xff000000)
+            if masks is None:
+                super().__init__(size, flags)
+            else:
+                super().__init__(size, flags, depth, masks)
+
+    def intro():
+        g = _game(tmp_path)
+        pygame.image.save(plain((256, 48)),
+                          str(tmp_path / "trainers" / "ace-banner.png"))
+        g.time_phase = lambda: "night"
+        foe = PokemonState.generate(g.data, "patrat", 3, rng=g.state.rng)
+        g.push(BattleScene(g, [foe], wild=False, trainer_name="Ace",
+                           portrait="npc-ace"))
+        for _ in range(INTRO_DUR + 60):
+            g.tick()
+        g.draw()
+        return pygame.image.tobytes(g.canvas, "RGB")
+
+    here = intro()
+    monkeypatch.setattr(pygame, "Surface", MacSurface)
+    assert pygame.Surface((4, 4)).get_masks()[3]
+    assert intro() == here
