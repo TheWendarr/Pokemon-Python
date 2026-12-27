@@ -5,8 +5,8 @@
     pkmn-preview examples/velmire out/ --region      # the seamless world as one image
     pkmn-preview examples/velmire out/ --elev        # heights and stairs on top
 
-Draws every visible tile layer (first animation frame) at native size,
-scaled by --scale (default 2). Objects are marked unless --no-objects:
+Draws every visible tile layer (first animation frame) and the scenery at
+native size, scaled by --scale (default 2). Objects are marked unless --no-objects:
 NPCs and trainers red, signs yellow, warps blue, triggers magenta,
 spawns green, items orange. --elev prints each cell's height from the `elevation`
 layer and an arrow on every stair cell, pointing uphill.
@@ -20,6 +20,7 @@ import os
 import re
 import sys
 import xml.etree.ElementTree as ET
+from types import SimpleNamespace
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
@@ -61,7 +62,55 @@ def _gids(layer):
     return [int(v) for v in re.split(r"[,\s]+", layer.find("data").text.strip())]
 
 
-def render(game_dir, name, *, objects=True, elev=False, sheets=None, font=None):
+def _root(game_dir, name):
+    return ET.parse(os.path.join(game_dir, "maps", f"{name}.tmx")).getroot()
+
+
+def _props(el) -> dict:
+    """The properties of an object, as the engine reads them."""
+    read = {"int": int, "float": float, "bool": lambda v: v == "true"}
+    return {p.get("name"): read.get(p.get("type"), str)(p.get("value", p.text or ""))
+            for p in el.iter("property")}
+
+
+def draw_scenery(out, game_dir, places) -> None:
+    """What stands on the maps, back to front (pkmn/game/scenery.py), all of
+    it as if every flag were set. `places`: [(map, x, y)], where in the
+    picture each map's corner is."""
+    import pygame
+
+    from ..game import scenery
+    if not os.path.isfile(os.path.join(game_dir, scenery.FILE)):
+        return
+    pictures = scenery.Atlas(game_dir)
+    sheet = pygame.image.load(pictures.path)
+    row = []
+    for name, x, y in places:
+        for o in _root(game_dir, name).iter("object"):
+            if o.get("name") != "scenery":
+                continue
+            p = scenery.place(pictures, SimpleNamespace(
+                properties=_props(o), x=float(o.get("x")), y=float(o.get("y"))))
+            order = p.z, not p.art.flat, y + p.foot
+            row.append((order, p, x + p.rect[0], y + p.rect[1]))
+    for _, p, x, y in sorted(row, key=lambda e: e[0]):
+        img = sheet.subsurface(p.art.at)
+        out.blit(pygame.transform.flip(img, True, False) if p.flip else img, (x, y))
+
+
+def draw_marks(out, game_dir, name, x0=0, y0=0) -> None:
+    """A small coloured square on every npc, door, sign and so on."""
+    import pygame
+    for o in _root(game_dir, name).iter("object"):
+        c = MARKS.get(o.get("name"))
+        if c:
+            x, y = x0 + int(float(o.get("x"))), y0 + int(float(o.get("y")))
+            pygame.draw.rect(out, (0, 0, 0), (x + 4, y + 4, 8, 8))
+            pygame.draw.rect(out, c, (x + 5, y + 5, 6, 6))
+
+
+def render(game_dir, name, *, objects=True, elev=False, sheets=None, font=None,
+           scenery=True):
     """One map as a Surface at native size."""
     import pygame
     sheets = sheets or Sheets()
@@ -82,7 +131,7 @@ def render(game_dir, name, *, objects=True, elev=False, sheets=None, font=None):
     for layer in root.findall("layer"):
         if layer.get("name") == "elevation":
             elev_layer = layer
-        if layer.get("visible") == "0":
+        if layer.get("visible") == "0" or layer.get("name") == "rules":
             continue
         for i, gid in enumerate(_gids(layer)):
             gid &= 0x1FFFFFFF                     # drop Tiled's flip bits
@@ -91,15 +140,12 @@ def render(game_dir, name, *, objects=True, elev=False, sheets=None, font=None):
             (sheet, cols, _), local = lookup(gid)
             out.blit(sheet, ((i % w) * T, (i // w) * T),
                      ((local % cols) * T, (local // cols) * T, T, T))
+    if scenery:
+        draw_scenery(out, game_dir, [(name, 0, 0)])
     if elev and elev_layer is not None:
         _draw_elev(out, w, _gids(elev_layer), lookup, font)
     if objects:
-        for o in root.iter("object"):
-            c = MARKS.get(o.get("name"))
-            if c:
-                x, y = int(float(o.get("x"))), int(float(o.get("y")))
-                pygame.draw.rect(out, (0, 0, 0), (x + 4, y + 4, 8, 8))
-                pygame.draw.rect(out, c, (x + 5, y + 5, 6, 6))
+        draw_marks(out, game_dir, name)
     return out
 
 
@@ -162,12 +208,12 @@ def region_layout(game_dir, names) -> dict:
     return pos
 
 
-def render_region(game_dir, names, **kw):
+def render_region(game_dir, names, objects=True, **kw):
     import pygame
     pos = region_layout(game_dir, names)
     if not pos:
         return None
-    imgs = {n: render(game_dir, n, **kw) for n in pos}
+    imgs = {n: render(game_dir, n, objects=False, scenery=False, **kw) for n in pos}
     x0 = min(x for x, _ in pos.values())
     y0 = min(y for _, y in pos.values())
     x1 = max(x * T + imgs[n].get_width() for n, (x, _) in pos.items()) - x0 * T
@@ -176,6 +222,11 @@ def render_region(game_dir, names, **kw):
     out.fill((16, 16, 24))
     for n, (x, y) in pos.items():
         out.blit(imgs[n], ((x - x0) * T, (y - y0) * T))
+    places = [(n, (x - x0) * T, (y - y0) * T) for n, (x, y) in pos.items()]
+    draw_scenery(out, game_dir, places)           # a tree may stand on a border
+    if objects:
+        for place in places:
+            draw_marks(out, game_dir, *place)
     return out
 
 

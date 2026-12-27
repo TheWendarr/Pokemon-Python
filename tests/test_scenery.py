@@ -11,6 +11,7 @@ import numpy as np
 import pygame
 import pytest
 
+from pkmn.cli import preview
 from pkmn.cli.lint import Lint
 from pkmn.data.repository import GameData
 from pkmn.game import scenery
@@ -372,6 +373,27 @@ def test_unknown_art_is_named(tmp_path):
 def test_bad_art_is_refused(spec):
     with pytest.raises(ValueError):
         scenery.read_art("x", spec)
+
+
+def test_the_preview_draws_scenery(tmp_path):
+    house = (kit.at("house", 19 * 16, 9 * 16), kit.at("rug", 19 * 16, 9 * 16))
+    root = game_with(tmp_path, house)
+    one = preview.render(root, "glade", objects=False)
+    assert tuple(one.get_at((19 * 16 + 4, 8 * 16)))[:3] == RED       # over the rug
+    region = preview.render_region(root, ["glade", "dell", "meadow"], objects=False)
+    pos = preview.region_layout(root, ["glade", "dell", "meadow"])
+    x = (pos["glade"][0] - min(p[0] for p in pos.values()) + 20) * 16
+    y = (pos["glade"][1] - min(p[1] for p in pos.values()) + 8) * 16
+    assert tuple(region.get_at((x + 4, y)))[:3] == RED                # past the edge
+
+
+def test_changed_pictures_are_read_again(tmp_path):
+    root = game_with(tmp_path, [HOUSE])
+    first = scenery.atlas(root)
+    assert scenery.atlas(root) is first
+    pygame.image.save(block(1024, 200, BLUE), os.path.join(root, "scenery.png"))
+    os.utime(os.path.join(root, "scenery.png"), (1, 1))
+    assert scenery.atlas(root) is not first
 
 
 def test_pack_keeps_every_picture(tmp_path):

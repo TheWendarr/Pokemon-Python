@@ -60,6 +60,7 @@ def test_parts_and_watcher(scaffold, tmp_path):
     assert hotreload.part_of("encounters.json") == "scripts"
     assert hotreload.part_of("maps/town.tmx") == "map"
     assert hotreload.part_of("tiles.png") == "map"
+    assert hotreload.part_of("scenery.json") == "map"
     assert hotreload.part_of("audio/songs.json") == "songs"
     assert hotreload.part_of("game.json") is None
     assert hotreload.part_of("src/build.py") is None
