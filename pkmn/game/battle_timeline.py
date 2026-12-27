@@ -575,6 +575,8 @@ class TimelineMixin:
             return
         self._posted = True
         st = self.game.state
+        # when the last ones faint together, nobody is left to go on with
+        beaten = self.eng.winner in (P2, "draw")
         if self.eng.winner == P1:
             self.game.audio.play_music(
                 getattr(self, "victory_music", "victory"), loop=False)
@@ -600,7 +602,7 @@ class TimelineMixin:
             for m, item in field_abilities.find_items(self.game):
                 self._say_page([f"{m.name} found one "
                                 f"{self.game.data.item(item).name}!"])
-        if self.eng.winner != P2 and self.game.setting("pokerus", False):
+        if not beaten and self.game.setting("pokerus", False):
             pokerus.after_battle(st.party, random.Random(
                 f"{st.trainer_id}:{st.steps}:{st.playtime}"))
         # Whoever gained a level, won and still stands may evolve, knowing
@@ -611,7 +613,7 @@ class TimelineMixin:
             self._pending_evos = [
                 (m, into) for m in self._grown if m.current_hp > 0
                 for into in [evolution.by_level(m, around)] if into]
-        if self.eng.winner == P2:
+        if beaten:
             lost = whiteout_loss(self.game)
             st.money -= lost
             st.heal_party()

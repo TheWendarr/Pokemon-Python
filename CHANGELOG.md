@@ -13,6 +13,11 @@ All user-visible changes are documented here.
 - A game saved indoors shows the name of the town on its card, which used to
   be empty. A Pokémon received indoors is "met at" that town too.
 
+### Both sides down at once
+- When the last Pokémon on both sides faint together (Explosion, Self-Destruct,
+  recoil), the player whites out as after any other defeat. They used to be
+  left standing with a fainted party, and the game stopped at the next battle.
+
 ### Leveling up in battle
 - EXP is played a level at a time: the bar fills, the level and HP in the box
   change with the "grew to" text, that level's moves come up, and then the rest
