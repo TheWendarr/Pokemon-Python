@@ -157,6 +157,9 @@ changes the card's colour.
 One that isn't on the list shows `#---`. Without it both show National numbers.
 `phone: true` adds PHONE and lets people call; see *Phone*.
 `bike_music`: song that plays while cycling (default: the map's own).
+`place_sign`: the sign that names a place as the player arrives (map property
+`place`). `"box"` (default) is a text box; `"wood"` is a signpost with a board
+for the `district` and one for the `place` hanging from it by ropes.
 `daynight`: `"auto"` follows the system clock, `"off"` disables tinting, a phase name pins one phase.
 Override `daynight` at launch: `--time auto|off|morning|day|evening|night|<hour 0-23>`.
 `text_speed`: how fast dialog and battle text appear letter by letter —
@@ -281,7 +284,8 @@ evolution item is an error.
 | `escape_point` | JSON `{"map": "id", "tile": [x, y]}` — Escape Rope destination |
 | `dark_cave` | `true` — pitch-black overlay with lit radius; `can_flash` lifts it and halves encounter rate |
 | `evolution_site` | `"moss"`, `"ice"` or `"magnetic"`: gaining a level on this map evolves the species that need such a place (Eevee, Magneton, Nosepass) |
-| `place` | Name of the place this map belongs to. A sign with it slides in when the player arrives from somewhere else; maps without one (houses, side rooms) count as part of the last place |
+| `place` | Name of the place this map belongs to. A sign with it slides in when the player arrives from somewhere else; maps without one (houses, side rooms) count as part of the last place. `settings.place_sign` picks its look |
+| `district` | The part of the region the map lies in, shown on the sign above `place`. The sign shows again when only the district changes |
 | `elev_base` | Whole number added to this map's heights when they are compared with a neighbour's across a seamless edge (see *Elevation and stairs*) |
 | `fly_name` | Display name on the Fly / Fast Travel screen. Only maps with this appear as destinations. |
 | `fast_travel` | `true` or `false` — whether the player may fast travel from here (default: yes on seamless maps and maps with a `fly_name`, no elsewhere) |
@@ -474,6 +478,7 @@ Fast Travel, whatever the player may do from the pause menu.
 | `boulder` | — optional: `display`, `sprite`, `visible_if`, `visible_unless` |
 | `berry_plot` | — optional: `berry`, `visible_if`, `visible_unless` |
 | `platform` | `route`, optional: `when`, `display`, `speed`, `wait`, `sprite`, `visible_if`, `visible_unless`; see *Moving platforms* |
+| `area` | `place`, `district` or both: the name of the part of the map it covers |
 | `honey_tree` | — optional: `sprite`, `visible_if`, `visible_unless`; see *Wild encounters* |
 
 Trainers spot the player along their facing within `sight` tiles, walk over, and battle.
@@ -542,6 +547,10 @@ game folder replaces the built-in picture, `sprite` that of one object.
 place when the map loads again. A trigger with `when: "boulder"` runs its
 script when one is pushed onto it; `hide_npc` with the boulder's `display`
 name makes it drop out of sight, and `visible_unless` keeps it away.
+
+`area` gives part of a map a `district` or a `place` of its own, for a border
+that runs through the middle of a map or a harbour at the edge of a town. Draw
+it in Tiled as big as it should be; what it doesn't name stays the map's.
 
 ### Moving platforms
 

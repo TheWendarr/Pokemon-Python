@@ -4,6 +4,15 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Place signs
+- The map property `district` puts the part of the region above the place's
+  name on the sign that shows when the player arrives, and an `area` object
+  gives part of a map a name or district of its own.
+- `settings.place_sign: "wood"` makes the sign a wooden signpost with two
+  boards hanging from it by ropes.
+- The sign waits until the screen has faded in, moves on while a dialog is
+  open, and makes way when the player is already somewhere else.
+
 ### Trainer banner
 - A picture `trainers/<name>-banner.png` beside a trainer's art shows them large
   in front of a banner when the battle starts. The "wants to battle!" text waits
