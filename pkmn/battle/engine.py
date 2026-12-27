@@ -1282,7 +1282,7 @@ class BattleEngine:
                         "remaining_hp": foe.current_hp}))
                     self.announce_faint(foe, events)
                 elif foe is not None and not foe.fainted and dealt:
-                    healed = foe.heal(dealt)
+                    healed = foe.heal(passives.drained_hp(foe, dealt))
                     if healed:
                         events.append(self.event(E.HEAL, foe,
                                                  {"pokemon": foe.name, "amount": healed,

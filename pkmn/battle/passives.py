@@ -5,6 +5,7 @@ Adding an ability or item usually means touching only this file.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 
 from ..core.stats import calc_all_stats
@@ -875,6 +876,13 @@ def is_grounded(bp, gravity_turns: int = 0) -> bool:
 def drain_mult(user) -> float:
     """Multiplier for drain healing (Big Root ×1.3)."""
     return 1.3 if held(user) == "big-root" else 1.0
+
+
+def drained_hp(user, dealt: int, percent: int = 100) -> int:
+    """HP a draining move gives back for `dealt` damage, as in Black and
+    White: a half rounds up, then Big Root's bonus rounds a half down."""
+    hp = max(1, (dealt * percent + 50) // 100)
+    return math.ceil(hp * drain_mult(user) - 0.5)
 
 
 def resist_berry_mod(eng, defender, move_type: str, eff: float, events) -> float:

@@ -1,6 +1,7 @@
 """Battle engine behavior tests."""
 import pytest
 
+from pkmn.battle import passives
 from pkmn.battle.engine import BattleEngine, Phase
 from pkmn.battle.events import E
 from pkmn.battle.state import (CatchAction, ItemAction, MoveAction, P1, P2,
@@ -181,6 +182,17 @@ def test_multi_hit_double_kick(data, make_mon, nochance):
     assert len([e for e in ev if e.type == E.DAMAGE]) == 2
 
 
+def test_drained_hp_rounds_like_black_and_white(make_mon, data):
+    eng = BattleEngine(data, [make_mon("gengar")], [make_mon("squirtle")])
+    user = eng.active(P1)
+    assert [passives.drained_hp(user, n, 50) for n in (1, 2, 15, 16)] \
+        == [1, 1, 8, 8]                     # half the damage, a half up
+    user.state.held_item = "big-root"       # x1.3, a half down
+    assert [passives.drained_hp(user, n, 50) for n in (1, 10, 15, 40)] \
+        == [1, 6, 10, 26]
+    assert passives.drained_hp(user, 20) == 26              # Leech Seed
+
+
 def test_drain_and_recoil(data, make_mon, nochance):
     eng = BattleEngine(data, [make_mon("gengar")],
                        [make_mon("squirtle", level=100)], rng=nochance)
@@ -189,7 +201,8 @@ def test_drain_and_recoil(data, make_mon, nochance):
     ev = eng.submit_turn(MoveAction("giga-drain"), MoveAction("recover"))
     drain = first(ev, E.DRAIN, P1)
     dmg = first(ev, E.DAMAGE, P2)
-    assert drain.data["amount"] == max(1, dmg.data["amount"] // 2)
+    assert drain.data["amount"] == (dmg.data["amount"] + 1) // 2
+    assert drain.data["remaining_hp"] == gengar.current_hp
 
     ev = eng.submit_turn(MoveAction("double-edge"), MoveAction("recover"))
     rec = first(ev, E.RECOIL, P1)

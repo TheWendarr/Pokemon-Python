@@ -4,6 +4,13 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Draining moves
+- The HP bar of the Pokémon that used a draining move (Absorb, Giga Drain,
+  Drain Punch and the others) now fills up on the battle screen. The HP came
+  back before too, but the bar stayed where it was.
+- The HP they restore is rounded as in Black and White: half the damage, a half
+  rounded up. Big Root also raises what Leech Seed restores.
+
 ### EXP shares
 - Shared EXP is worked out as in Black and White: the split between those who
   fought and the Exp. Share holders is part of the formula for each Pokémon,
