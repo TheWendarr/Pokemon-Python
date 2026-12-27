@@ -4,6 +4,18 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Walking behind things
+- Trees, houses, lamps and arches can stand on a map as `scenery` objects. They
+  are sorted with the people by where they touch the ground: whoever is behind
+  one is hidden by it, whoever is in front is not. Pictures come from
+  `scenery.json` and can be animated. See "Scenery" in AUTHORING.md.
+- Lamps and lit windows light up the evening and the night around them.
+- A tile layer named `rules` is never drawn; the flags of its tiles count.
+- The "!" over a trainer is drawn after everything that stands or hangs over
+  them, so a tree or a roof no longer hides it.
+- `pkmn-lint` checks scenery, `pkmn-preview` draws it, hot reload picks it up,
+  and `pkmn.kit.scenery` packs its pictures.
+
 ### Menus with a lot in them
 - A shop with more items than fit on the screen scrolls, both to buy and to
   sell. The end of a long list used to run off the bottom, with the money.
