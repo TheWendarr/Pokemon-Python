@@ -73,7 +73,7 @@ yourgame/
 | `dex` | Restricts which species your content may reference. Omit to allow the full 649-species catalog. |
 | `types` | Opt-in extra types, e.g. `["fairy"]`. Omit for the Gen 5 chart. See [types and species patches](#types-and-species-patches). |
 | `species` | Per-game species patches, e.g. a new `evolves_to`. See [types and species patches](#types-and-species-patches). |
-| `on_continue` | A script that runs when a saved game is continued, before the player can move. For what an update adds to older saves: guard it with a flag, since it runs every time. |
+| `on_continue` | A script that runs when a saved game is continued, before the player can move. For what an update adds to older saves (one that is walled in by a changed map is put on the nearest open tile by itself): guard it with a flag, since it runs every time. |
 | `text_boxes` | Text boxes the player can choose from in the menu. See [text boxes to choose from](#text-boxes-to-choose-from). |
 | `title` | Optional title screen: `text`, `music` (default `title`), `art` (one still image), `hide_text`, and an animated `scene` (below). |
 

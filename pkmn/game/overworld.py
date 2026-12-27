@@ -115,7 +115,8 @@ class OverworldScene(Scene):
         self._booted = False                # first load_map defers entry events
         self._pending_entry = None          # (steps, event_key) to fire on boot
         self._welcome = None                # the manifest's on_continue script
-        self.load_map(game.state.map_id, game.state.tile)
+        at = game.state.tile
+        self.load_map(game.state.map_id, at and self.world.get(game.state.map_id).standing_room(*at))
         self._booted = True
 
     # ── world management ─────────────────────────────────────────────

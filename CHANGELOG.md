@@ -16,6 +16,10 @@ All user-visible changes are documented here.
 - `pkmn-lint` checks scenery, `pkmn-preview` draws it, hot reload picks it up,
   and `pkmn.kit.scenery` packs its pictures.
 
+### Saves on a map that changed
+- A save that stands where an update put a wall, with no way out on any side,
+  starts on the nearest open tile. It used to be stuck there.
+
 ### Beyond the open edges
 - A seamless map can have an `apron`: a second `.tmx` a few tiles bigger than
   the map, drawn beyond the edges no map is connected to. One repeated border

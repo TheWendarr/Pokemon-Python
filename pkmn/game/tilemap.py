@@ -322,6 +322,20 @@ class TileMap:
             return True
         return any(p.get(f) for f in LEDGE_FLAGS.values())   # ledges block
 
+    def standing_room(self, x: int, y: int) -> tuple:
+        """(x, y), or the nearest open tile if that one is walled in on every
+        side: a map can change under a save, and nobody may be stuck in it."""
+        def ways(a, b):
+            return any(self.in_bounds(a + u, b + v) and not self.blocked(a + u, b + v)
+                       for u, v in ((0, 1), (1, 0), (0, -1), (-1, 0)))
+
+        if not self.blocked(x, y) or self.is_surf(x, y) or ways(x, y):
+            return x, y
+        taken = set(self.warps) | {n.tile for n in self.npcs} | {t.tile for t in self.triggers}
+        free = [(a, b) for b in range(self.height) for a in range(self.width)
+                if not self.blocked(a, b) and (a, b) not in taken and ways(a, b)]
+        return min(free, key=lambda t: (t[0] - x) ** 2 + (t[1] - y) ** 2, default=(x, y))
+
     def is_grass(self, x: int, y: int, player_z: int = 0) -> bool:
         return bool(self._merged(x, y, player_z).get("grass"))
 

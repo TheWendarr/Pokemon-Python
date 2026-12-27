@@ -305,3 +305,22 @@ def test_a_save_made_in_a_house_says_which_town(tmp_path):
     for m in houses:
         ow.load_map(m)
         assert g.place_name(), m
+
+
+# ── a map that changed under a save ──────────────────────────────────
+def test_a_save_walled_in_by_an_update_starts_on_open_ground(monkeypatch):
+    from pkmn.game.tilemap import TileMap
+    g = game()
+    g.state.tile = OverworldScene(g).map.spawn
+    x, y = g.state.tile
+    assert OverworldScene(g).game.state.tile == (x, y)
+    old = TileMap.blocked
+    wall = {(x, y)}
+    monkeypatch.setattr(TileMap, "blocked", lambda self, a, b, z=0: (a, b) in wall or old(self, a, b, z))
+    assert OverworldScene(g).game.state.tile == (x, y)        # solid, but there is a way out
+    wall |= {(x + u, y + v) for u in (-1, 0, 1) for v in (-1, 0, 1)}
+    sc = OverworldScene(g)
+    a, b = g.state.tile
+    assert (a, b) not in wall and not sc.map.blocked(a, b)
+    assert max(abs(a - x), abs(b - y)) <= 3
+    assert any(sc._walkable(a + u, b + v) for u, v in ((0, 1), (1, 0), (0, -1), (-1, 0)))
