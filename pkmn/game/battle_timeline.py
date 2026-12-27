@@ -343,7 +343,8 @@ class TimelineMixin:
     def _exp_shares(self, foe) -> list[tuple]:
         """(creature, EXP) for everyone a fallen foe rewards. The battlers
         still standing earn it, or with `exp_split` everyone who faced the
-        foe, sharing it out; Exp. Share holders take half between them."""
+        foe and still stands, sharing it out. Exp. Share holders take half
+        between them; one that fought too gets both parts."""
         game, party = self.game, self.game.state.party
         up = [bp.state for bp in self.eng.actives(P1) if not bp.fainted]
         split = bool(game.setting("exp_split", False))
@@ -355,27 +356,29 @@ class TimelineMixin:
             fought = up
         holders = [m for m in party
                    if m.held_item == "exp-share" and m.current_hp > 0]
+        flat = game.setting("exp_formula", "scaled") == "flat"
+
+        def part(m, among: int) -> int:
+            return battle_exp(foe.species.base_experience, foe.level,
+                              trainer=not self.wild,
+                              winner_level=None if flat else m.level,
+                              participants=among)
+
+        half = 2 if holders else 1
         out = []
         for m in party:
-            fights = any(m is f for f in fought)
-            holds = any(m is h for h in holders)
-            if not (fights or holds) or m.current_hp <= 0:
-                continue
-            full = battle_exp(
-                foe.species.base_experience, foe.level, trainer=not self.wild,
-                winner_level=(None if game.setting("exp_formula", "scaled")
-                              == "flat" else m.level))
-            half = 2 if holders else 1
             got = 0
-            if fights:
-                got += full // half // (len(fought) if split else 1)
-            if holds:
-                got += full // 2 // len(holders)
+            if any(m is f for f in fought):
+                got += part(m, half * (len(fought) if split else 1))
+            if any(m is h for h in holders):
+                got += part(m, 2 * len(holders))
+            if not got:
+                continue
             if m.ot:                               # traded: learns faster
                 got = got * 3 // 2
             if m.held_item == "lucky-egg":
                 got = got * 3 // 2
-            out.append((m, max(1, got)))
+            out.append((m, got))
         # whoever is out on the field first, then the rest in party order
         return sorted(out, key=lambda p: not any(p[0] is u for u in up))
 
