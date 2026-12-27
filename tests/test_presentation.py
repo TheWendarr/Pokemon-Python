@@ -488,6 +488,45 @@ def test_move_outcome_tells_doubles_slots_apart():
 
 
 @needs_data
+@pytest.mark.parametrize("side", ["p1", "p2"])
+@pytest.mark.parametrize("move", ["absorb", "mega-drain", "giga-drain",
+                                  "drain-punch", "horn-leech", "leech-life",
+                                  "dream-eater", "leech-seed"])
+def test_draining_moves_fill_the_users_hp_bar(move, side):
+    from pkmn.battle.state import MoveAction, P1
+    from pkmn.core.pokemon import MoveSlot, PokemonState
+    from pkmn.game.battle_scene import BattleScene
+    from pkmn.game.scene import Game
+    g = Game(headless=True, seed=5, mute=True)
+    mine, foe = (PokemonState.generate(g.data, "snorlax", 50, rng=g.state.rng)
+                 for _ in range(2))
+    g.state.party[:] = [mine]
+    user, other = (mine, foe) if side == P1 else (foe, mine)
+    user.moves[:] = [MoveSlot(move, 10, 10)]
+    other.moves[:] = [MoveSlot("splash", 10, 10)]
+    user.current_hp = before = user.max_hp // 4
+    if move == "dream-eater":
+        other.status = "sleep"
+    g.push(BattleScene(g, [foe], wild=True))
+    bs = g.top
+
+    def play():
+        for _ in range(4000):
+            g.input.press(A); g.tick(); g.input.release(A)
+            if bs.mode == "menu":
+                return
+    play()
+    assert bs.disp_hp[side] == before
+    bs.ai.choose_action = lambda eng: MoveAction(foe.moves[0].move_id)
+    bs._submit(MoveAction(mine.moves[0].move_id))
+    play()
+    assert bs.mode == "menu"
+    assert user.current_hp > before                    # the HP came back
+    assert bs.disp_hp[side] == user.current_hp         # and the bar shows it
+    pygame.quit()
+
+
+@needs_data
 def test_status_and_stat_events_queue_sheet_animations():
     from pkmn.battle.events import E, Event
     from pkmn.battle.state import P1, P2

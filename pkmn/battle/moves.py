@@ -664,21 +664,21 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
         if drain > 0 and user.vol.heal_block_turns > 0:
             drain = 0
         if drain > 0 and total > 0 and not user.fainted:
-            drain_mult = passives.drain_mult(user)
+            amount = passives.drained_hp(user, total, drain)
             if passives.liquid_ooze_reverses(target):
                 # Liquid Ooze: drain deals damage to the drainer instead
-                rec = max(1, int(total * drain * drain_mult // 100))
-                user.take_damage(rec)
+                user.take_damage(amount)
                 events.append(eng.event(E.ABILITY, target,
                                         {"ability": "liquid-ooze", "pokemon": target.name}))
                 events.append(eng.event(E.RECOIL, user,
-                                        {"pokemon": user.name, "amount": rec,
+                                        {"pokemon": user.name, "amount": amount,
                                          "remaining_hp": user.current_hp}, side=side))
                 eng.announce_faint(user, events)
             else:
-                healed = user.heal(max(1, int(total * drain * drain_mult // 100)))
+                healed = user.heal(amount)
                 if healed:
-                    events.append(eng.event(E.DRAIN, user, {"pokemon": user.name, "amount": healed}, side=side))
+                    events.append(eng.event(E.DRAIN, user, {"pokemon": user.name, "amount": healed,
+                                                            "remaining_hp": user.current_hp}, side=side))
         elif drain < 0 and total > 0 and not user.fainted:
             if passives.abil(user) != "rock-head" \
                     and not passives.magic_guard(user):
