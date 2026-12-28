@@ -21,6 +21,9 @@ from ..ui import draw_backdrop, draw_cursor
 from .common import nav_list
 
 
+BADGE = (224, 160, 64)          # the colour of BADGES in the pause menu
+
+
 class SlotsScene(Scene):
     counts_playtime = False
 
@@ -132,18 +135,41 @@ class SlotsScene(Scene):
         hx = x0 + max(0, (lw - img.get_width()) // 2)  # under the label
         surf.blit(img, (hx, card.bottom - 4 * S - img.get_height()))
         tx = x0 + max(lw, img.get_width()) + 10 * S
-        meta = f"TIME {format_playtime(sl.playtime)}"
-        if sm.get("badges"):
-            meta += f"   BADGES {sm['badges']}"
+        time, badges = format_playtime(sl.playtime), sm.get("badges")
+        meta = f"TIME {time}" + (f"   BADGES {badges}" if badges else "")
         texts = [(sm.get("player_name") or "PLAYER", (255, 255, 255)),
                  (sm.get("place") or "", (220, 228, 245)),
                  (meta, (150, 170, 205))]
         need = tx + max(font.size(t)[0] for t, _ in texts)
         left = self._draw_party(surf, card, sm.get("party") or [], need)
+        if badges and tx + font.size(meta)[0] > left - 4 * S:
+            text, color = texts.pop()
+            self._draw_short_meta(surf, tx, card.y + 4 * S + 2 * (FH + 2 * S),
+                                  left - 4 * S - tx, time, badges, color)
         for k, (text, color) in enumerate(texts):
             surf.blit(font.render(fit_text(font, text, left - 4 * S - tx),
                                   True, color),
                       (tx, card.y + 4 * S + k * (FH + 2 * S)))
+
+    def _draw_short_meta(self, surf, x, y, room, time, badges, color) -> None:
+        """The time and a badge with the count beside it, for a card whose
+        party leaves no room to spell both out."""
+        font = self.game.assets.font
+        count = font.render(f"{badges}", True, color)
+        gap, side = 6 * S, 9 * S
+        words = f"TIME {time}"
+        if font.size(words)[0] + gap + side + 2 * S + count.get_width() > room:
+            words = time
+        label = font.render(words, True, color)
+        surf.blit(label, (x, y))
+        x += label.get_width() + gap
+        gem = pygame.Surface((9, 9), pygame.SRCALPHA)     # as on the card
+        pts = [(4, 0), (8, 4), (4, 8), (0, 4)]
+        pygame.draw.polygon(gem, BADGE, pts)
+        pygame.draw.polygon(gem, (248, 250, 255), pts, 1)
+        surf.blit(pygame.transform.scale(gem, (side, side)),
+                  (x, y + (font.get_height() - side) // 2))
+        surf.blit(count, (x + side + 2 * S, y))
 
     def _draw_party(self, surf, card, party, need: int) -> int:
         """The party at the right of a card: in one row with the levels

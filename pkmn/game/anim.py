@@ -249,6 +249,17 @@ def evo_motes(t: int, n: int = 12) -> list[tuple[float, float]]:
     return out
 
 
+# ── 1.14 trading places (Ally Switch) ────────────────────────────────
+SWAP_DUR = 26
+
+
+def swap(t: int) -> float:
+    """How far two partners are on the way to each other's place, 0-1:
+    slow off the mark, fast past each other, slow to a stop."""
+    u = max(0.0, min(1.0, t / SWAP_DUR))
+    return u * u * (3 - 2 * u)
+
+
 # ── 2.4 multi-hit, miss, no effect ───────────────────────────────────
 MULTI_HIT_GAP = 10
 DODGE_DUR = 10

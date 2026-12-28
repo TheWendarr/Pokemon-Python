@@ -16,6 +16,10 @@ All user-visible changes are documented here.
 - `pkmn-lint` checks scenery, `pkmn-preview` draws it, hot reload picks it up,
   and `pkmn.kit.scenery` packs its pictures.
 
+### People who walk about
+- When a map loads, everyone with a `move` waits a moment of their own before
+  they turn or take a step. They used to set off all together on the first frame.
+
 ### Saves on a map that changed
 - A save that stands where an update put a wall, with no way out on any side,
   starts on the nearest open tile. It used to be stuck there.
@@ -35,6 +39,8 @@ All user-visible changes are documented here.
   Prices and amounts line up in columns.
 - On the CONTINUE screen a party of five or six no longer covers the place and
   the time: it is drawn in two rows, with the levels beside the icons.
+- The number of badges on that card is never cut off. Where the party leaves too
+  little room for "BADGES 8", a small badge stands in for the word.
 - A game saved indoors shows the name of the town on its card, which used to
   be empty. A Pokémon received indoors is "met at" that town too.
 
@@ -58,6 +64,9 @@ All user-visible changes are documented here.
   accuracy and what each does, and asks before a move is forgotten or the new
   one is given up. TMs, tutors, Rare Candy and evolution use it too.
 - A move chosen on the way counts for evolving after the same battle.
+- Double battles have EXP bars: one in each of the player's two boxes, which
+  fills and empties level by level as in a single battle. A partner's Pokémon
+  earns no EXP and has no bar.
 - The EXP bar shows the Pokémon that is out after a switch, and no longer
   covers the edge of its box.
 - While Transform or Mimic is in effect, a Pokémon that levels up chooses among
@@ -79,6 +88,12 @@ All user-visible changes are documented here.
   not at all in menus or while the connection is failing.
 - The reason for a failed download is printed to stderr.
 - A saved sprite that can't be read is downloaded again.
+
+### Ally Switch
+- Ally Switch works; it used to fail every time. The two partners trade places
+  before most other moves (priority +1, as in Black and White), so an attack
+  aimed at one hits the other. It fails in a single battle, without a partner,
+  and beside another trainer's Pokémon.
 
 ### Draining moves
 - The HP bar of the Pokémon that used a draining move (Absorb, Giga Drain,

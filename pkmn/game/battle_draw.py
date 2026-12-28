@@ -12,8 +12,8 @@ from . import anim, battle_fx, daytime, idle, ui
 from .battle_doubles import side_of
 from .battle_effects import OPEN_AT, outline, silhouette
 from .battle_timing import (_BACKDROPS, BALL_D, CATCH_ABSORB,
-                            CATCH_DROP, CATCH_FLY, FAINT_DUR, FLASH_DUR,
-                            FOE_BOX, GRID_TEXT, INTRO_CLOSE,
+                            CATCH_DROP, CATCH_FLY, EXP_BLUE, FAINT_DUR,
+                            FLASH_DUR, FOE_BOX, GRID_TEXT, INTRO_CLOSE,
                             INTRO_DUR, INTRO_FLASH, INTRO_OPEN, LUNGE_AMP,
                             LUNGE_DUR, LUNGE_HIT, PLAYER_BOX, THROW_ARC,
                             YES_NO)
@@ -839,7 +839,6 @@ class DrawMixin:
             surf.blit(font.render(hp_txt, True, (228, 244, 255)),
                       (rect.x + 6 * S, rect.y + 25 * S))
             # EXP bar
-            exp_frac = self.disp_exp_frac
             exp_bar = pygame.Rect(rect.x + 6 * S, rect.y + 34 * S,
                                   rect.width - 12 * S, 4 * S)
-            ui.draw_bar(surf, exp_bar, exp_frac, (72, 136, 220))
+            ui.draw_bar(surf, exp_bar, self.disp_exp[side], EXP_BLUE)

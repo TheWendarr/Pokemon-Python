@@ -104,7 +104,7 @@ def test_each_level_shows_its_moves_before_the_rest_of_the_exp(game):
     assert seen[-2][1] == "Riolu grew to Lv15!"
     assert b.message == ["Riolu wants to learn Force Palm!",
                          "Should it forget a move to learn it?"]
-    assert b.disp_exp_frac == 0.0                    # empty again
+    assert b.disp_exp[P1] == 0.0                    # empty again
     level, max_hp, _ = b._grown_to(mon)
     assert level == 15 and top < max_hp < mon.max_hp
     assert b.disp_hp[P1] - hp == max_hp - top        # HP grows along
@@ -133,7 +133,7 @@ def test_each_level_shows_its_moves_before_the_rest_of_the_exp(game):
     seen = until(b, lambda: b.mode == "menu")
     assert [t for k, t, _ in seen if k == "text"] == [
         "Riolu did not learn Copycat.", "Riolu grew to Lv20!"]
-    assert seen[-1][0] == "exp" and b.disp_exp_frac == b._exp_frac(mon)
+    assert seen[-1][0] == "exp" and b.disp_exp[P1] == b._exp_frac(mon)
     assert not b._behind and b.disp_hp[P1] == mon.current_hp
     assert [m.move_id for m in mon.moves] == [
         "quick-attack", "force-palm", "endure", "counter"]
@@ -165,10 +165,52 @@ def test_the_bench_grows_without_a_bar(game):
     give(b, mon, up_to(mon, 15, 30))
     seen = until(b, asked(b))
     assert [k for k, _, _ in seen] == ["text", "text", "teach"]
-    assert b.disp_exp_frac == b._exp_frac(out)
+    assert b.disp_exp[P1] == b._exp_frac(out)
     press(game, A, UP, A, A)
     until(b, lambda: b.mode == "menu")
     assert mon.moves[0].move_id == "force-palm" and mon.level == 15
+
+
+def test_both_battlers_of_a_double_have_a_bar_of_their_own(game):
+    a = make(game, "riolu", 14)
+    c = make(game, "tepig", 14, moves=["tackle"])
+    c.exp += up_to(c, 15) // 2
+    b = battle(game, a, c, foes=2, fmt="double")
+    left, right = (P1, 0), (P1, 1)
+    half = b._exp_frac(c)
+    assert b.disp_exp == {left: 0.0, right: half} and half > 0.4
+    b._give_exp(c, up_to(c, 15, 60), b.eng.actives(P2)[0].state)
+    b.mode, b.cur = "anim", None
+    bars = [s for s in b.steps if s["kind"] == "exp"]
+    assert [(s["key"], s["from"], s["to"]) for s in bars] == [
+        (right, half, 1.0), (right, 0.0, b._exp_frac(c))]
+    until(b, lambda: b.anim and b.anim["type"] == "exp_fill"
+          and b.anim["t"] > 5)
+    assert half < b.disp_exp[right] < 1 and b.disp_exp[left] == 0
+    game.draw()
+    until(b, lambda: b.mode == "menu")
+    assert b.disp_exp == {left: 0.0, right: b._exp_frac(c)}
+
+
+def test_whoever_comes_into_a_double_brings_their_bar(game):
+    a, c, d = (make(game, "riolu", 14, moves=FOUR) for _ in range(3))
+    d.exp += up_to(d, 15) // 2
+    b = battle(game, a, c, d, foes=2, fmt="double")
+    b._doubles_switch_pick(2)
+    b._commit_doubles(MoveAction("foresight", target_slot=0))
+    until(b, lambda: b.mode == "menu")
+    assert b.disp_exp[P1, 0] == b._exp_frac(d) > 0.4
+
+
+def test_a_partners_creature_earns_nothing_and_has_no_bar(game):
+    game.state.party[:] = [make(game, "riolu", 14)]
+    b = BattleScene(game, [make(game, "patrat", 5) for _ in range(2)],
+                    wild=False, format="double",
+                    partner={"name": "Ann", "party": "tepig:14"})
+    game.push(b)
+    until(b, lambda: b.mode == "menu")
+    game.draw()
+    assert list(b.disp_exp) == [(P1, 0)]
 
 
 def test_doubles_show_the_level_when_it_is_said(game):
@@ -184,17 +226,17 @@ def test_doubles_show_the_level_when_it_is_said(game):
     until(b, asked(b))
     press(game, A)
     until(b, lambda: b.mode == "menu")
-    assert b._grown_to(a)[0] == 16 and "exp" not in [s["kind"] for s in b.steps]
+    assert b._grown_to(a)[0] == 16
 
 
 def test_the_exp_bar_belongs_to_whoever_is_out(game):
     a, c = make(game, "riolu", 14), make(game, "tepig", 14)
     c.exp += up_to(c, 15) // 2
     b = battle(game, a, c)
-    assert b.disp_exp_frac == 0.0
+    assert b.disp_exp[P1] == 0.0
     b._party_switch(1)
     until(b, lambda: b.mode == "menu")
-    assert b.disp_exp_frac == b._exp_frac(c) > 0.4
+    assert b.disp_exp[P1] == b._exp_frac(c) > 0.4
 
 
 def test_a_move_chosen_on_the_way_can_make_it_evolve(game):

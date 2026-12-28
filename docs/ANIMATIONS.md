@@ -201,7 +201,9 @@ Then the new creature arrives with the send-out (1.2, steps 3–6).
 The blue EXP bar fills at a constant rate (60 f for a full bar, scaled
 by the distance to fill). When it reaches the end, the level-up (1.12)
 plays and the bar is empty. The "grew to" text and the moves of that level
-come next, and only then does the bar go on with the remainder.
+come next, and only then does the bar go on with the remainder. In a double
+battle each of the player's two boxes has its own bar, under the HP bar; a
+partner's Pokémon earns nothing and has none.
 
 ### 1.12 Level up (Exists, code + sheet)
 
@@ -226,6 +228,12 @@ the motes; B cancels during the flicker.
 | Whiteout | 240–270 | The whole screen floods white with ease-in. |
 | Emerge | 270–310 | The new sprite fades in from a white silhouette with ease-out. A ring burst (6.5) expands from its centre on frame 270. |
 | Celebrate | 310+ | Sparkle stars (6.4) pop around it. The new cry plays. "Congratulations!" types out. |
+
+### 1.14 Trading places: Ally Switch (Exists, code)
+
+The two partners slide to each other's spot in 26 f, slow off the mark, fast
+past each other and slow to a stop. Their info boxes, with what the bars show,
+change places when they arrive, and then the text comes.
 
 ---
 

@@ -48,6 +48,7 @@ ROD_METHOD = {"old-rod": "old_rod", "good-rod": "good_rod",
 ROD_ORDER = ("super-rod", "good-rod", "old-rod")
 JUMP_H = int(TILE * 0.6)        # ledge-jump arc height in px
 STAIRS_SPEED = 0.75             # walk speed on stairs and ladders (x walk/run)
+IDEAS = (40, 160)               # frames between two ideas of a person who moves
 POISON_STEPS = 4                # poison hurts every so many steps
 WINCE = 16                      # frames the screen winces for
 POISON_COLOR, SAND_COLOR, HAIL_COLOR = \
@@ -344,6 +345,8 @@ class OverworldScene(Scene):
         for n in out:
             if isinstance(n, Trainer) and not n.sprite:
                 n.sprite = classes.get(n.trainer_class, {}).get("sprite", "")
+            if n.move and id(n.spawn) not in here:   # or all set off at once
+                n.think = self._ideas.randint(0, IDEAS[1])
         out += [here.get(id(s)) or THINGS[s.kind](s, tm.id)
                 for s in tm.things if visible(s, flags)]
         return out
@@ -1241,7 +1244,7 @@ class OverworldScene(Scene):
             if n.think > 0:
                 n.think -= 1
                 continue
-            n.think = self._ideas.randint(40, 160)
+            n.think = self._ideas.randint(*IDEAS)
             ways = {"horizontal": (LEFT, RIGHT),
                     "vertical": (UP, DOWN)}.get(n.move, (UP, DOWN, LEFT, RIGHT))
             n.facing = d = self._ideas.choice(ways)

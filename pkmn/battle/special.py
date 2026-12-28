@@ -275,6 +275,9 @@ def hopeless(user, foe, move) -> bool:
             or passives.abil(foe) == "oblivious"
     if i == "sky-drop":
         return "flying" in foe.types
+    if i == "ally-switch":          # nobody trades with another trainer's
+        return passives.ally(user) is None \
+            or bool(eng.owners.get(eng.side_of(user)))
     if i in BLASTS:
         return eng is not None and passives.damp(eng)
     if i in DELAYED and eng is not None:

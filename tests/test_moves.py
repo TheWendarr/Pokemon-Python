@@ -609,6 +609,73 @@ def test_u_turn_in_a_double(fight):
     assert eng.phase in (Phase.WAITING_ACTIONS, Phase.WAITING_REPLACEMENT)
 
 
+# ── Ally Switch ──────────────────────────────────────────────────────
+def test_ally_switch_puts_the_partner_in_the_way(fight):
+    eng = fight(("abra", "ally-switch"), ("snorlax", "tackle"),
+                bench=[("steelix", "splash"), ("machop",)],
+                foes=[("machop",)], format="double")
+    abra, steelix = eng.actives(P1)
+    ev = go(eng, "ally-switch", "splash", foe=(MoveAction("tackle", 0), "splash"))
+    assert eng.actives(P1) == [steelix, abra] and eng.active(P1) is steelix
+    swap = next(e for e in ev if e.type == E.SWAPPED)
+    assert (swap.side, swap.slot, swap.data["from"]) == (P1, 1, 0)
+    assert format_event(swap) == "Abra and Steelix switched places!"
+    hits = [e for e in ev if e.type == E.DAMAGE]     # aimed at Abra's place
+    assert [(e.slot, e.data["pokemon"]) for e in hits] == [(0, "Steelix")]
+    assert abra.current_hp == abra.max_hp
+    # from the other place, and everyone keeps their own turn and moves
+    ev = go(eng, "splash", "ally-switch", foe=(MoveAction("tackle", 0), "splash"))
+    assert eng.actives(P1) == [abra, steelix] and eng.active(P1) is abra
+    assert [e.data["pokemon"] for e in ev if e.type == E.DAMAGE] == ["Abra"]
+    assert [e.data["pokemon"] for e in ev if e.type == E.MOVE_USED
+            and e.side == P1] == ["Abra", "Steelix"]
+    assert abra.state.move_slot("ally-switch").pp \
+        == abra.state.move_slot("ally-switch").pp_max - 2
+
+
+def test_ally_switch_moves_only_those_who_stand_there(fight):
+    """A foresight stays with the place, boosts go along, and a fallen
+    battler is replaced where it fell."""
+    eng = fight(("abra", "ally-switch"), ("natu", "future-sight", "tackle"),
+                bench=[("steelix", "splash"), ("machop",)],
+                foes=[("machop",)], format="double")
+    abra, steelix = eng.actives(P1)
+    abra.stages["speed"] = 2
+    go(eng, "ally-switch", "splash",
+       foe=(MoveAction("future-sight", 1), "splash"))
+    assert set(eng.sides[P1].future) == {1} and abra.stages["speed"] == 2
+    abra.state.current_hp = 1
+    go(eng, "splash", "ally-switch", foe=(MoveAction("tackle", 0), "splash"))
+    assert abra.fainted and eng.pending_replacements == {(P1, 0)}
+    eng.submit_replacement(P1, 2, slot=0)
+    assert [b.name for b in eng.actives(P1)] == ["Machop", "Steelix"]
+
+
+def test_ally_switch_needs_a_partner_of_ones_own(fight):
+    eng = fight(("abra", "ally-switch"), ("snorlax",))
+    assert has(go(eng, "ally-switch"), E.MOVE_FAILED, P1)       # a single
+    eng = fight(("abra", "ally-switch"), ("snorlax",),
+                bench=[("steelix",)], foes=[("machop",)], format="double")
+    eng.actives(P1)[1].state.current_hp = 0
+    ev = go(eng, "ally-switch", "splash")
+    assert has(ev, E.MOVE_FAILED, P1) and not has(ev, E.SWAPPED)
+    eng = fight(("abra", "ally-switch"), ("snorlax",),
+                bench=[("steelix",)], foes=[("machop",)], format="double",
+                owners={P1: [0, 1]})                # another trainer's
+    ev = go(eng, "ally-switch", "splash")
+    assert has(ev, E.MOVE_FAILED, P1) and not has(ev, E.SWAPPED)
+
+
+def test_ally_switch_comes_before_most_moves_but_not_before_fake_out(
+        fight, data):
+    assert data.move("ally-switch").priority == 1             # +2 from Gen 7
+    eng = fight(("mew", "ally-switch"), ("snorlax", "fake-out"),
+                bench=[("steelix",)], foes=[("machop",)], format="double")
+    ev = go(eng, "ally-switch", "splash",
+            foe=(MoveAction("fake-out", 0), "splash"))
+    assert has(ev, E.FLINCHED, P1) and not has(ev, E.SWAPPED)
+
+
 # ── the trainer's view, and the data ─────────────────────────────────
 def test_the_ai_knows_what_is_pointless(fight):
     def pick(me, foe, tweak=None):
@@ -625,11 +692,12 @@ def test_the_ai_knows_what_is_pointless(fight):
     def second(eng):
         eng.active(P2).vol.turns = 1
     assert pick(("mew", "fake-out", "pound"), ("snorlax",), second) == "pound"
+    assert pick(("abra", "ally-switch", "swift"), ("steelix",)) == "swift"
 
 
 def test_every_move_does_something(data, fight):
-    """No move of the dataset is without its effect; one still always
-    fails (Ally Switch), one always should (Splash)."""
+    """No move of the dataset is without its effect; one always fails, as
+    it should (Splash)."""
     for name in sorted(f[:-5] for f in os.listdir("game/data/moves")):
         for fmt in ("single", "double"):
             eng = fight(("mew", name, "splash"), ("snorlax", "tackle"),
@@ -685,4 +753,61 @@ def test_the_player_picks_who_comes_in_and_gets_the_coins(data):
     scene._queue_post_battle()
     assert st.money == money + coins
     assert [m.exp for m in st.party] != exp
+    pygame.quit()
+
+
+def test_ally_switch_is_seen_on_the_screen(data):
+    """The two walk over to each other's place; boxes, HP and EXP go
+    along, and what follows happens to whoever stands there now."""
+    os.environ["SDL_VIDEODRIVER"] = os.environ["SDL_AUDIODRIVER"] = "dummy"
+    pygame = pytest.importorskip("pygame")
+    from pkmn.core.pokemon import MoveSlot
+    from pkmn.game.battle_scene import BattleScene
+    from pkmn.game.scene import Game
+    from pkmn.game.script import parse_party
+    g = Game(headless=True, seed=5)
+    st = g.state
+    st.party[:] = parse_party("abra:30|steelix:40", st.data, st.rng)
+    for m, move in zip(st.party, ("ally-switch", "splash")):
+        m.moves = [MoveSlot(move, 20, 20)]
+    abra, steelix = st.party
+    abra.current_hp -= 3
+    foes = parse_party("machop:12|machop:12", st.data, st.rng)
+    for m in foes:
+        m.moves = [MoveSlot("tackle", 20, 20)]
+    scene = BattleScene(g, foes, wild=False, trainer_name="Ann",
+                        format="double")
+    g.push(scene)
+    left, right = (P1, 0), (P1, 1)
+
+    def until(cond, frames=6000):
+        for _ in range(frames):
+            if cond():
+                return
+            g.tick()
+        raise AssertionError(f"stuck in {scene.mode} on {scene.cur}")
+
+    def seen():
+        return [(scene.display_mon[k].state, scene.disp_hp[k],
+                 scene.disp_exp[k]) for k in (left, right)]
+    until(lambda: scene.mode == "menu")
+    before, spots = seen(), [scene._anchor(k) for k in (left, right)]
+    scene.ai.choose_actions = lambda eng, n=2: [MoveAction("tackle", 0)] * 2
+    scene._commit_doubles(MoveAction("ally-switch"))
+    scene._commit_doubles(MoveAction("splash"))
+    until(lambda: scene.cur and scene.cur["kind"] == "swap")
+    assert seen() == before                      # still on their way
+    until(lambda: scene.anim and scene.anim["t"] == scene.anim["dur"] // 2)
+    x = [scene._anchor(k)[0] for k in (left, right)]
+    assert spots[0][0] < min(x) <= max(x) < spots[1][0]
+    g.draw()
+    until(lambda: scene.cur and scene.cur["kind"] == "text")
+    assert "switched places" in " ".join(scene.cur["lines"])
+    assert seen() == before[::-1]
+    assert [scene._anchor(k) for k in (left, right)] == spots
+    until(lambda: scene.mode == "menu")
+    assert scene.disp_hp[right] == abra.current_hp == abra.max_hp - 3
+    assert scene.disp_hp[left] == steelix.current_hp < steelix.max_hp
+    assert scene._cmd_mon().state is steelix      # the next command is his
+    assert getattr(scene, "slot_fallbacks", 0) == 0
     pygame.quit()

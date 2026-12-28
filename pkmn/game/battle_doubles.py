@@ -23,8 +23,8 @@ from ..battle.engine import Phase
 from ..battle.events import E
 from ..battle.state import (CatchAction, ItemAction, MoveAction, P1, P2,
                             RunAction, SwitchAction)
-from . import battle_fx, ui
-from .battle_timing import DOUBLE_FOE_BOX, DOUBLE_PLAYER_BOX
+from . import anim, battle_fx, ui
+from .battle_timing import DOUBLE_FOE_BOX, DOUBLE_PLAYER_BOX, EXP_BLUE
 from .config import A, B, LOGICAL_W, SCALE as S
 from .dialog import (BOX_BORDER, draw_panel, draw_status_badge,
                      fit_text, PANEL_DARK, status_badge_width)
@@ -92,7 +92,12 @@ class DoublesMixin:
                 down.discard(k)
                 keys.append(k)
                 continue
-            if ev.slot is not None:
+            if ev.type == E.SWAPPED:         # Ally Switch: names change place
+                k, was = (side, ev.slot), (side, d["from"])
+                board[k], board[was] = board.get(was), board.get(k)
+                acted = {{k: was, was: k}.get(o, o) for o in acted}
+                actor = k if actor == was else actor
+            elif ev.slot is not None:
                 k = (side, ev.slot)
             elif "pokemon" not in d and actor is not None and actor[0] == side:
                 k = actor                        # a side-wide effect of a move
@@ -350,11 +355,28 @@ class DoublesMixin:
         self.mode = "anim"
         self.cur = None
 
+    # ── trading places (Ally Switch) ─────────────────────────────────
+    def _trade_places(self, a, b) -> None:
+        """All that is on show at `a` goes to `b`, and the other way."""
+        gone = object()
+        for table in (self.disp_hp, self.hp_target, self.disp_exp,
+                      self.display_mon, self.shown, self.revealed, self.faint,
+                      self.flash, self.landed, self.appear, self.bursts):
+            was = {b: table.pop(a, gone), a: table.pop(b, gone)}
+            table.update((k, v) for k, v in was.items() if v is not gone)
+        for banner in self.banners:
+            banner["key"] = {a: b, b: a}.get(banner["key"], banner["key"])
+
     # ── layout ───────────────────────────────────────────────────────
     def _doubles_anchor(self, side, slot):
         """Screen point where a doubles battler's feet rest."""
-        cx, cy, _w, _h = battle_fx.DOUBLE_PLATFORMS[
-            "player" if side == P1 else "foe"][slot]
+        spots = battle_fx.DOUBLE_PLATFORMS["player" if side == P1 else "foe"]
+        cx, cy = spots[slot][:2]
+        a = self.anim
+        if a and a.get("type") == "swap" and a["side"][0] == side:
+            tx, ty = spots[1 - slot][:2]         # on the way over
+            k = anim.swap(a["t"])
+            cx, cy = round(cx + (tx - cx) * k), round(cy + (ty - cy) * k)
         return (cx * S, (cy + 2) * S)
 
     def _doubles_pos(self, side, slot):
@@ -377,8 +399,9 @@ class DoublesMixin:
     }
 
     def _draw_doubles_info(self, surf) -> None:
-        """A compact box per battler: name, status, level and HP bar (with
-        numbers on your side). The foe's stack top left, yours right."""
+        """A compact box per battler: name, status, level and HP bar, on
+        your side with numbers and the EXP bar. The foe's stack top left,
+        yours right."""
         font = self.game.assets.font
         for key in self._keys():
             if not self.revealed.get(key) or self.faint.get(key, 0) >= 1.0:
@@ -418,9 +441,14 @@ class DoublesMixin:
                 bar_w -= tw + 4 * S
                 surf.blit(font.render(txt, True, (228, 244, 255)),
                           (rect.right - tw - 4 * S, rect.y + 13 * S))
-            ui.draw_bar(surf, pygame.Rect(rect.x + 5 * S, rect.y + 16 * S,
-                                          bar_w, 4 * S), frac,
-                        self._hp_bar_color(key, frac))
+            grows = key in self.disp_exp         # yours: the EXP bar below
+            y = rect.y + (14 if grows else 16) * S
+            ui.draw_bar(surf, pygame.Rect(rect.x + 5 * S, y, bar_w, 4 * S),
+                        frac, self._hp_bar_color(key, frac))
+            if grows:                            # they share an outline
+                ui.draw_bar(surf, pygame.Rect(rect.x + 5 * S, y + 3 * S,
+                                              bar_w, 4 * S),
+                            self.disp_exp[key], EXP_BLUE)
 
     def _draw_target_pick(self, surf, rect) -> None:
         font = self.game.assets.font

@@ -245,6 +245,8 @@ def format_event(ev: Event) -> str | None:
         return f"{s}{d['pokemon']} is charging {d['move']}!"
     if t == E.RECHARGING:
         return f"{s}{d['pokemon']} must recharge!"
+    if t == E.SWAPPED:
+        return f"{s}{d['pokemon']} and {s}{d['other']} switched places!"
     if t == E.DRAGGED:
         return f"{s}{d['pokemon']} was dragged out!"
     if t == E.LEECH_SEED:

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from pkmn.game import save
-from pkmn.game.config import A, B, DOWN, START
+from pkmn.game.config import A, B, DOWN, SCALE as S, START
 from pkmn.game.dialog import DialogScene
 from pkmn.game.menus.slots import SlotsScene
 from pkmn.game.overworld import OverworldScene
@@ -287,6 +287,45 @@ def test_a_full_party_leaves_the_text_of_its_card_alone(tmp_path, monkeypatch):
                         lambda f, t, w: texts.append((t, w)) or t)
     g.draw()
     assert dict(texts)["Verdant Bluff"] < left - card.x
+
+
+def test_the_badge_count_is_never_cut(tmp_path, monkeypatch):
+    """Five Pokemon and one badge used to read "TIME 5:02   BAD..."."""
+    from pkmn.game.menus import slots
+    g = game(saves_dir=str(tmp_path))
+    g.new_game_in(1)
+    mon = g.state.party[0]
+    monkeypatch.setattr(g, "place_name", lambda: "Verdant Bluff")
+    cut, short = [], []
+    fit, draw = slots.fit_text, SlotsScene._draw_short_meta
+    monkeypatch.setattr(slots, "fit_text", lambda f, t, w: cut.append(t)
+                        if fit(f, t, w) != t else None or fit(f, t, w))
+    monkeypatch.setattr(SlotsScene, "_draw_short_meta", lambda self, *a: (
+        short.append(a[3:6]), draw(self, *a)))
+    for n in range(1, 7):
+        for level, hours, badges in ((14, 5, 1), (45, 36, 8), (100, 999, 16)):
+            g.state.party[:] = [mon] * n
+            mon.level, g.state.playtime = level, hours * 3600
+            g.state.badges = {f"b{i}" for i in range(badges)}
+            g.save()
+            g.refresh_slots()
+            short.clear()
+            g.push(SlotsScene(g, "load", lambda n: None))
+            g.draw()
+            g.pop()
+            assert not cut, (n, level, badges)
+            assert n < 5 or short
+            for room, time, count in short:      # the longest it can be
+                font = g.assets.font
+                assert font.size(f"{time}{count}")[0] + 17 * S <= room
+    g.state.party[:] = [mon] * 2                 # room enough: in words
+    mon.level, g.state.playtime = 14, 3600
+    g.save()
+    g.refresh_slots()
+    short.clear()
+    g.push(SlotsScene(g, "load", lambda n: None))
+    g.draw()
+    assert not short
 
 
 def test_a_save_made_in_a_house_says_which_town(tmp_path):
