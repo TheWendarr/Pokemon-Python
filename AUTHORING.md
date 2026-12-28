@@ -42,6 +42,7 @@ yourgame/
   ui/panel.png       optional 9-slice art for dark menu / battle panels
   ui/boxes/<id>/     optional sets of both for the player to choose from
   battle/<biome>.png optional battle backdrop art (see "Battle presentation")
+  scenery.json/.png  optional trees, houses and lamps that people walk behind (see "Scenery")
 ```
 
 ---
@@ -72,7 +73,7 @@ yourgame/
 | `dex` | Restricts which species your content may reference. Omit to allow the full 649-species catalog. |
 | `types` | Opt-in extra types, e.g. `["fairy"]`. Omit for the Gen 5 chart. See [types and species patches](#types-and-species-patches). |
 | `species` | Per-game species patches, e.g. a new `evolves_to`. See [types and species patches](#types-and-species-patches). |
-| `on_continue` | A script that runs when a saved game is continued, before the player can move. For what an update adds to older saves: guard it with a flag, since it runs every time. |
+| `on_continue` | A script that runs when a saved game is continued, before the player can move. For what an update adds to older saves (one that is walled in by a changed map is put on the nearest open tile by itself): guard it with a flag, since it runs every time. |
 | `text_boxes` | Text boxes the player can choose from in the menu. See [text boxes to choose from](#text-boxes-to-choose-from). |
 | `title` | Optional title screen: `text`, `music` (default `title`), `art` (one still image), `hide_text`, and an animated `scene` (below). |
 
@@ -283,6 +284,7 @@ evolution item is an error.
 | `music` | track name for this map |
 | `battle_bg` | battle backdrop: `"field"` (default), `"forest"`, `"cave"`, `"water"`, `"sand"` (desert), `"beach"`, `"snow"`, `"mountain"`, `"indoor"`, or a version of one with your own picture (`"field-dry"`, see [Battle presentation](#battle-presentation)); Nature Power, Secret Power and Camouflage follow it. A tile's own `battle_bg` and surfing overrule it |
 | `border` | GID of the tile filling unconnected edges on a seamless map |
+| `apron` | Path of a second `.tmx`, seen from this one: ground drawn beyond the unconnected edges, before `border` fills the rest (see *Beyond the open edges*) |
 | `heal_point` | JSON `{"map": "id", "tile": [x, y]}` — whiteout respawn for this map (beats the manifest's `whiteout`) |
 | `cave_encounters` | `true` — every step (not just grass) rolls the map's `cave` table |
 | `escape_point` | JSON `{"map": "id", "tile": [x, y]}` — Escape Rope destination |
@@ -484,6 +486,7 @@ Fast Travel, whatever the player may do from the pause menu.
 | `platform` | `route`, optional: `when`, `display`, `speed`, `wait`, `sprite`, `visible_if`, `visible_unless`; see *Moving platforms* |
 | `area` | `place`, `district` or both: the name of the part of the map it covers |
 | `honey_tree` | — optional: `sprite`, `visible_if`, `visible_unless`; see *Wild encounters* |
+| `scenery` | `art`, optional: `flip`, `z`, `depth`, `visible_if`, `visible_unless`; see *Scenery* |
 
 Trainers spot the player along their facing within `sight` tiles, walk over, and battle.
 `flag` is set on defeat to gate rematches. A trainer's `party` may also be
@@ -595,6 +598,59 @@ script that changes it should `hide_npc` (or warp) to update the current view.
 `"npc-nurse"` loads `npc-nurse.png` (sub-folders allowed, `.png` assumed).
 Without it the object uses `npc.png`. `pkmn-lint` errors on a missing sheet.
 
+### Scenery
+
+A tile flagged `over` is always above everyone, and any other tile below. A
+`scenery` object is sorted with the people instead, by where it touches the
+ground: whoever stands higher up the screen than the foot of a tree is hidden
+by it, and whoever stands lower is in front of it. Use it for trees, houses,
+lamps, arches, statues, market stalls.
+
+The object is a point in Tiled: where the thing touches the ground, on or off
+the tile grid. `art` names a picture of `scenery.json`, which cuts them from
+one sheet, 16 pixels to a tile like all other art:
+
+```json
+{"image": "scenery.png", "art": {
+  "oak":  {"at": [0, 0, 48, 64]},
+  "lamp": {"at": [48, 0, 16, 48], "lit": [64, 0],
+           "lights": [[0, -40, 44, "#ffd890", 0.7]]},
+  "flag": {"at": [80, 0, 16, 32], "frames": 3, "ms": 160, "order": [0, 1, 2, 1]},
+  "rug":  {"at": [128, 0, 48, 32], "flat": true}}}
+```
+
+| Key | Meaning |
+|---|---|
+| `at` | x, y, width and height on the sheet. Frames of an animation lie side by side |
+| `base` | The point of the picture that touches the ground (default: the middle of its bottom edge) |
+| `flat` | Lies on the ground, below everyone: a shadow, a rug, the deck of a bridge |
+| `frames`, `ms`, `order` | An animation: how many frames, how long each shows, which one after which |
+| `drift` | Pieces with this picture are out of step with each other, like flags in the wind |
+| `lit` | x, y of the same picture after dark. What differs from the day picture (windows, a flame) shines at full strength in the evening and at night |
+| `lights` | `[dx, dy, radius, colour, strength]` from the ground point, in pixels: how far it lights up the dark around it. `strength` goes from 0 to 1 |
+
+On the object, `flip` mirrors the picture. `depth` moves the line that decides
+who is in front by that many pixels, down if positive, without moving the
+picture. `z` is the level it stands on, as for layers: a deck is `flat` art
+with `z: 1`, over whoever walks below it and under whoever is on it.
+
+- **It never blocks.** Collision stays with the tiles: make the trunk of a tree
+  or the lower rows of a house `blocked`, and leave the tiles behind it open
+  for people to walk there.
+- Don't leave people, signs and items where a piece hides them.
+- Flags are looked up each time it is drawn, so a script that sets one shows
+  or hides the piece at once.
+- A piece may hang over the edge of its map by up to six tiles, and shows whole
+  from the neighbouring map. With an `apron` it may also stand past the edge.
+- Light takes the dark away and never makes anything brighter than by day.
+
+A tile layer named `rules` is never drawn. Only the flags of its tiles count,
+together with those of the other layers. A map whose ground is one large
+painting can keep all its collision there.
+
+`pkmn-lint` checks the pictures and names. `pkmn-preview` draws scenery too.
+Generators can pack the sheet with `pkmn.kit.scenery` (docs/KIT.md).
+
 ---
 
 ## Evolution and friendship
@@ -647,6 +703,29 @@ before you cross, and trainers can see over the edge.
 Connections should be reciprocal — the linter warns if they are not.
 Maps with no connections stay discrete and warp-linked. Both topologies coexist freely.
 See `examples/seamless` for a worked example.
+
+### Beyond the open edges
+
+Where no map is connected, one `border` tile repeats. For more than that, draw
+the surroundings in a second map file and name it in the map's `apron`
+property, as a path from the map's own file (`"../land/harbour-apron.tmx"`).
+Keep it outside `maps/`, where every file is a map of its own.
+
+- It is the same number of tiles wider on all four sides: an apron with 8 tiles
+  to spare round a map of 40x30 is 56x46. The middle, below the map itself, is
+  never seen and can stay empty.
+- It needs a layer `ground` and can have more. Animated tiles move and `over`
+  tiles are drawn over everyone. Its flags and objects don't count: nobody ever
+  walks there.
+- Where the aprons of several maps reach, the nearest map's is drawn, whichever
+  map the player is on, so nothing changes as they cross an edge. Beyond all of
+  them, and where an apron has no tile, comes `border`.
+- A map with an apron is also drawn where it lies next to another without an
+  edge between them, instead of that map's border.
+- `scenery` of the map may stand on its apron.
+
+`pkmn-lint` checks the file and its size. `pkmn-preview --region` draws aprons,
+and `--apron` shows single maps with theirs.
 
 ---
 
@@ -1330,7 +1409,7 @@ Run with `pkmn-play --game DIR --dev` (or set `"dev": true` in
 
 | Part | Files | What happens |
 |---|---|---|
-| `map` | `maps/*.tmx`, tilesets, `tiles*.png`, `elevation.*` | The current map is rebuilt in place. Position, elevation, facing, flags and party stay; NPCs return to their spawn tiles. |
+| `map` | `maps/*.tmx`, tilesets, `tiles*.png`, `elevation.*`, `scenery.*` | The current map is rebuilt in place. Position, elevation, facing, flags and party stay; NPCs return to their spawn tiles. |
 | `scripts` | `scripts.json`, `encounters.json`, `phone.json` | New scripts, encounter tables and phone numbers. |
 | `songs` | `audio/` | The songbook is re-read and the current track restarts. |
 
@@ -1360,6 +1439,8 @@ moves), flags unknown tile/map/object properties and commands, and verifies
 | A story flag is read (`if_flag`, `visible_if`, a condition, a trigger's `unless_flag`) but nothing sets it | error |
 | A `can_*` flag that isn't an engine capability | error |
 | An unknown song name (title, map, trainer, script `music`) or status | error |
+| An `apron` that is missing, or doesn't lie evenly round its map | error |
+| A picture in `scenery.json` that isn't on its sheet, or a `scenery` object whose `art` isn't in it | error |
 | A flag is set but nothing reads it (capability flags excepted) | warning |
 | Map A warps to B, but B has no warp back to A | warning |
 | `--strict`: sprite sheets and music files nothing references | warning |

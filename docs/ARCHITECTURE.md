@@ -81,9 +81,11 @@ Two lifecycle hooks: `on_resume()` runs logic when a scene above is popped (the 
 
 ### Tilemap and world (`pkmn/game/tilemap.py`)
 
-`TileMap` is a pytmx wrapper. All tile layers are composited in order; layers flagged `over` draw above sprites. Per-tile properties (set in the Tiled tileset) drive gameplay: `blocked`, `grass`, `surf`, `ledge_<dir>`, `block_<dir>`, `headbutt_tree`, etc. Tile size is read from the `.tmx` (`tilewidth`) rather than hard-coded.
+`TileMap` is a pytmx wrapper. All tile layers are composited in order; layers flagged `over` draw above sprites. A layer named `rules` is never drawn, but the flags of its tiles count. Per-tile properties (set in the Tiled tileset) drive gameplay: `blocked`, `grass`, `surf`, `ledge_<dir>`, `block_<dir>`, `headbutt_tree`, etc. Tile size is read from the `.tmx` (`tilewidth`) rather than hard-coded.
 
 `World` stitches seamlessly connected maps via a single recursive primitive: `World.resolve(x, y)` returns the tile at any absolute coordinate by recursing through map edges. Rendering, collision, and boundary crossing all call through `resolve` — the stitch is defined in exactly one place. Maps without connections use a simple single-map path; both topologies coexist freely.
+
+Beyond an unconnected edge `resolve` returns nothing, and `World.beyond` says what to draw there: a cell of an `apron`, the second `.tmx` a map can have around it (`pkmn/game/apron.py`). `apron.Layout` places all maps that edges join into one region, reading only the head of their files, and picks the nearest map whose apron reaches a cell. As that doesn't depend on the map the player is on, the picture stays the same across a seam. `World.in_view` is `regions` plus maps with an apron that lie in view without a direct way there. None of this touches the rules: collision, encounters and movement only know `resolve`. Tiles scaled to the screen are kept in one cache of `MAX_SCALED` for all maps.
 
 Elevation (`pkmn/game/elevation.py`): an optional `elevation` tile layer, never drawn, gives each cell a height, a staircase direction or an `any` landing. `TileMap.elevation(x, y)` returns its `Cell`; `elevation.step_ok` is the rule (same height, or along a staircase) and `Nav.level_ok` applies it within one map (heights are per map, so seamless steps aren't checked). The module is pygame-free so the linter validates staircases with it.
 
@@ -96,6 +98,10 @@ Multi-Z layers: tile layers carry an integer `z` property. `_merged(x, y, player
 ### Overworld scene (`pkmn/game/overworld.py`)
 
 Grid movement with pixel interpolation (so motion looks smooth at any frame rate). NPC collision + interaction, warp handling, encounter rolls, trainer line-of-sight. The surf mount, Cut clearing, Rock Smash clearing, Waterfall blocking, dark-cave overlay, day/night tinting, and seamless edge crossing all live here.
+
+What stands on the ground is drawn in one pass, back to front: `_draw_standing` sorts scenery, people, the follower and the player by the lower edge of where they stand (on the same line: scenery, people, player). The order of a frame is ground tiles, flat scenery, platforms, grass and dust effects, everything that stands, `over` tiles and higher levels, scenery on higher levels, "!" bubbles, weather, then the colour of the hour.
+
+Scenery (`pkmn/game/scenery.py`): `Atlas` holds the pictures of `scenery.json`, scaled when first drawn; `Stand` keeps a map's pieces by area, so a frame only looks at those near the screen; `View` is what one frame shows, from this map and the neighbours in view. `darken` lays the colour of the hour over the screen and thins it around lamps. A lamp also lays a little of its own red on what it shines on (`EMBER`), because taking the blue out of dark green only gives lime. The screen-sized pictures it works on are kept between frames: making them costs more than all that is drawn on them. A lit window is cut out of the dark, and `View.cover` closes the hole again where something is drawn in front of it, so anything drawn among the standing things after a window has to call it. Tiles alone decide what is solid.
 
 Moving platforms are in `platforms.py`. `trainer_class.py` merges a trainer's class from `game.json` with what the trainer sets itself.
 
@@ -158,7 +164,7 @@ Art is authored at 16 px on disk (no regeneration when `SCALE` changes). `TileMa
 
 ## Authoring kit (`pkmn/kit`) and tooling (`tools/`)
 
-`pkmn/kit` generates game folders: `region.py` (layouts → tilesets and TMX maps, with doors, terraces, stairs and the `elevation` layer), `looks.py` (the tile catalogue and default legends), `canvas.py` (layout drawing), `terrain.py` / `forest.py` / `props.py` / `chars.py` / `pixel.py` (codixel-style painters), `story.py` (the script DSL), `music.py` (MML → songs.json) and `newgame.py` (`pkmn-new-game` and its template). It depends on the engine (for `elevation`); the engine never imports it. See [KIT.md](KIT.md).
+`pkmn/kit` generates game folders: `region.py` (layouts → tilesets and TMX maps, with doors, terraces, stairs and the `elevation` layer), `looks.py` (the tile catalogue and default legends), `canvas.py` (layout drawing), `terrain.py` / `forest.py` / `props.py` / `chars.py` / `pixel.py` (codixel-style painters), `scenery.py` (the sheet of things people walk behind), `story.py` (the script DSL), `music.py` (MML → songs.json) and `newgame.py` (`pkmn-new-game` and its template). It depends on the engine (for `elevation`); the engine never imports it. See [KIT.md](KIT.md).
 
 `pkmn/kit/art.py` is the older shared art library the smaller bundled regions draw from. It provides shaded tile painters (grass, path, water, sand, tree, rock, flower, sign, fence, roof, floor, cave wall, and more) parameterized by palette, and `character_sheet(...)` which renders a 4-direction × 4-frame walk cycle (outline, 3-tone shading, swinging arms, striding legs, head-bob, ground shadow). Character sheets are 4 rows (down, up, left, right) × N columns, cells 16×24; the engine auto-detects this format against the legacy 64×16 single-frame strip.
 

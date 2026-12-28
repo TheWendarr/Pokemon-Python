@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 
 import pygame
 
+from . import scenery
 from .contract import rebase
 
 UNSEEN = (58, 74, 104)
@@ -196,6 +197,7 @@ def draw_map(tm) -> pygame.Surface:
                     colors[gid] = _mean(img) if full else None
                 if colors[gid]:
                     out.set_at((x, y), colors[gid])
+    scenery.miniature(tm, out)
     return out
 
 

@@ -322,7 +322,7 @@ class Fleet:
         ow = self.ow
         views = [(ow.map, 0, 0)]
         if ow.map.is_seamless:
-            views = ow.world.regions(ow.map.id, (
+            views = ow.world.in_view(ow.map.id, (
                 cam_x // TILE, cam_y // TILE,
                 (cam_x + surf.get_width()) // TILE,
                 (cam_y + surf.get_height()) // TILE))

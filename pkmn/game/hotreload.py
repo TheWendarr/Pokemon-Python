@@ -9,7 +9,7 @@ In dev mode (`pkmn-play --dev`, or `"dev": true` in game.json settings):
 
 Parts:
 
-    map      maps/*.tmx, tilesets, tile art, elevation: the current map
+    map      maps/*.tmx, tilesets, tile art, elevation, scenery: the current map
              is rebuilt in place (position, elevation, facing, flags and
              party kept; NPCs go back to their spawn tiles)
     scripts  scripts.json, encounters.json and phone.json
@@ -39,7 +39,7 @@ def part_of(rel: str) -> str | None:
     if rel.startswith("audio/"):
         return "songs"
     if rel.startswith("maps/") or name.endswith((".tmx", ".tsx")) \
-            or name.startswith(("tiles", "elevation")):
+            or name.startswith(("tiles", "elevation", "scenery.")):
         return "map"
     return None
 

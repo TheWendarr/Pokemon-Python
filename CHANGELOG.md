@@ -4,6 +4,31 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Walking behind things
+- Trees, houses, lamps and arches can stand on a map as `scenery` objects. They
+  are sorted with the people by where they touch the ground: whoever is behind
+  one is hidden by it, whoever is in front is not. Pictures come from
+  `scenery.json` and can be animated. See "Scenery" in AUTHORING.md.
+- Lamps and lit windows light up the evening and the night around them.
+- A tile layer named `rules` is never drawn; the flags of its tiles count.
+- The "!" over a trainer is drawn after everything that stands or hangs over
+  them, so a tree or a roof no longer hides it.
+- `pkmn-lint` checks scenery, `pkmn-preview` draws it, hot reload picks it up,
+  and `pkmn.kit.scenery` packs its pictures.
+
+### Saves on a map that changed
+- A save that stands where an update put a wall, with no way out on any side,
+  starts on the nearest open tile. It used to be stuck there.
+
+### Beyond the open edges
+- A seamless map can have an `apron`: a second `.tmx` a few tiles bigger than
+  the map, drawn beyond the edges no map is connected to. One repeated border
+  tile was all there could be. See "Beyond the open edges" in AUTHORING.md.
+- `pkmn-lint` checks aprons, `pkmn-preview` draws them (`--apron` for single
+  maps), and hot reload picks them up.
+- Tiles scaled to the screen are kept for the last 4,096 drawn, for all maps
+  together. They used to pile up for as long as the game ran.
+
 ### Menus with a lot in them
 - A shop with more items than fit on the screen scrolls, both to buy and to
   sell. The end of a long list used to run off the bottom, with the money.

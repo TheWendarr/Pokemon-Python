@@ -49,6 +49,7 @@ changed.
 | `kit/props.py` | Props, interiors and building styles (`STYLES`). |
 | `kit/chars.py` | Chibi 16x24 walk sheets from templates plus accessories. |
 | `kit/sheets.py` | Tiles read from sprite sheets by pixel rect: grounds, props, animated strips, 2x2 trees (`Look.trees`), building pieces, and 47-tile blob autotiles for path edges and shores (`Look.edges`). For games that ship their own art; code-painted tiles keep working alongside. |
+| `kit/scenery.py` | `Pack`: puts the pictures of trees, houses and lamps on one sheet and writes `scenery.png` and `scenery.json`; `at(art, x, y)` is the map object that places one (AUTHORING.md, "Scenery"). |
 | `kit/art.py` | The older flat painters, edge blending and building pieces (used by the smaller examples). |
 | `kit/pixel.py` | The Python port of codixel: ramps, Bayer dither, noise. |
 | `kit/story.py` | The script DSL: `say`, `flag`, `if_flag`, `when`, `pages`, `battle`, `mon`, `give`, `give_item`, `item_once`, `warp_to`, `species_in`. |
