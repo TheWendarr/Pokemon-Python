@@ -224,6 +224,28 @@ def test_pacing_keeps_to_its_axis_and_look_stays_put(ow):
     assert rows == {8} and len(turns) == 4
 
 
+def test_people_do_not_all_set_off_at_once(ow):
+    """Each has a first pause of their own when the map loads. Whoever is
+    there already keeps theirs when the flags change the company."""
+    dice = ow.game.state.rng.getstate()
+    ow.map.npcs += [NpcSpawn((x, 9), f"P{x}", "down", ["Hello."], False,
+                             move="look") for x in range(1, 9)]
+    people = ow._place_people(ow.map)
+    first = {}
+    for t in range(200):
+        before = [n.think for n in people]
+        ow.update()
+        for n, was in zip(people, before):
+            if n.think > was or was == 0:            # had an idea just now
+                first.setdefault(n.name, t)
+    assert len(first) == 8 and max(first.values()) <= 160
+    assert len(set(first.values())) >= 6
+    assert ow.game.state.rng.getstate() == dice      # battles keep their luck
+    left = [n.think for n in people]
+    _person(ow, (6, 6))
+    assert [n.think for n in people] == left
+
+
 def test_talking_waits_for_the_step_and_scripts_stop_them(ow):
     g = ow.game
     bo = _person(ow, (6, 5), move="vertical")

@@ -16,6 +16,10 @@ All user-visible changes are documented here.
 - `pkmn-lint` checks scenery, `pkmn-preview` draws it, hot reload picks it up,
   and `pkmn.kit.scenery` packs its pictures.
 
+### People who walk about
+- When a map loads, everyone with a `move` waits a moment of their own before
+  they turn or take a step. They used to set off all together on the first frame.
+
 ### Saves on a map that changed
 - A save that stands where an update put a wall, with no way out on any side,
   starts on the nearest open tile. It used to be stuck there.
