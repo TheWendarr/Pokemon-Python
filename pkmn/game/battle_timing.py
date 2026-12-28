@@ -27,6 +27,7 @@ _WEATHER_SKY = {
 GREEN = (88, 200, 96)
 YELLOW = (232, 200, 64)
 RED = (216, 72, 64)
+EXP_BLUE = (72, 136, 220)
 GRID_TEXT = (196, 202, 216)   # unselected rows on the dark panel
 
 # Animation timings (frames at 60 fps) and battler layout

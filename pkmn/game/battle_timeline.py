@@ -156,6 +156,9 @@ class TimelineMixin:
                 self._say(format_event(ev))
                 if side is not None:
                     self.steps.append({"kind": "recall", "side": side})
+            elif t == E.SWAPPED:
+                self.steps.append({"kind": "swap", "side": side})
+                self._say(format_event(ev))
             elif t in (E.ABILITY, E.ITEM_HELD):
                 if side is not None:
                     self.steps.append({"kind": "banner", "side": side,
@@ -392,9 +395,9 @@ class TimelineMixin:
     def _give_exp(self, st, amount: int, foe) -> None:
         """One creature's EXP, a level at a time: the bar fills, the level
         and HP in its box change with the text, then come that level's
-        moves, and so on until the EXP is used up. Only a battler in a
-        single battle has a bar; the bench has no box either. The EXP
-        counts at once, the screen follows (`_grown_to`)."""
+        moves, and so on until the EXP is used up. The bench has neither
+        bar nor box. The EXP counts at once, the screen follows
+        (`_grown_to`)."""
         key = next(((P1, i) if self.doubles else P1
                     for i, bp in enumerate(self.eng.actives(P1))
                     if bp.state is st), None)
@@ -402,14 +405,13 @@ class TimelineMixin:
         frac, hp = self._exp_frac(st), st.current_hp
         if key is not None:
             self._behind.setdefault(id(st), (st.level, st.max_hp, frac))
-        bar = key is not None and not self.doubles
         res = gain_exp(st, self.game.data, amount, learn=False)
         self._say(f"{st.name} gained {amount} EXP!")
         for level, (now, top) in zip(res["levels"], res["hp"]):
-            if bar:
-                self.steps.append({"kind": "exp", "from": frac, "to": 1.0})
-                frac = 0.0 if level < 100 else 1.0
             if key is not None:
+                self.steps.append({"kind": "exp", "key": key,
+                                   "from": frac, "to": 1.0})
+                frac = 0.0 if level < 100 else 1.0
                 self.steps.append({"kind": "levelup", "key": key, "mon": st,
                                    "level": level, "max_hp": top,
                                    "healed": now - hp, "frac": frac})
@@ -418,8 +420,8 @@ class TimelineMixin:
             if key is None:
                 self.steps[-1]["sfx"] = "level_up"
             self.steps.append({"kind": "new_moves", "mon": st, "level": level})
-        if bar and self._exp_frac(st) != frac:
-            self.steps.append({"kind": "exp", "from": frac,
+        if key is not None and self._exp_frac(st) != frac:
+            self.steps.append({"kind": "exp", "key": key, "from": frac,
                                "to": self._exp_frac(st)})
         if res["levels"] and not any(st is m for m in self._grown):
             self._grown.append(st)
@@ -642,7 +644,7 @@ class TimelineMixin:
             s = self.cur["side"]
             self.disp_hp[s] = self.hp_target[s]
             self.flash[s] = 0
-        elif k in ("faint", "fx"):
+        elif k in ("faint", "fx", "swap"):
             if self.anim:
                 self.anim["t"] = self.anim["dur"]
 
@@ -675,7 +677,8 @@ class TimelineMixin:
             if self.anim["type"] == "exp_fill":
                 a = self.anim
                 progress = min(1.0, a["t"] / a["dur"])
-                self.disp_exp_frac = a["from"] + (a["to"] - a["from"]) * progress
+                self.disp_exp[a["key"]] = (
+                    a["from"] + (a["to"] - a["from"]) * progress)
             if self.anim["t"] >= self.anim["dur"]:
                 kind = self.anim["type"]
                 if kind == "faint":
@@ -686,11 +689,14 @@ class TimelineMixin:
                 elif kind == "catch_break":
                     self.foe_absorbed = False          # foe pops back out
                 elif kind == "exp_fill":
-                    self.disp_exp_frac = self.anim["to"]  # snap to final
-                elif kind == "levelup" and not self.doubles:
-                    self.disp_exp_frac = self.anim["frac"]  # empty again
+                    self.disp_exp[self.anim["key"]] = self.anim["to"]
+                elif kind == "levelup":              # empty again
+                    self.disp_exp[self.anim["key"]] = self.anim["frac"]
                 elif kind == "recall":
                     self.revealed[self.anim["side"]] = False
+                elif kind == "swap":
+                    side, slot = self.anim["side"]
+                    self._trade_places((side, slot), (side, 1 - slot))
                 elif kind == "appear":
                     self.appear.pop(self.anim["side"], None)
                 elif kind == "throw":
@@ -723,7 +729,7 @@ class TimelineMixin:
                     and self.flash[s] == 0)
         if k in ("faint", "fx", "throw", "exp", "levelup", "catch_throw",
                  "catch_shake", "catch_click", "catch_break", "recall",
-                 "appear", "trainer_slide", "banner_size"):
+                 "appear", "swap", "trainer_slide", "banner_size"):
             return self.anim is None
         return True
 
@@ -747,8 +753,8 @@ class TimelineMixin:
         hp = step.get("hp")
         v = float(mon.current_hp if hp is None else hp)
         self.disp_hp[s] = self.hp_target[s] = v
-        if s == P1:
-            self.disp_exp_frac = self._grown_to(mon.state)[2]
+        if s in self.disp_exp:
+            self.disp_exp[s] = self._grown_to(mon.state)[2]
 
     def _advance_steps(self) -> None:
         while self.cur is None:
@@ -811,6 +817,9 @@ class TimelineMixin:
                     continue
                 self.anim = {"type": "recall", "side": s, "t": 0,
                              "dur": anim.RECALL_DUR}
+            elif kind == "swap":
+                self.anim = {"type": "swap", "side": step["side"], "t": 0,
+                             "dur": anim.SWAP_DUR}
             elif kind == "trainer_slide":
                 self.anim = {"type": "trainer_slide", "t": 0,
                              "dur": TRAINER_SLIDE_DUR,
@@ -850,9 +859,10 @@ class TimelineMixin:
             elif kind == "exp":
                 span = abs(step["to"] - step["from"])
                 dur = max(20, int(span * EXP_FILL_DUR))
-                self.disp_exp_frac = step["from"]
+                self.disp_exp[step["key"]] = step["from"]
                 self.anim = {"type": "exp_fill", "t": 0, "dur": dur,
-                             "from": step["from"], "to": step["to"]}
+                             "key": step["key"], "from": step["from"],
+                             "to": step["to"]}
             elif kind == "levelup":
                 self.game.audio.play_sfx("level_up")
                 key = step["key"]

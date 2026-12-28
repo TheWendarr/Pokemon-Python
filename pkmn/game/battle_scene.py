@@ -27,7 +27,7 @@ from ..battle.state import (CatchAction, ItemAction, MoveAction, P1, P2,
                             RunAction, SwitchAction)
 from ..core import obedience
 from . import partners
-from .battle_doubles import DoublesMixin
+from .battle_doubles import DoublesMixin, side_of
 from .battle_draw import DrawMixin
 from .battle_effects import EffectsMixin
 from .battle_timeline import TimelineMixin
@@ -200,8 +200,10 @@ class BattleScene(TimelineMixin, DrawMixin, EffectsMixin, DoublesMixin, Scene):
         # revealed[key] gates drawing: info boxes and sprites are hidden
         # until the send-in animation (throw/send step) starts there.
         self.revealed = {k: False for k in keys}
-        # EXP bar: animated display position (0.0–1.0 within the current level).
-        self.disp_exp_frac = self._exp_frac(self.eng.active(P1).state)
+        # EXP bars on your side: display position (0.0–1.0 within the
+        # current level). A partner's creatures earn none, so have no bar.
+        self.disp_exp = {k: self._exp_frac(self._mon(k).state) for k in keys
+                         if side_of(k) == P1 and not (self.partner and k[1])}
         self.foe_absorbed = False         # foe is currently inside a ball
         self.ball_pos = None              # resting ball position when absorbed
         self._ball_img = None             # cached pokeball surface

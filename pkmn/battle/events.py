@@ -70,6 +70,7 @@ class E(str, Enum):
     CHARGING = "charging"                # two-turn move, turn 1
     RECHARGING = "recharging"            # Hyper Beam family rest turn
     DRAGGED = "dragged"                  # Roar/Whirlwind forced switch
+    SWAPPED = "swapped"                  # Ally Switch: `slot` is the new one
     LEECH_SEED = "leech_seed"
     LEECH_DRAIN = "leech_drain"
     TRAPPED = "trapped"

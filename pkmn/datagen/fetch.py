@@ -62,6 +62,8 @@ VG_ORDER = ["red-blue", "yellow", "gold-silver", "crystal", "ruby-sapphire",
 STAT_ID_TO_KEY = {1: "hp", 2: "attack", 3: "defense", 4: "special_attack",
                   5: "special_defense", 6: "speed", 7: "accuracy", 8: "evasion"}
 DAMAGE_CLASS = {1: "status", 2: "physical", 3: "special"}
+# Gen 5 priorities the source only has the later value of
+GEN5_PRIORITY = {"ally-switch": 1}
 
 
 
@@ -210,6 +212,7 @@ def build_from_csv(out: str, cache: str, *, log=print) -> None:
                     vals[k] = int(ch[k])
         if vals["type_id"] not in gen5_types:
             continue
+        vals["priority"] = GEN5_PRIORITY.get(r["identifier"], vals["priority"])
         m = meta.get(mid, {})
         ailment_id = int(m.get("meta_ailment_id") or 0)
         short = effect_prose.get(int(r.get("effect_id") or 0), "")
@@ -477,7 +480,7 @@ def build_from_rest(out: str, cache: str, *, delay: float = 0.0, log=print) -> N
             "power": vals["power"],
             "accuracy": vals["accuracy"],
             "pp": vals["pp"] or 5,
-            "priority": mv["priority"],
+            "priority": GEN5_PRIORITY.get(mv["name"], mv["priority"]),
             "target": mv["target"]["name"],
             "crit_stage": meta.get("crit_rate") or 0,
             "short_effect": next(

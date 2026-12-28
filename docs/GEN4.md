@@ -66,7 +66,7 @@ is not started.
 | Feature | State | Notes |
 |---|---|---|
 | Single and double battles, items, catching | Done | |
-| Moves | Done | all 559 (Gen 1-5) with their own effects, by Gen 5 rules; only Ally Switch (Gen 5) always fails |
+| Moves | Done | all 559 (Gen 1-5) with their own effects, by Gen 5 rules |
 | Abilities | Done | all 164 (Gen 1-5); outside battle with the setting `field_abilities`, except Compound Eyes (the data has no wild held items) |
 | Trainer AI | Done | status moves, items, switching in single and double battles; `trainer_classes` and `style` |
 | Tag battles with a partner on your side | Done | |

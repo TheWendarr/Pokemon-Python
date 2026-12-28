@@ -147,6 +147,16 @@ class BattleEngine:
         if slot == 0:
             self.active_idx[side] = party_index
 
+    def swap_slots(self, side: str) -> None:
+        """The two battlers of `side` trade places, also while slot 0
+        stands in for the one acting."""
+        slots = self.field(side)
+        slots.reverse()
+        if side in self._true_slots:
+            self._acting_slot = 1 - self._acting_slot
+        else:
+            self.active_idx[side] = slots[0]
+
     def side_of(self, bp: BattlePokemon) -> str:
         for side in SIDES:
             if self.active(side) is bp:

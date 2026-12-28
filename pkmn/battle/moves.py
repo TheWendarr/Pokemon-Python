@@ -809,7 +809,8 @@ def _execute_move_inner(eng, side, move, events, power_mult, user, target):
 
     # ── Status moves ──
     # Snatch: steal user-targeted buffing moves
-    if move.targets_user and not move.is_damaging:
+    if move.targets_user and not move.is_damaging \
+            and move.id != "ally-switch":
         foe = eng.active(other(side))
         if foe.vol.snatch_active:
             foe.vol.snatch_active = False
@@ -1045,12 +1046,9 @@ def _haze(eng, user, target, move, events):
 
 # ── Phase 2 status-move handlers (coverage batch) ────────────────────
 
+@handler("splash")
 def _always_fails(eng, user, target, move, events):
     events.append(eng.event(E.MOVE_FAILED, user, {"move": move.name}))
-
-
-for _m in ("ally-switch", "splash"):
-    HANDLERS[_m] = _always_fails
 
 
 def _endure(eng, user, target, move, events):
@@ -2095,6 +2093,16 @@ def _helping_hand(eng, user, target, move, events):
         return
     mate.vol.helped = True
     special.note(eng, user, "{} is ready to help " + mate.name + "!", events)
+
+
+@handler("ally-switch")
+def _ally_switch(eng, user, target, move, events):
+    """The two trade places: what was aimed at one meets the other."""
+    mate, side = passives.ally(user), eng.side_of(user)
+    was = eng.slot_of(user, side)
+    eng.swap_slots(side)
+    events.append(eng.event(E.SWAPPED, user, {
+        "pokemon": user.name, "other": mate.name, "from": was}))
 
 
 def _draw_attacks(eng, user, target, move, events):
