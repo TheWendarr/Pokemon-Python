@@ -158,6 +158,8 @@ changes the card's colour.
 One that isn't on the list shows `#---`. Without it both show National numbers.
 `phone: true` adds PHONE and lets people call; see *Phone*.
 `bike_music`: song that plays while cycling (default: the map's own).
+`evolution_cues`: `[start, end]` of the last chord of your `evolution` song, in
+seconds; see *Audio*.
 `place_sign`: the sign that names a place as the player arrives (map property
 `place`). `"box"` (default) is a text box; `"wood"` is a signpost with a board
 for the `district` and one for the `place` hanging from it by ropes.
@@ -1366,6 +1368,13 @@ Battles also look for `victory_wild` / `victory_trainer` and fall back to
 have no other Pokémon left to send in. A trainer with a single Pokémon keeps
 `music`, and so does one in a double battle until a fallen Pokémon's place is
 taken by the last on the bench.
+
+An evolution lasts as long as the song named `evolution`: the new shape appears
+on its last chord, and the player can go on when that chord has ended. If you
+bring your own, say where the chord is with `"evolution_cues": [11.25, 13.5]` in
+`settings` (seconds from the start of the song; leave out the echo after it). The
+chime after an evolution then stays away. Without cues the last chord is taken to
+be the last 1.4 seconds of the song. No evolution is shorter than 5 seconds.
 
 **Songbook.** A game can ship its own synthesized music as data in
 `<game>/audio/songs.json`; its songs override built-ins of the same name

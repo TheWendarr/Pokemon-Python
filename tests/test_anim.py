@@ -12,7 +12,7 @@ import pytest
 pygame = pytest.importorskip("pygame")
 
 from pkmn.game import anim  # noqa: E402
-from pkmn.game.config import A  # noqa: E402
+from pkmn.game.config import A, B  # noqa: E402
 
 needs_data = pytest.mark.skipif(
     not os.path.exists("game/data/species"),
@@ -96,6 +96,30 @@ def test_recall_level_up_and_evolution():
     assert not any(anim.evo_flicker(t)[1] for t in range(60, 180))
     assert any(anim.evo_flicker(t)[1] for t in range(180, 240))   # morph
     assert anim.evo_motes(0) and not anim.evo_motes(60)
+
+
+def test_a_longer_evolution_keeps_its_last_rush():
+    """What a longer song adds goes before the last 180 f of flicker."""
+    def flips(start, end):
+        return [end - t for t in range(start, end)
+                if anim.evo_flicker(t, start, end)[0]
+                != anim.evo_flicker(t - 1, start, end)[0]]
+    long = flips(60, 645)
+    gaps = [a - b for a, b in zip(long, long[1:])]
+    assert gaps[0] >= 28 and gaps[-1] <= 3
+    assert all(a >= b - 1 for a, b in zip(gaps, gaps[1:]))     # only faster
+    fast = [n for n in long if n <= 180]
+    assert abs(len(fast) - len(flips(60, 240))) <= 2           # no longer strobe
+    assert anim.evo_motes(400, end=645) and not anim.evo_motes(465, end=645)
+
+
+def test_evolution_times_follow_the_song():
+    assert anim.evo_times() == (anim.EVO_WHITE, anim.EVO_EMERGE)
+    assert anim.evo_times([11.25, 13.5]) == (675, 810)
+    reveal, end = anim.evo_times(length=9.2)
+    assert end == 552 and reveal == 552 - anim.EVO_LAST
+    # a song too short for it: the shortest evolution there is
+    assert anim.evo_times(length=2.0) == (anim.EVO_WHITE, anim.EVO_EMERGE)
 
 
 def test_banner_dodge_gust_and_overworld_curves():
@@ -336,14 +360,103 @@ def test_evolution_runs_one_clock():
     g.push(EvolutionScene(g, mon, mon.species_id))
     ev = g.top
     assert ev.clock == 0
-    seen = set()
-    for _ in range(anim.EVO_EMERGE + 5):
+    # the built-in song: the last note at beat 11.5 of 13.5, at 88 bpm
+    beat = 60 * 60 / 88
+    assert abs(ev.reveal - 11.5 * beat) <= 2 and abs(ev.end - 13.5 * beat) <= 1
+    began = {}
+    while ev.clock < ev.end - 1:
+        g.input.press(A)                  # A can't cut the song short
         g.tick()
         g.draw()
-        seen.add(ev._phase)
-    assert seen >= {"text1", "flash", "whiteout", "emerge", "text2"}
-    ev._phase, ev._timer = "flash", 0
-    assert ev.clock == anim.EVO_MOTES
+        began.setdefault(ev._phase, ev.clock)
+    assert g.top is ev and ev._phase == "text2"
+    assert list(began) == ["flash", "whiteout", "emerge", "text2"]
+    assert began["flash"] == 1                          # A skipped the motes,
+    assert began["emerge"] == ev.reveal                 # not the beat
+    g.tick()
+    g.input.press(A)
+    g.tick()
+    assert ev not in g.scenes
+    pygame.quit()
+
+
+def _evolving(monkeypatch, **settings):
+    """(game, two evolutions one on the other, the songs that start)"""
+    from pkmn.core.pokemon import PokemonState
+    from pkmn.game.evolution import EvolutionScene
+    from pkmn.game.scene import Game, Scene
+    g = Game(headless=True, seed=6, mute=True)
+    g.manifest["settings"] = settings
+    heard = []
+    play = g.audio.play_music
+    monkeypatch.setattr(g.audio, "play_music", lambda name, *a, **kw: (
+        heard.append((name, kw.get("restart"))), play(name, *a, **kw)))
+    g.push(Scene(g))
+    mons = [PokemonState.generate(g.data, s, 16)
+            for s in ("charmander", "bulbasaur")]
+    for mon, into in zip(mons, ("charmeleon", "ivysaur")):
+        g.push(EvolutionScene(g, mon, into))
+    return g, mons, heard
+
+
+@needs_data
+def test_each_evolution_gets_its_song_from_the_start(monkeypatch):
+    g, mons, heard = _evolving(monkeypatch, evolution_cues=[6, 8])
+    assert heard == []                    # not all at once as they are pushed
+    for n, (mon, into) in enumerate(zip(mons[::-1], ("ivysaur", "charmeleon"))):
+        ev = g.top
+        assert ev._state is mon and (ev.reveal, ev.end) == (360, 480)
+        while g.top is ev:
+            if ev.clock >= ev.end:
+                g.input.press(A)
+            g.tick()
+            assert (mon.species_id == into) == (ev.clock >= ev.reveal)
+        assert heard == [("evolution", True)] * (n + 1)
+    pygame.quit()
+
+
+@needs_data
+def test_a_cancelled_evolution_fades_its_song_out(monkeypatch):
+    g, mons, _ = _evolving(monkeypatch)
+    ev = g.top
+    while ev.clock < 200:
+        g.tick()
+    assert g.audio._music_name == "evolution"
+    g.input.press(B)
+    g.tick()
+    assert ev.over and ev._phase == "text2"            # A works at once
+    for _ in range(40):
+        g.tick()
+        g.draw()
+    assert g.audio._music_name is None and not g.audio._is_music_busy()
+    g.input.press(A)
+    g.tick()
+    assert g.top is not ev and mons[1].species_id == "bulbasaur"
+    g.tick()                                           # the next one's turn
+    assert g.audio._music_name == "evolution" and g.audio._fade is None
+    pygame.quit()
+
+
+@needs_data
+def test_the_evolution_keeps_time_with_the_music(monkeypatch):
+    """With someone watching, the clock is the music's: a computer that
+    draws too few (or too many) frames still ends with the last chord."""
+    g, mons, _ = _evolving(monkeypatch, evolution_cues=[6, 8])
+    ev, now = g.top, [None]
+    g.headless = False
+    monkeypatch.setattr(g.audio, "music_time", lambda name: now[0])
+    monkeypatch.setattr(g.audio, "is_pending", lambda name: now[0] is None)
+    for _ in range(20):
+        g.tick()
+    assert ev.clock == 0                               # still rendering
+    for frame in range(0, 6 * 40 + 1):                 # 40 frames a second
+        now[0] = frame / 40
+        g.tick()
+        assert ev.clock == round(now[0] * 60)
+    assert ev._phase == "emerge" and mons[1].species_id == "ivysaur"
+    now[0] = 9.0                                       # and one long hang
+    g.tick()
+    assert ev._phase == "text2" and ev.over
     pygame.quit()
 
 
@@ -369,3 +482,22 @@ def test_lint_checks_move_fx(tmp_path):
     assert any("not-a-move" in e and "unknown move" in e for e in errs)
     assert any("unknown fx part 'sparkle'" in e for e in errs)
     assert any("ember" in e and "beam_fire" in e for e in errs)
+
+
+@needs_data
+@pytest.mark.parametrize("cues, fine", [
+    ([11.25, 13.5], True), ([13.5, 11.25], False), ([11.25], False),
+    (11.25, False), (["a", "b"], False)])
+def test_lint_checks_evolution_cues(tmp_path, cues, fine):
+    import json
+    import shutil
+    from pkmn.cli.lint import Lint
+    from pkmn.data.repository import GameData
+    dst = tmp_path / "g"
+    shutil.copytree(os.path.join("examples", "isleton"), dst)
+    m = json.loads((dst / "game.json").read_text())
+    m.setdefault("settings", {})["evolution_cues"] = cues
+    (dst / "game.json").write_text(json.dumps(m))
+    lint = Lint(str(dst), GameData(os.path.join("game", "data")))
+    lint.run()
+    assert fine != any("evolution_cues" in e for e in lint.errors)

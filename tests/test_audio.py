@@ -242,3 +242,54 @@ def test_dialogue_advance_blip():
     dlg.handle(type("I", (), {"pressed": {A}, "held": set()})())
     assert "menu_move" in calls                         # advancing text blips
     pygame.quit()
+
+
+def _song_file(folder, seconds):
+    import wave
+    os.makedirs(folder / "audio" / "music")
+    with wave.open(str(folder / "audio" / "music" / "tune.wav"), "wb") as w:
+        w.setparams((2, 2, audio.RATE, 0, "NONE", ""))
+        w.writeframes(b"\0" * 4 * int(audio.RATE * seconds))
+
+
+def test_song_length(am, tmp_path):
+    assert am.song_length("evolution") == pytest.approx(13.5 * 60 / 88)
+    assert am.song_length("does-not-exist") is None
+    _song_file(tmp_path, 1.5)
+    other = AudioManager(game_dir=str(tmp_path), manifest={})
+    assert other.song_length("tune") == pytest.approx(1.5, abs=0.01)
+
+
+def test_music_time_counts_from_the_start_of_the_song(am, tmp_path):
+    import time
+    _song_file(tmp_path, 1.5)
+    files = AudioManager(game_dir=str(tmp_path), manifest={})
+    for man, song in ((am, "evolution"), (files, "tune")):
+        assert man.music_time(song) is None
+        man.play_music(song, loop=False)
+        time.sleep(0.25)
+        assert 0.1 < man.music_time(song) < 0.8
+        assert man.music_time("route") is None
+        man.play_music(song, loop=False)                  # it just goes on
+        assert man.music_time(song) > 0.1
+        man.play_music(song, loop=False, restart=True)
+        assert man.music_time(song) < 0.1
+        man.stop_music()
+        assert man.music_time(song) is None
+
+
+def test_fade_music(am):
+    am.fade_music()                               # nothing on: nothing to do
+    assert am._fade is None
+    am.play_music("route")
+    full = am._music_chan.get_volume()
+    am.fade_music(0.5)
+    for _ in range(15):
+        am.update()
+    assert 0 < am._music_chan.get_volume() < full * 0.6
+    am.play_music("route")                        # asked for again: from the top
+    assert am._fade is None and am._music_chan.get_volume() == full
+    am.fade_music(0.5)
+    for _ in range(30):
+        am.update()
+    assert am._music_name is None and not am._is_music_busy()

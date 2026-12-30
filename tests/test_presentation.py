@@ -326,7 +326,7 @@ def test_evolution_scene_draws_every_phase():
     g.push(EvolutionScene(g, mon, mon.species_id))
     ev = g.top
     for phase in ("text1", "flash", "whiteout", "emerge", "text2"):
-        ev._phase, ev._timer = phase, 5
+        ev._phase, ev._since = phase, ev.clock - 5
         g.draw()
         x, y = ev._at(ev._old_sprite)
         assert y + ev._old_sprite.get_height() < g.canvas.get_height()

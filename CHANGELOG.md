@@ -9,6 +9,14 @@ All user-visible changes are documented here.
   a party doesn't give used to be drawn anew for each battle; now they come from
   who the trainer is. See "Rich trainer parties" in AUTHORING.md.
 
+### Evolutions end with their music
+- An evolution was over after 5 seconds, while its song played on. Now it lasts
+  as long as the song, and the new Pokémon appears on the last chord. A game
+  with its own `evolution` song can say where that chord is: `evolution_cues`,
+  see "Audio" in AUTHORING.md.
+- The song fades out when an evolution is stopped with B.
+- When two Pokémon evolve after one battle, the second has music too.
+
 ### Healed in the box
 - A Pokémon caught with a full party went into its box as hurt as it was. Now
   whatever is in a box is healed: HP, status and PP. Ones already hurt there are
