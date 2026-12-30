@@ -96,11 +96,7 @@ class GameState:
     def heal_party(self) -> None:
         for p in self.party:
             p.bind(self.data)
-            if not p.egg:
-                p.current_hp = p.max_hp
-            p.status = None
-            for slot in p.moves:
-                slot.pp = slot.pp_max
+            p.rest()
 
     def first_able(self):
         for p in self.party:

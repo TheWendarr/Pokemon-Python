@@ -84,9 +84,7 @@ class PCScene(Scene):
             return False
         for (zone, bi, i), m in ((a, mb), (b, ma)):
             if zone == BOX:
-                self.pc.boxes[bi].slots[i] = m
-                if m is not None:
-                    rest(m)
+                self.pc.put(bi, i, m)
         self.game.state.party[:] = party
         return True
 
@@ -372,12 +370,3 @@ class PCScene(Scene):
             draw_panel(surf, pygame.Rect(cell.right - 7 * S, cell.bottom - 7 * S,
                                          5 * S, 5 * S),
                        (240, 176, 64), (60, 40, 20), radius=0)
-
-
-def rest(mon) -> None:
-    """Going into a box restores a creature completely."""
-    if mon.egg:
-        return
-    mon.current_hp, mon.status = mon.max_hp, None
-    for slot in mon.moves:
-        slot.pp = slot.pp_max
