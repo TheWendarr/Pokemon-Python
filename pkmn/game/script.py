@@ -34,6 +34,7 @@ from __future__ import annotations
 import json
 
 import operator
+import random
 
 from ..core import breeding, pokerus
 from ..core.pokemon import PokemonState
@@ -262,6 +263,26 @@ def party_entries(spec) -> list[dict]:
     return out
 
 
+def trainer_party(b: dict, data) -> list:
+    """The team of a `battle` step, the same in every fight. What its party
+    leaves out (IVs, nature, ability, gender) is drawn from the trainer's name
+    and flag and the Pokemon's place in the team, not from luck, and nothing is
+    shiny unless the party says so. Of two trainers fighting together (`ids`,
+    `owners`) each has the team they would have alone."""
+    ids = b.get("ids") or [trainer_id(b)]
+    owners, place, out = b.get("owners") or [], {}, []
+    for i, m in enumerate(party_entries(b["party"])):
+        own = owners[i] if i < len(owners) else 0
+        n = place[own] = place.get(own, -1) + 1
+        out += parse_party([{"shiny": False, **m}], data, random.Random(
+            f"trainer:{ids[own]}:{n}:{m['species']}"))
+    return out
+
+
+def trainer_id(b: dict) -> str:
+    return f"{b.get('trainer') or ''}:{b.get('flag') or ''}"
+
+
 class ScriptRunner:
     """Compiles a script and runs it. `event_key` identifies the running
     event so self-switches are scoped to it; `parallel` runners never push
@@ -486,7 +507,7 @@ class ScriptRunner:
                 return None
             from .battle_scene import BattleScene
             b = trainer_class.fill(self.game, step["battle"])
-            party = parse_party(b["party"], st.data, st.rng)
+            party = trainer_party(b, st.data)
             self.pending_battle = b
             partner = partners.of_step(b, st)
             self.game.push(BattleScene(self.game, party, wild=False,

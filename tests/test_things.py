@@ -22,6 +22,7 @@ from pkmn.game.config import A, B, RIGHT  # noqa: E402
 from pkmn.game.overworld import OverworldScene  # noqa: E402
 from pkmn.game.people import Npc, THINGS, Trainer, in_the_way  # noqa: E402
 from pkmn.game.scene import Game  # noqa: E402
+from pkmn.game.script import trainer_party  # noqa: E402
 from pkmn.game.state import GameState  # noqa: E402
 from pkmn.game.tilemap import (NpcSpawn, ThingSpawn, TrainerSpawn,  # noqa: E402
                                TriggerSpawn)
@@ -298,6 +299,24 @@ def test_partners_fight_together(ow):
     g.pop()
     assert {"beat_Ann", "beat_Ben"} <= st.flags
     assert ow._partner_of(ann) is None
+
+
+def test_a_pair_brings_the_teams_they_have_alone(ow):
+    ann = trainer(ow, (6, 5), "Ann", party="patrat:3|pidove:4", partner="Ben")
+    ben = trainer(ow, (6, 4), "Ben", party="lillipup:5")
+    data = ow.game.state.data
+
+    def team(who):
+        step = next(s["battle"] for s in ow._trainer_script(who)
+                    if "battle" in s)
+        return {m.species_id: m.to_dict() for m in trainer_party(step, data)}
+    both = team(ann)
+    assert len(both) == 3 and team(ben) == both      # whoever starts it
+    alone = {}
+    for who in (ann, ben):
+        alone |= {m.species_id: m.to_dict()
+                  for m in trainer_party(ow._battle_of(who), data)}
+    assert alone == both
 
 
 def test_double_trainer_waits_for_two(ow):

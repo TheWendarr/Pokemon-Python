@@ -1188,6 +1188,15 @@ Compact: `"krabby:7|wingull:7@oran-berry"` — `species:level@held-item`, `|` se
 A `trainer` map object's `party` property may hold the same list as a JSON
 string; `nickname` is honoured in both places.
 
+A trainer brings the same Pokémon to every fight. What a party leaves out (IVs,
+nature, ability, gender) is worked out from the trainer's name and `flag`, the
+species and its place in the team, so it differs between trainers but never
+between fights or saves; renaming a trainer or changing their `flag` changes it.
+EVs are 0, moves are the last four learned by that level, and nothing is shiny
+unless the party says so. For a team whose every number is yours, give all six
+`ivs` and `evs` (`hp`, `attack`, `defense`, `special_attack`, `special_defense`,
+`speed`), `nature`, `ability`, `gender`, `moves` and `item`.
+
 ---
 
 ## Sprites and art
