@@ -366,3 +366,74 @@ def test_own_region_picture(tmp_path):
     lint.run()
     assert any("nowhere" in str(e) for e in lint.errors)
     pygame.quit()
+
+
+def test_markers_by_kind(tmp_path):
+    """Towns are squares, grey then blue; routes and dungeons are circles,
+    grey then green. On the Town Map and on the travel map alike."""
+    from pkmn.game.config import SCALE
+    from pkmn.game.menus.townmap import BLUE, GREEN, GREY, WHITE
+    game = tmp_path / "game"
+    shutil.copytree("examples/velmire", game)
+    pygame.image.save(pygame.Surface((200, 120)), str(game / "isle.png"))
+    spec = {"image": "isle.png", "cell": 1, "places": [
+        {"name": "Moss", "kind": "town", "maps": ["mossgrave", "mossgrave_clinic"],
+         "x": 40, "y": 60},
+        {"name": "Causeway", "kind": "route", "maps": ["peatwater_causeway"],
+         "x": 80, "y": 60},
+        {"name": "Mine", "kind": "dungeon", "maps": ["salt_mine_deep"],
+         "x": 120, "y": 60},
+        {"name": "Dot", "maps": ["saltreach"], "x": 160, "y": 60}]}
+    g, o = start(game)
+
+    def look(fly, visited, **region):
+        """{place: (its colour, whether its corners are filled)}"""
+        (game / "region_map.json").write_text(json.dumps({**spec, **region}))
+        g.state.visited_maps = set(visited)
+        s = TownMapScene(g, fly=fly)
+        s.here = s.spot = None                   # nothing drawn over them
+        s.draw(g.canvas)
+        out = {}
+        for p in s.region.spots:
+            x, y = s._px(*p.centre)
+            r = (4 if p.kind == "town" else 3) * SCALE - 1
+            out[p.name] = (tuple(g.canvas.get_at((x, y))[:3]),
+                           g.canvas.get_at((x - r, y - r))
+                           == g.canvas.get_at((x - r, y)))
+        return out
+
+    everywhere = {"mossgrave", "peatwater_causeway", "salt_mine_deep"}
+    for fly in (False, True):
+        new = look(fly, ())
+        assert new["Moss"] == (GREY, True)
+        assert new["Causeway"] == new["Mine"] == (GREY, False)
+        been = look(fly, everywhere)
+        assert been["Moss"] == (BLUE, True)
+        assert been["Causeway"] == been["Mine"] == (GREEN, False)
+        # blue means it can be flown to: a room of the town isn't enough
+        assert look(fly, {"mossgrave_clinic"})["Moss"] == (GREY, True)
+        swapped = look(fly, everywhere, shapes={
+            "town": "circle", "route": "square", "dungeon": "square"})
+        assert swapped["Moss"] == (BLUE, False)
+        assert swapped["Causeway"] == swapped["Mine"] == (GREEN, True)
+    assert look(False, ())["Dot"] == (WHITE, True)       # as it always was
+    pygame.quit()
+
+
+def test_lint_knows_the_kinds_of_places(tmp_path):
+    from pkmn.cli.lint import Lint
+    from pkmn.data.repository import GameData
+    game = tmp_path / "game"
+    shutil.copytree("examples/velmire", game)
+
+    def errors(kind, shapes):
+        (game / "region_map.json").write_text(json.dumps({
+            "shapes": shapes, "places": [{"name": "Moss", "kind": kind,
+                                          "maps": ["mossgrave"], "x": 2, "y": 1}]}))
+        lint = Lint(str(game), GameData(os.path.join("game", "data")))
+        lint.check_region_map()
+        return lint.errors
+    assert not any("kind" in str(e) or "shapes" in str(e)
+                   for e in errors("town", {"town": "circle"}))
+    assert any("castle" in str(e) for e in errors("castle", {}))
+    assert any("star" in str(e) for e in errors("town", {"town": "star"}))

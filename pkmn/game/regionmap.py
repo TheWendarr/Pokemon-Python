@@ -11,6 +11,11 @@ puts a `region_map.json` in its folder:
 
 `x`, `y`, `w` and `h` count cells of `cell` pixels on the image. A list of
 such objects makes several regions; SELECT turns the page.
+
+A place with a `kind` ("town", "route" or "dungeon") gets a marker that is
+grey until the player has been there. Towns are squares that turn blue,
+routes and dungeons circles that turn green; `"shapes": {"town": "circle"}`
+in the region draws a kind the other way.
 """
 from __future__ import annotations
 
@@ -24,6 +29,7 @@ from . import scenery
 from .contract import rebase
 
 UNSEEN = (58, 74, 104)
+SHAPES = {"town": "square", "route": "circle", "dungeon": "circle"}
 
 
 @dataclass
@@ -34,11 +40,18 @@ class Spot:
     maps: tuple
     about: str = ""
     fly: str = ""               # the map to fly to, if any is a Fly target
+    kind: str = ""              # a key of SHAPES, or "" for a plain dot
 
     @property
     def centre(self) -> tuple:
         x, y, w, h = self.rect
         return x + w / 2, y + h / 2
+
+    def discovered(self, visited) -> bool:
+        """Has the player been there? For a town they can fly to, only its
+        own map counts, so what looks discovered can be flown to."""
+        return self.fly in visited if self.fly \
+            else any(m in visited for m in self.maps)
 
 
 @dataclass
@@ -49,6 +62,7 @@ class RegionMap:
     name: str = ""
     picture: str = ""                         # path of the game's own image
     unit: int = 1                             # image pixels per map unit
+    shapes: dict = field(default_factory=lambda: dict(SHAPES))
 
     def spot_of(self, map_id: str) -> Spot | None:
         return next((s for s in self.spots if map_id in s.maps), None)
@@ -142,7 +156,8 @@ def from_file(spec: dict, world, root: str) -> RegionMap:
         tms = [(m, world._try(m)) for m in maps]
         spots.append(Spot(
             p["name"], rect, maps, p.get("about", ""),
-            next((m for m, tm in tms if tm and tm.props.get("fly_name")), "")))
+            next((m for m, tm in tms if tm and tm.props.get("fly_name")), ""),
+            p.get("kind", "")))
         areas.update({m: rect for m in maps})
     size = (max([32] + [s.rect[0] + s.rect[2] for s in spots]),
             max([24] + [s.rect[1] + s.rect[3] for s in spots]))
@@ -151,7 +166,8 @@ def from_file(spec: dict, world, root: str) -> RegionMap:
         size = (max(1, w // unit), max(1, h // unit))
     else:
         path = ""
-    return RegionMap(size, spots, areas, spec.get("name", ""), path, unit)
+    return RegionMap(size, spots, areas, spec.get("name", ""), path, unit,
+                     {**SHAPES, **spec.get("shapes", {})})
 
 
 def for_game(game, world, here: str) -> list[RegionMap]:
