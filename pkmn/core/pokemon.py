@@ -158,6 +158,15 @@ class PokemonState:
         self.current_hp += healed
         return healed
 
+    def rest(self) -> None:
+        """As after a Pokémon Center: full HP and PP, nothing wrong with it.
+        An egg stays at 0 HP, so it can't battle."""
+        if not self.egg:
+            self.current_hp = self.max_hp
+        self.status = None
+        for slot in self.moves:
+            slot.pp = slot.pp_max
+
     # ── serialization ────────────────────────────────────────────────
     def to_dict(self) -> dict:
         return {

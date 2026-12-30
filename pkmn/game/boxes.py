@@ -6,6 +6,9 @@ plain sequence of the stored creatures in box order (`len`, iteration,
 
 Storage never refuses a creature: when every slot is taken another box is
 added, so a catch or a gift can't be lost.
+
+Whatever goes into a box is healed on the way in (`put`), so damage, status
+and spent PP never come out of one.
 """
 from __future__ import annotations
 
@@ -60,11 +63,17 @@ class Boxes:
             slots = self.boxes[b].slots
             if None in slots:
                 s = slots.index(None)
-                slots[s] = mon
+                self.put(b, s, mon)
                 return b, s
         self.resize(n + 1)
-        self.boxes[n].slots[0] = mon
+        self.put(n, 0, mon)
         return n, 0
+
+    def put(self, box: int, slot: int, mon) -> None:
+        """Fill one slot, or empty it with None."""
+        self.boxes[box].slots[slot] = mon
+        if mon is not None:
+            mon.rest()
 
     def remove(self, mon) -> None:
         for b in self.boxes:
@@ -86,7 +95,7 @@ class Boxes:
     @classmethod
     def restore(cls, mons, layout: dict | None) -> "Boxes":
         """Rebuild from a save. Creatures with no recorded slot (older
-        saves) fill the boxes in order."""
+        saves) fill the boxes in order, and those saved hurt are healed."""
         layout = layout or {}
         named = layout.get("boxes") or []
         out = cls(count=max(BOX_COUNT, len(named)) if not named else len(named))
@@ -97,7 +106,7 @@ class Boxes:
             bi, si = spots[i] if i < len(spots) else (-1, -1)
             if 0 <= bi < len(out.boxes) and 0 <= si < BOX_SIZE \
                     and out.boxes[bi].slots[si] is None:
-                out.boxes[bi].slots[si] = m
+                out.put(bi, si, m)
             else:
                 rest.append(m)
         for m in rest:

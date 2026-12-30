@@ -27,7 +27,8 @@ from .phone import Phone
 from .placesign import PlaceSign
 from .rematch import Rematches
 from .scene import Scene
-from .script import DONE, ScriptRunner, party_entries, resolve_script
+from .script import (DONE, ScriptRunner, party_entries, resolve_script,
+                     trainer_id)
 from .tilemap import TileMap, World
 from .wild import ROCK_CHANCE, WildLife
 
@@ -721,6 +722,7 @@ class OverworldScene(Scene):
                 prize=battle["prize"] + other["prize"],
                 party=a[:1] + b[:1] + a[1:] + b[1:],
                 owners=[0, 1] + [0] * (len(a) - 1) + [1] * (len(b) - 1),
+                ids=[trainer_id(battle), trainer_id(other)],
                 items=parse_items(battle["items"]) + parse_items(other["items"]),
                 style="|".join(styles),
                 ai="smart" if "smart" in (battle["ai"], other["ai"])

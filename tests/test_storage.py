@@ -11,7 +11,9 @@ pytest.importorskip("pygame")
 
 import pygame  # noqa: E402
 
+from pkmn.core import breeding  # noqa: E402
 from pkmn.core.pokemon import PokemonState  # noqa: E402
+from pkmn.game.battle_scene import BattleScene  # noqa: E402
 from pkmn.game.boxes import BOX_COUNT, BOX_SIZE, Boxes  # noqa: E402
 from pkmn.game.config import A, B, DOWN, LEFT, RIGHT, START, UP  # noqa: E402
 from pkmn.game.dialog import fill_text  # noqa: E402
@@ -43,12 +45,14 @@ def mon(g, species="patrat", level=5):
 
 
 def test_boxes_fill_in_order_and_grow_when_full():
-    b = Boxes(range(1, 1 + BOX_COUNT * BOX_SIZE))
-    assert len(b) == BOX_COUNT * BOX_SIZE and b[0] == 1
-    assert b.append("extra") == (BOX_COUNT, 0)       # nothing is ever lost
+    mons = [SimpleNamespace(rest=lambda: None)
+            for _ in range(BOX_COUNT * BOX_SIZE + 2)]
+    b = Boxes(mons[:-2])
+    assert len(b) == BOX_COUNT * BOX_SIZE and b[0] is mons[0]
+    assert b.append(mons[-2]) == (BOX_COUNT, 0)      # nothing is ever lost
     b.boxes[2].slots[4] = None
     b.current = 2
-    assert b.append("back") == (2, 4)                # the open box first
+    assert b.append(mons[-1]) == (2, 4)              # the open box first
 
 
 def test_layout_survives_saving_and_old_saves_still_load(game):
@@ -82,6 +86,48 @@ def test_storing_restores_and_the_last_able_member_stays(game):
     assert hurt.moves[0].pp == hurt.moves[0].pp_max
     press(game, LEFT, A, A)                          # the only one left
     assert len(st.party) == 1 and "last able" in game.top.note
+
+
+def hurt(g, **kw):
+    m = mon(g, **kw)
+    m.current_hp, m.status, m.moves[0].pp = 1, "poison", 0
+    return m
+
+
+def healthy(m):
+    return m.current_hp == m.max_hp and m.status is None \
+        and all(s.pp == s.pp_max for s in m.moves)
+
+
+def test_a_catch_sent_to_a_box_is_healed(game):
+    st = game.state
+    st.party[:] = [mon(game) for _ in range(6)]
+    caught = hurt(game, species="pidove")
+    game.push(BattleScene(game, [caught]))
+    game.top.eng.winner, game.top.eng.caught_pokemon = "caught", caught
+    game.top._queue_post_battle()
+    assert list(st.pc) == [caught] and healthy(caught)
+
+
+def test_one_saved_hurt_in_a_box_comes_back_healed(game):
+    st = game.state
+    st.pc.append(mon(game)), st.party.append(hurt(game))
+    d = st.to_dict()
+    d["pc"][0].update(current_hp=0, status="burn")   # as older games saved it
+    d["pc"][0]["moves"][0]["pp"] = 1
+    back = GameState.from_dict(game.data, d)
+    assert healthy(back.pc[0])
+    assert back.party[-1].current_hp == 1            # the party is as it was
+    assert back.party[-1].status == "poison"
+    del d["pc_layout"]
+    assert healthy(GameState.from_dict(game.data, d).pc[0])
+
+
+def test_an_egg_in_a_box_still_cannot_battle(game):
+    egg = breeding.as_egg(mon(game, "pichu", 1))
+    game.state.pc.append(egg)
+    assert egg.fainted
+    assert GameState.from_dict(game.data, game.state.to_dict()).pc[0].fainted
 
 
 def test_moving_swaps_and_b_puts_back(game):

@@ -4,6 +4,16 @@ All user-visible changes are documented here.
 
 ## [1.0.1] — Unreleased
 
+### Trainers' teams stay the same
+- A trainer brings the same Pokémon every time. IVs, nature, ability and gender
+  a party doesn't give used to be drawn anew for each battle; now they come from
+  who the trainer is. See "Rich trainer parties" in AUTHORING.md.
+
+### Healed in the box
+- A Pokémon caught with a full party went into its box as hurt as it was. Now
+  whatever is in a box is healed: HP, status and PP. Ones already hurt there are
+  healed when the save is loaded.
+
 ### Walking behind things
 - Trees, houses, lamps and arches can stand on a map as `scenery` objects. They
   are sorted with the people by where they touch the ground: whoever is behind
