@@ -371,8 +371,8 @@ def test_own_region_picture(tmp_path):
 def test_markers_by_kind(tmp_path):
     """Towns are squares, grey then blue; routes and dungeons are circles,
     grey then green. On the Town Map and on the travel map alike."""
-    from pkmn.game.config import SCALE
-    from pkmn.game.menus.townmap import BLUE, GREEN, GREY, WHITE
+    from pkmn.game.menus.townmap import (BLUE, GREEN, GREY, PLACE_R, TOWN_R,
+                                         WHITE)
     game = tmp_path / "game"
     shutil.copytree("examples/velmire", game)
     pygame.image.save(pygame.Surface((200, 120)), str(game / "isle.png"))
@@ -396,7 +396,7 @@ def test_markers_by_kind(tmp_path):
         out = {}
         for p in s.region.spots:
             x, y = s._px(*p.centre)
-            r = (4 if p.kind == "town" else 3) * SCALE - 1
+            r = (TOWN_R if p.kind == "town" else PLACE_R) - 1
             out[p.name] = (tuple(g.canvas.get_at((x, y))[:3]),
                            g.canvas.get_at((x - r, y - r))
                            == g.canvas.get_at((x - r, y)))

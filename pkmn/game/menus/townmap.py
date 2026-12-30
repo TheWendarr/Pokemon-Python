@@ -16,6 +16,7 @@ WAYS = {UP: (0, -1), DOWN: (0, 1), LEFT: (-1, 0), RIGHT: (1, 0)}
 GOLD, WHITE, SKY = (255, 216, 72), (255, 255, 255), (120, 208, 255)
 INK, GREY = (24, 28, 40), (128, 136, 152)
 BLUE, GREEN = (56, 128, 248), (64, 216, 72)
+TOWN_R, PLACE_R, EDGE = 5 * S // 2, 2 * S, 3 * S // 4    # the markers' sizes
 
 
 def fly_to(game, map_id: str, tile) -> None:
@@ -161,13 +162,14 @@ class TownMapScene(Scene):
         town = spot.kind == "town"
         seen = spot.discovered(self.game.state.visited_maps)
         c = (BLUE if town else GREEN) if seen else GREY
-        r = (4 if town else 3) * S                    # towns stand out
+        r = TOWN_R if town else PLACE_R               # towns stand out
         if self.region.shapes.get(spot.kind) == "circle":
             pygame.draw.circle(surf, INK, (x, y), r)
-            pygame.draw.circle(surf, c, (x, y), r - S)
+            pygame.draw.circle(surf, c, (x, y), r - EDGE)
         else:
             surf.fill(INK, (x - r, y - r, 2 * r, 2 * r))
-            surf.fill(c, (x - r + S, y - r + S, 2 * (r - S), 2 * (r - S)))
+            r -= EDGE
+            surf.fill(c, (x - r, y - r, 2 * r, 2 * r))
 
     def draw(self, surf) -> None:
         font, big = self.game.assets.font, self.game.assets.font_big
@@ -192,17 +194,17 @@ class TownMapScene(Scene):
             pygame.draw.circle(surf, (184, 112, 240), (x, y), 4 * S + o, S)
         if self.here and self.t // 20 % 2 == 0:        # you are here
             x, y = self._px(*self.here)
-            pygame.draw.circle(surf, INK, (x, y), 5 * S)
-            pygame.draw.circle(surf, (232, 72, 72), (x, y), 4 * S)
+            pygame.draw.circle(surf, INK, (x, y), 3 * S)
+            pygame.draw.circle(surf, (232, 72, 72), (x, y), 3 * S - EDGE)
         if self.spot is None:
             return
         x, y = self._px(*self.spot.centre)
-        o = 7 * S + (self.t // 15 % 2) * S            # corner brackets
+        o = 5 * S + (self.t // 15 % 2) * S            # corner brackets
         for sx in (-1, 1):
             for sy in (-1, 1):
                 cx, cy = x + sx * o, y + sy * o
-                surf.fill(GOLD, (min(cx, cx - sx * 4 * S), cy, 4 * S, S))
-                surf.fill(GOLD, (cx, min(cy, cy - sy * 4 * S), S, 4 * S))
+                surf.fill(GOLD, (min(cx, cx - sx * 3 * S), cy, 3 * S, S))
+                surf.fill(GOLD, (cx, min(cy, cy - sy * 3 * S), S, 3 * S))
         seen = self.spot.discovered(self.game.state.visited_maps)
         surf.blit(font.render(self.spot.name, True, TEXT),
                   (foot.x + 8 * S, foot.y + 3 * S))
