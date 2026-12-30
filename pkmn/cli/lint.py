@@ -32,6 +32,7 @@ from ..game.daytime import PHASES
 from ..game.follower import FOLDER
 from ..game.phone import CONTACT_KEYS
 from ..game.raising import EGG_FLAG
+from ..game.regionmap import SHAPES
 from ..game.tmxload import load_map
 from ..game.wild import ANYWHERE, SLOT_KEYS
 from ..game.contract import (BASE_LAYER, BATTLE_BGS, DIRECTIONS, ELEVATION_LAYER,
@@ -254,12 +255,20 @@ class Lint:
                 self.err(where, f"image {img!r} not found")
             if not region.get("places"):
                 self.err(where, "a region needs `places`")
+            for kind, shape in (region.get("shapes") or {}).items():
+                if kind not in SHAPES or shape not in ("square", "circle"):
+                    self.err(where, f"shapes: {kind!r}: {shape!r} should be one "
+                                    f"of {', '.join(SHAPES)}, as \"square\" or "
+                                    f"\"circle\"")
             for p in region.get("places") or []:
                 name = p.get("name")
                 if not name:
                     self.err(where, f"a place has no name: {p}")
                 if not all(isinstance(p.get(k), int) for k in ("x", "y")):
                     self.err(where, f"place {name!r} needs whole numbers x and y")
+                if p.get("kind", "") not in ("", *SHAPES):
+                    self.err(where, f"place {name!r}: unknown kind {p['kind']!r} "
+                                    f"(use {', '.join(SHAPES)})")
                 for mid in p.get("maps", []):
                     if mid not in self.maps:
                         self.err(where, f"place {name!r}: map {mid!r} not found")

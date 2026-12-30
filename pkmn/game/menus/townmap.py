@@ -14,6 +14,8 @@ from ..ui import draw_backdrop
 
 WAYS = {UP: (0, -1), DOWN: (0, 1), LEFT: (-1, 0), RIGHT: (1, 0)}
 GOLD, WHITE, SKY = (255, 216, 72), (255, 255, 255), (120, 208, 255)
+INK, GREY = (24, 28, 40), (128, 136, 152)
+BLUE, GREEN = (56, 128, 248), (64, 216, 72)
 
 
 def fly_to(game, map_id: str, tile) -> None:
@@ -147,6 +149,26 @@ class TownMapScene(Scene):
         return (int(self.at.x + x * self.unit[0]) // S * S,
                 int(self.at.y + y * self.unit[1]) // S * S)
 
+    def _mark(self, surf, spot) -> None:
+        """A place on the map: a marker for its kind, grey until the player
+        has been there, or a plain dot when it has none."""
+        x, y = self._px(*spot.centre)
+        if not spot.kind:
+            c = (SKY if self._can_land(spot) else GREY) if self.fly else WHITE
+            surf.fill(INK, (x - 3 * S, y - 3 * S, 6 * S, 6 * S))
+            surf.fill(c, (x - 2 * S, y - 2 * S, 4 * S, 4 * S))
+            return
+        town = spot.kind == "town"
+        seen = spot.discovered(self.game.state.visited_maps)
+        c = (BLUE if town else GREEN) if seen else GREY
+        r = (4 if town else 3) * S                    # towns stand out
+        if self.region.shapes.get(spot.kind) == "circle":
+            pygame.draw.circle(surf, INK, (x, y), r)
+            pygame.draw.circle(surf, c, (x, y), r - S)
+        else:
+            surf.fill(INK, (x - r, y - r, 2 * r, 2 * r))
+            surf.fill(c, (x - r + S, y - r + S, 2 * (r - S), 2 * (r - S)))
+
     def draw(self, surf) -> None:
         font, big = self.game.assets.font, self.game.assets.font_big
         draw_backdrop(surf, self.t)
@@ -161,19 +183,16 @@ class TownMapScene(Scene):
             return
         draw_panel(surf, self.panel, PANEL_DARK, BOX_BORDER)
         surf.blit(self.img, self.at)
-        for s in r.spots:                       # a dot for every place
-            x, y = self._px(*s.centre)
-            c = (SKY if self._can_land(s) else (128, 136, 152)) if self.fly \
-                else WHITE
-            surf.fill((24, 28, 40), (x - 3 * S, y - 3 * S, 6 * S, 6 * S))
-            surf.fill(c, (x - 2 * S, y - 2 * S, 4 * S, 4 * S))
+        for s in sorted(r.spots, key=lambda s: (s is self.spot,
+                                                s.kind == "town")):
+            self._mark(surf, s)                 # the chosen one on top
         for area in self.roaming:                 # seen on the run
             x, y = self._px(area[0] + area[2] / 2, area[1] + area[3] / 2)
             o = (self.t // 10 % 3) * S
             pygame.draw.circle(surf, (184, 112, 240), (x, y), 4 * S + o, S)
         if self.here and self.t // 20 % 2 == 0:        # you are here
             x, y = self._px(*self.here)
-            pygame.draw.circle(surf, (24, 28, 40), (x, y), 5 * S)
+            pygame.draw.circle(surf, INK, (x, y), 5 * S)
             pygame.draw.circle(surf, (232, 72, 72), (x, y), 4 * S)
         if self.spot is None:
             return
@@ -184,7 +203,7 @@ class TownMapScene(Scene):
                 cx, cy = x + sx * o, y + sy * o
                 surf.fill(GOLD, (min(cx, cx - sx * 4 * S), cy, 4 * S, S))
                 surf.fill(GOLD, (cx, min(cy, cy - sy * 4 * S), S, 4 * S))
-        seen = any(m in self.game.state.visited_maps for m in self.spot.maps)
+        seen = self.spot.discovered(self.game.state.visited_maps)
         surf.blit(font.render(self.spot.name, True, TEXT),
                   (foot.x + 8 * S, foot.y + 3 * S))
         line = self.note or (self.spot.about if seen else "") or (

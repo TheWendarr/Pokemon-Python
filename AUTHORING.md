@@ -463,6 +463,19 @@ To use your own picture, add `region_map.json` to the game folder:
 player has been there. A list of such objects makes several regions, and
 Select turns the page.
 
+Give a place a `kind` to mark it by what it is, on the Town Map and on the
+map FLY or FAST TRAVEL opens:
+
+| `kind` | Marker | Not discovered | Discovered |
+|--------|--------|----------------|------------|
+| `town` | square, a little larger | grey | blue |
+| `route`, `dungeon` | circle | grey | green |
+
+A place is discovered once the player has been on one of its `maps`; one that
+can be flown to, once they have been on the map with the `fly_name`. To draw a
+kind the other way, add `"shapes": {"town": "circle", "route": "square"}` to the
+region. A place without a `kind` keeps the plain dot.
+
 The script command `town_map` opens it too, for a map on a wall: put it in a
 script and give the sign that script. It is only to look at, with no Fly or
 Fast Travel, whatever the player may do from the pause menu.

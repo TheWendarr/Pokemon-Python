@@ -176,6 +176,9 @@ All user-visible changes are documented here.
   It works out of doors; the map property `fast_travel` overrides that.
 
 ### Region map
+- Places in `region_map.json` can have a `kind`. Towns are squares, grey until
+  discovered and then blue; routes and dungeons are circles, grey and then
+  green. `shapes` swaps them. Places without a `kind` keep the plain dot.
 - The script command `town_map` opens the region map to look at, for a map on a
   wall. Nobody can Fly or Fast Travel from it.
 
