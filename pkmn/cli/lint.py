@@ -851,6 +851,13 @@ class Lint:
         if look not in PLACE_SIGNS:
             self.err("game.json settings", f"unknown place_sign {look!r} "
                                            f"(known: {', '.join(PLACE_SIGNS)})")
+        cues = m.get("settings", {}).get("evolution_cues")
+        if cues is not None and not (
+                isinstance(cues, list) and len(cues) == 2
+                and all(isinstance(c, (int, float)) for c in cues)
+                and 0 < cues[0] <= cues[1]):
+            self.err("game.json settings", "evolution_cues is two times in "
+                     "seconds, the first one first")
         for key in m.get("settings", {}):
             if key not in SETTINGS:
                 self.err("game.json settings",

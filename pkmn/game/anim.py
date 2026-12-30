@@ -214,32 +214,62 @@ def level_arrows(t: int) -> list[tuple[int, float]]:
 
 
 # ── 1.13 evolution ───────────────────────────────────────────────────
+# The shortest an evolution can be. One with a longer song (evo_times)
+# spends the extra time before its last EVO_FAST frames of flicker.
 EVO_MOTES, EVO_FLICKER, EVO_WHITE, EVO_EMERGE = 60, 240, 270, 310
+EVO_FAST = EVO_FLICKER - EVO_MOTES       # the flicker's last rush
+EVO_LAST = 82                            # the last note of the built-in song
+EVO_WAVE = 30                            # frames between waves of sparkles
 
 
-def evo_flicker(t: int) -> tuple[bool, bool]:
-    """(white silhouette?, new shape?) at frame t of the evolution. The
-    interval shrinks from 12 f to 2 f over 60-240; the silhouette swaps
-    to the new shape on alternate flashes in the last 60 f."""
-    if not EVO_MOTES <= t < EVO_FLICKER:
+def evo_times(cues=None, length: float | None = None) -> tuple[int, int]:
+    """(frame the new shape comes out of the white, frame it is all over)
+    of an evolution, so that it resolves with its song. `cues` are the
+    seconds at which the song's last chord starts and ends; without them
+    the last chord is taken to be the last EVO_LAST frames of a song that
+    is `length` seconds long."""
+    if cues:
+        reveal, end = (round(c * 60) for c in cues)
+    elif length:
+        end = round(length * 60)
+        reveal = end - EVO_LAST
+    else:
+        reveal = end = 0
+    reveal = max(EVO_WHITE, reveal)
+    return reveal, max(reveal + EVO_EMERGE - EVO_WHITE, end)
+
+
+def evo_interval(left: float) -> float:
+    """Frames between two changes of the flicker, `left` frames before it
+    ends: 12 down to 2 over the last EVO_FAST, slower (up to 30) before."""
+    if left > EVO_FAST:
+        return min(30.0, 12 + (left - EVO_FAST) / 20)
+    return max(2.0, 2 + 10 * left / EVO_FAST)
+
+
+def evo_flicker(t: int, start: int = EVO_MOTES,
+                end: int = EVO_FLICKER) -> tuple[bool, bool]:
+    """(white silhouette?, new shape?) at frame t of an evolution that
+    flickers from `start` to `end`. The flicker speeds up; in its last
+    third the silhouette is the new shape on every other flash."""
+    if not start <= t < end:
         return False, False
-    span = EVO_FLICKER - EVO_MOTES
-    # integrate the shrinking interval to find which flash we are in
-    n, f, interval = 0, EVO_MOTES, 12.0
-    while f + interval <= t:
-        f += interval
+    # add up the shrinking intervals to find which flash we are in
+    n, f = 0, float(start)
+    while f + evo_interval(end - f) <= t:
+        f += evo_interval(end - f)
         n += 1
-        interval = 12 - 10 * (f - EVO_MOTES) / span
-        interval = max(2.0, interval)
     white = n % 2 == 1
-    new = white and t >= EVO_FLICKER - 60 and (n // 2) % 2 == 1
+    new = white and t >= end - (end - start) / 3 and (n // 2) % 2 == 1
     return white, new
 
 
-def evo_motes(t: int, n: int = 12) -> list[tuple[float, float]]:
-    """(angle, distance 0-1) of light motes drifting in over 0-60."""
-    if not 0 <= t < EVO_MOTES:
+def evo_motes(t: int, n: int = 12, end: int = EVO_FLICKER) -> list:
+    """(angle, distance 0-1) of light motes drifting in, wave after wave
+    until the last rush of a flicker that stops at `end`."""
+    if not 0 <= t < end - EVO_FAST:
         return []
+    t %= EVO_MOTES
     out = []
     for i in range(n):
         start = (i * 5) % 30

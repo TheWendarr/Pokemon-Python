@@ -1,14 +1,20 @@
 """Evolution cutscene pushed on top of the scene stack after a battle win
-(docs/ANIMATIONS.md 1.13). One clock runs through the phases:
+(docs/ANIMATIONS.md 1.13). It lasts as long as the `evolution` song: the
+new shape comes out of the white on the song's last chord (`reveal`), and
+the sparkles stop when that chord does (`end`). anim.evo_times finds both,
+from the game's `evolution_cues` or the song's length. One clock, which
+follows the music, runs through the phases:
 
-  text1    0-60    "What? {name} is evolving!"; light motes drift in
-                   (A skips ahead to the flicker)
-  flash    60-240  colour / white flicker speeding up from 12 f to 2 f;
-                   in the last 60 f the white shape alternates old/new.
-                   The text stays up until 160. B cancels.
-  whiteout 240-270 the screen floods white (ease in)
-  emerge   270-310 the new sprite fades in from white; a ring bursts
-  text2    310+    sparkles, the new cry, "Congratulations! ..." (A)
+  text1    0-60       "What? {name} is evolving!"; light motes drift in
+                      (A skips ahead to the flicker)
+  flash    60 to      colour / white flicker that speeds up, from as slow
+           reveal-30  as 30 f in a long song to 12 f and then 2 f in the
+                      last 180; in its last third the white shape
+                      alternates old/new. B cancels.
+  whiteout to reveal  the screen floods white (ease in)
+  emerge   40 f       the new sprite fades in from white; a ring bursts
+  text2    from there sparkles, the new cry, "Congratulations! ...";
+                      A leaves from `end` on, or at once if cancelled
   done     pops self off the scene stack
 """
 from __future__ import annotations
@@ -20,18 +26,15 @@ from ..core.pokemon import PokemonState, evolve, moves_due
 import math
 
 from . import anim
-from .config import A, B, LOGICAL_H, LOGICAL_W, SCALE as S
+from .config import A, B, FPS, LOGICAL_H, LOGICAL_W, SCALE as S
 from .dialog import BOX_BORDER, TEXT, draw_box, wrap_chunks
 from .scene import Scene
 
 EVO_BOX = (120 * S, 110 * S)    # most room the evolving creature may take
-_TEXT1_HOLD  = anim.EVO_MOTES                      # motes drift in
-_FLASH_DUR   = anim.EVO_FLICKER - anim.EVO_MOTES   # the flicker
 _WHITE_DUR   = anim.EVO_WHITE - anim.EVO_FLICKER   # the white flood
 _EMERGE_DUR  = anim.EVO_EMERGE - anim.EVO_WHITE    # the new sprite appears
 _TEXT_UNTIL  = 160                                 # "What? ..." stays up
-_START = {"text1": 0, "flash": anim.EVO_MOTES, "whiteout": anim.EVO_FLICKER,
-          "emerge": anim.EVO_WHITE, "text2": anim.EVO_EMERGE}
+_SONG        = "evolution"
 
 _BG = (8, 12, 24)   # same dark-navy used by the battle backdrop
 
@@ -69,13 +72,19 @@ class EvolutionScene(Scene):
         self._old_sprite = self._new_sprite = None
         self._load_sprites()
 
+        # when the new shape is there and when it is all over, in frames
+        cues = game.setting("evolution_cues", None)
+        self.reveal, self.end = anim.evo_times(
+            cues, None if cues else game.audio.song_length(_SONG))
+        self.flood = self.reveal - _WHITE_DUR
+        self.clock = 0                  # frames since the cutscene began
+
         self._phase     = "text1"
-        self._timer     = 0
+        self._since     = 0             # the clock when this phase began
+        self._playing   = False
         self._cancelled = False
         self._evolved   = False
         self._new_name  = ""
-
-        game.audio.play_music("evolution", loop=False)
 
     def _load_sprites(self) -> None:
         """Both sprites and their white shapes. Asked for every frame, since
@@ -97,29 +106,45 @@ class EvolutionScene(Scene):
             self._go("flash")                     # skip the motes
         elif self._phase == "flash" and B in inp.pressed and self._can_cancel:
             self._cancelled = True
+            self.game.audio.fade_music(0.5)
             self._go("text2")
-        elif self._phase == "text2" and A in inp.pressed:
+        elif self._phase == "text2" and A in inp.pressed and self.over:
             self._go("done")
 
     # ── update ───────────────────────────────────────────────────────
 
+    @property
+    def over(self) -> bool:
+        """The song has resolved, or the player stopped it."""
+        return self._cancelled or self.clock >= self.end
+
+    def _advance(self) -> None:
+        """One frame on. With a player there, the clock goes by the music,
+        so that a slow computer doesn't fall behind it."""
+        audio = self.game.audio
+        if not self._playing:           # two may wait for their turn at once,
+            self._playing = True        # so the song starts with the first frame
+            audio.play_music(_SONG, loop=False, restart=True)
+        if self.game.headless or self._cancelled:
+            self.clock += 1
+        elif not audio.is_pending(_SONG):       # else wait for it to begin
+            at = audio.music_time(_SONG)
+            self.clock = self.clock + 1 if at is None \
+                else max(self.clock, round(at * FPS))
+
     def update(self) -> None:
-        self._timer += 1
+        self._advance()
         self._load_sprites()
-        if self._phase == "text1":
-            if self._timer >= _TEXT1_HOLD:
-                self._go("flash")
-        elif self._phase == "flash":
-            if self._timer >= _FLASH_DUR:
-                self._go("whiteout")
-        elif self._phase == "whiteout":
-            if self._timer >= _WHITE_DUR:
-                self._commit_evolve()
-                self._go("emerge")
-        elif self._phase == "emerge":
-            if self._timer >= _EMERGE_DUR:
-                self._go("text2")
-        elif self._phase == "done":
+        if self._phase == "text1" and self.clock >= anim.EVO_MOTES:
+            self._go("flash", anim.EVO_MOTES)
+        if self._phase == "flash" and self.clock >= self.flood:
+            self._go("whiteout", self.flood)
+        if self._phase == "whiteout" and self.clock >= self.reveal:
+            self._commit_evolve()
+            self._go("emerge", self.reveal)
+        if self._phase == "emerge" and self._timer >= _EMERGE_DUR:
+            self._go("text2", self.reveal + _EMERGE_DUR)
+        if self._phase == "done":
             self.game.pop()
             if self._evolved:
                 self._learn_new_moves()
@@ -151,17 +176,21 @@ class EvolutionScene(Scene):
                 teach(self.game, mon, due.pop(0), ask, ask=True)
         ask()
 
-    def _go(self, phase: str) -> None:
+    def _go(self, phase: str, at: int | None = None) -> None:
+        """On to `phase`, which begins (or began) at frame `at`."""
         self._phase = phase
-        self._timer = 0
+        self._since = self.clock if at is None else at
         if phase == "text2" and self._evolved:        # celebrate
             self.game.audio.play_cry(self._new_dex)
-            self.game.audio.play_sfx("evo_done")
+            # the chime is in the key of the built-in song; a game that
+            # gives cues has a song of its own that ends its own way
+            if not self.game.setting("evolution_cues", None):
+                self.game.audio.play_sfx("evo_done")
 
     @property
-    def clock(self) -> int:
-        """Frames since the cutscene began (the spec's timeline)."""
-        return _START.get(self._phase, anim.EVO_EMERGE) + self._timer
+    def _timer(self) -> int:
+        """Frames since this phase began."""
+        return self.clock - self._since
 
     # ── draw ─────────────────────────────────────────────────────────
 
@@ -169,7 +198,8 @@ class EvolutionScene(Scene):
         c = self.clock
         if self._phase in ("text1", "flash"):
             surf.fill(_BG)
-            white, new = anim.evo_flicker(c)
+            white, new = (False, False) if self._phase == "text1" \
+                else anim.evo_flicker(c, self._since, self.flood)
             sp = (self._white_new if new else self._white_old) if white \
                 else self._old_sprite
             surf.blit(sp, self._at(sp))
@@ -178,7 +208,7 @@ class EvolutionScene(Scene):
                 hint = self.game.assets.font.render("(B) Cancel", True,
                                                     (140, 140, 140))
                 surf.blit(hint, (LOGICAL_W - hint.get_width() - 8 * S, 8 * S))
-            if c < _TEXT_UNTIL:
+            if c < max(_TEXT_UNTIL, self.reveal * 2 // 5):
                 self._draw_dialog(surf, f"What? {self._old_name} is evolving!")
 
         elif self._phase == "whiteout":
@@ -197,7 +227,7 @@ class EvolutionScene(Scene):
             surf.blit(sp, self._at(sp))
             self._draw_ring(surf, self._timer)
 
-        elif self._phase == "text2":
+        else:                                   # text2, done
             surf.fill(_BG)
             if self._cancelled:
                 surf.blit(self._old_sprite, self._at(self._old_sprite))
@@ -208,7 +238,7 @@ class EvolutionScene(Scene):
                 self._draw_dialog(
                     surf,
                     f"Congratulations! {self._old_name} evolved "
-                    f"into {self._new_name}!")
+                    f"into {self._new_name}!", more=self.over)
 
     def _centre(self, sprite) -> tuple:
         x, y = self._at(sprite)
@@ -218,7 +248,9 @@ class EvolutionScene(Scene):
     def _draw_motes(self, surf, c) -> None:
         cx, cy = self._centre(self._old_sprite)
         reach = max(LOGICAL_W, LOGICAL_H) * 0.6
-        for a, d in anim.evo_motes(c):
+        if self._phase == "flash" and self._since < anim.EVO_MOTES:
+            return                              # skipped
+        for a, d in anim.evo_motes(c, end=self.flood):
             x = cx + math.cos(a) * reach * d
             y = cy + math.sin(a) * reach * d * 0.7
             pygame.draw.rect(surf, (255, 248, 210),
@@ -237,13 +269,17 @@ class EvolutionScene(Scene):
         surf.blit(layer, (cx - size // 2, cy - size // 2))
 
     def _draw_sparkles(self, surf, t) -> None:
+        """Six stars around it, wave after wave until the song is over."""
         from .battle_fx import _star
+        wave, t = divmod(t, anim.EVO_WAVE)
+        if wave and self.clock - t + anim.EVO_WAVE > self.end:
+            return
         cx, cy = self._centre(self._new_sprite)
         w, h = self._new_sprite.get_size()
         for i in range(6):
             arm = anim.sparkle(t - i * 4)
             if arm:
-                a = 2 * math.pi * i / 6 + 0.4
+                a = 2 * math.pi * i / 6 + 0.4 + wave * 0.5
                 _star(surf, (255, 250, 200), cx + math.cos(a) * w * 0.55,
                       cy + math.sin(a) * h * 0.5, arm)
 
@@ -253,7 +289,7 @@ class EvolutionScene(Scene):
         w, h = sprite.get_size()
         return (LOGICAL_W // 2 - w // 2, LOGICAL_H - 60 * S - h)
 
-    def _draw_dialog(self, surf, text: str) -> None:
+    def _draw_dialog(self, surf, text: str, more: bool = True) -> None:
         font = self.game.assets.font
         rect = pygame.Rect(4 * S, LOGICAL_H - 52 * S, LOGICAL_W - 8 * S, 48 * S)
         draw_box(surf, rect)
@@ -262,5 +298,6 @@ class EvolutionScene(Scene):
         for i, ln in enumerate(lines[:3]):
             surf.blit(font.render(ln, True, TEXT),
                       (rect.x + 8 * S, rect.y + 7 * S + i * 14 * S))
-        surf.blit(font.render("v", True, BOX_BORDER),
-                  (rect.right - 14 * S, rect.bottom - 14 * S))
+        if more:                                # A goes on from here
+            surf.blit(font.render("v", True, BOX_BORDER),
+                      (rect.right - 14 * S, rect.bottom - 14 * S))

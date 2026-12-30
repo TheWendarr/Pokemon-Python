@@ -284,6 +284,8 @@ SETTINGS: set[str] = {
     "font",          # TTF/OTF path in the game folder; default: built-in pixel font
     "text_speed",    # "slow" | "mid" | "fast" | "instant" (dialog reveal)
     "bike_music",    # song that plays while cycling
+    "evolution_cues",  # [seconds, seconds]: where the last chord of the
+                       # `evolution` song starts and ends (pkmn/game/evolution.py)
     "stairs_speed",  # walk speed on stairs and ladders, x normal (default 0.75)
     "ruleset",       # "gen4": see RULESETS below
     "exp_formula",   # "scaled" (default, by level difference) or "flat"

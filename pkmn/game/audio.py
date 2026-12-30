@@ -23,6 +23,7 @@ import math
 import os
 import struct
 import threading
+import time
 
 import numpy as np
 
@@ -723,6 +724,9 @@ _MUSIC_EXTS = (".ogg", ".mp3", ".wav", ".mid", ".midi")
 
 
 class AudioManager:
+    _since = 0.0            # when the music now playing began (monotonic)
+    _fade = None            # [frames left, frames in all] of a fade-out
+
     def __init__(self, game_dir="", *, manifest=None, mute=False):
         global RATE, CHANNELS
         self.enabled = False
@@ -735,6 +739,7 @@ class AudioManager:
         self._request = 0               # bumps on every play/stop request
         self._lock = threading.Lock()
         self._ready = []                # finished background renders
+        self._lengths = {}              # song file -> seconds
         self.background = True          # render songbook songs off-thread
         m = (manifest or {}).get("settings", {})
         self.master = float(m.get("audio_volume", 0.7))
@@ -782,6 +787,8 @@ class AudioManager:
 
     def _apply_music_volume(self):
         v = 0.0 if self.muted else self.music_volume * self.master
+        if self._fade:
+            v *= self._fade[0] / self._fade[1]
         self._music_chan.set_volume(v)
         try:
             pygame.mixer.music.set_volume(v)
@@ -828,6 +835,40 @@ class AudioManager:
         return bool(name) and (name in self.songbook or name in SONGS
                                or self._find_music_file(name) is not None)
 
+    def song_length(self, name: str) -> float | None:
+        """How many seconds `name` lasts, once through. None: unknown."""
+        path = self._find_music_file(name)
+        if path:
+            if path not in self._lengths:
+                try:
+                    self._lengths[path] = pygame.mixer.Sound(path).get_length()
+                except Exception:
+                    self._lengths[path] = None
+            return self._lengths[path]
+        song = self.songbook.get(name) or SONGS.get(name)
+        return song_seconds(song) if song else None
+
+    def is_pending(self, name: str) -> bool:
+        """True while `name` has been asked for and is still rendering."""
+        return self._pending == name
+
+    def music_time(self, name: str) -> float | None:
+        """How many seconds of `name` have played, for a scene that keeps
+        time with it. None if it isn't playing (any more)."""
+        if not self.enabled or not name or self._music_name != name \
+                or not self._is_music_busy():
+            return None
+        if self._music_is_file:                 # the mixer knows
+            return max(0, pygame.mixer.music.get_pos()) / 1000
+        return time.monotonic() - self._since
+
+    def fade_music(self, seconds: float = 0.5) -> None:
+        """Fade the music out over `seconds`, then stop it. A song that
+        starts in the meantime ends the fade."""
+        if self.enabled and self._music_name:
+            frames = max(1, round(seconds * 60))
+            self._fade = [frames, frames]
+
     def reload_songs(self) -> int:
         """Re-read audio/songs.json (hot reload) and restart the current
         track so an edited song is heard. Returns the number of songs."""
@@ -842,12 +883,16 @@ class AudioManager:
             self.play_music(name)
         return len(self.songbook)
 
-    def play_music(self, name: str, loop: bool = True) -> None:
+    def play_music(self, name: str, loop: bool = True, *,
+                   restart: bool = False) -> None:
+        """Play a song. One that is playing already just goes on, unless
+        `restart` asks for it from the start."""
         if not self.enabled or not name:
             return
         if self._pending == name:
             return
-        if self._music_name == name and self._is_music_busy():
+        if self._music_name == name and self._is_music_busy() \
+                and not restart and not self._fade:
             # already playing: the latest request wins, so drop any song
             # still rendering for an earlier one
             with self._lock:
@@ -861,12 +906,14 @@ class AudioManager:
         path = self._find_music_file(name)
         if path:
             try:
+                self._fade = None
                 self._music_chan.stop()
                 pygame.mixer.music.load(path)
                 pygame.mixer.music.set_volume(
                     0.0 if self.muted else self.music_volume * self.master)
                 pygame.mixer.music.play(-1 if loop else 0)
                 self._music_name, self._music_is_file = name, True
+                self._since = time.monotonic()
                 return
             except Exception:
                 pass                                # fall through to synth
@@ -896,7 +943,14 @@ class AudioManager:
         self._start(name, snd, loop)
 
     def update(self) -> None:
-        """Once a frame: start a song whose background render finished."""
+        """Once a frame: go on with a fade-out, and start a song whose
+        background render finished."""
+        if self._fade:
+            self._fade[0] -= 1
+            if self._fade[0] > 0:
+                self._apply_music_volume()
+            else:
+                self._silence()
         if not self._ready:
             return
         with self._lock:
@@ -926,10 +980,12 @@ class AudioManager:
             pygame.mixer.music.stop()
         except Exception:
             pass
+        self._fade = None
         self._music_chan.set_volume(
             0.0 if self.muted else self.music_volume * self.master)
         self._music_chan.play(snd, loops=-1 if loop else 0)
         self._music_name, self._music_is_file = name, False
+        self._since = time.monotonic()
 
     def _is_music_busy(self):
         if self._music_is_file:
@@ -945,6 +1001,11 @@ class AudioManager:
         with self._lock:
             self._request += 1
             self._pending = None
+        self._silence()
+
+    def _silence(self) -> None:
+        """Stop what is playing; a song still rendering will start."""
+        self._fade = None
         self._music_chan.stop()
         try:
             pygame.mixer.music.stop()

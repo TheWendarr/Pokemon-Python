@@ -218,16 +218,25 @@ partner's Pokémon earns nothing and has none.
 ### 1.13 Evolution (Exists, code)
 
 The light motes are drawn in code, not an `evo_motes` sheet. A skips
-the motes; B cancels during the flicker.
+the motes; B cancels during the flicker, and the music fades out over 30 f.
+
+The cutscene is as long as the `evolution` song: the new shape comes out of the
+white on the song's last chord, and A goes on when that chord has ended. Where
+the chord starts and ends is the game's `evolution_cues` setting, or the last
+82 f of the song. The table shows the shortest evolution. What a longer song adds
+goes in at frame 60: the motes come in wave after wave and the flicker starts
+slower, with up to 30 f between two changes. The last 180 f of the flicker
+are always the same. With a player there, the clock follows the music, not the
+frames drawn, so a slow computer ends on the chord too.
 
 | Phase | Frames | What happens |
 |---|---|---|
 | Intro | 0–160 | "What? X is evolving!" The sprite stands still on a dark backdrop. |
 | Glow build | 0–60 | Light motes (sheet `evo_motes`) drift inward from the screen edges toward the sprite. |
-| Flicker | 60–240 | The sprite alternates between its normal colours and a white silhouette. The interval shrinks from 12 f to 2 f, so the flicker speeds up. In the last 60 f, the white silhouette also alternates between the **old** and **new** shapes, so the morph is visible. B cancels here. |
+| Flicker | 60–240 | The sprite alternates between its normal colours and a white silhouette. The interval shrinks from 12 f to 2 f, so the flicker speeds up. In its last third, the white silhouette also alternates between the **old** and **new** shapes, so the morph is visible. B cancels here. |
 | Whiteout | 240–270 | The whole screen floods white with ease-in. |
 | Emerge | 270–310 | The new sprite fades in from a white silhouette with ease-out. A ring burst (6.5) expands from its centre on frame 270. |
-| Celebrate | 310+ | Sparkle stars (6.4) pop around it. The new cry plays. "Congratulations!" types out. |
+| Celebrate | 310+ | Sparkle stars (6.4) pop around it, in waves 30 f apart until the song is over. The new cry plays. "Congratulations!" types out. |
 
 ### 1.14 Trading places: Ally Switch (Exists, code)
 
